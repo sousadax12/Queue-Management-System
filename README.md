@@ -29,13 +29,16 @@ Firestore rules) still run only on `main`, and only when their secrets are set.
 
 ## Releases
 
-A merge to `main` that changes the operator app (`android-tv/`, except the TV display app in
-`android-tv/app/` and Markdown files) publishes a GitHub Release by itself:
-[`.github/workflows/operator-release.yml`](.github/workflows/operator-release.yml) builds the
-signed APK, picks the next version from the Conventional Commits since the last release
+A merge to `main` that changes the Android apps (`android-tv/`, except Markdown files) publishes
+a GitHub Release by itself:
+[`.github/workflows/operator-release.yml`](.github/workflows/operator-release.yml) builds both
+signed APKs, picks the next version from the Conventional Commits since the last release
 (breaking change → major, `feat` → minor, anything else → patch), creates the
-`operator-v<version>` tag and attaches `queue-operator-<version>.apk` with its SHA-256.
+`operator-v<version>` tag and attaches, each with its SHA-256:
 
-It needs the four `OPERATOR_*` signing secrets; until they are set the run passes and publishes
-nothing. The one-time key setup, manual tags and installing a release on a box are in
+- `queue-operator-<version>.apk`: the operator app (`android-tv/operator`).
+- `queue-display-tv-<version>.apk`: the TV display app (`android-tv/app`).
+
+Both are signed with the same key, from the four `OPERATOR_*` signing secrets; without them the
+run passes and publishes nothing. The one-time key setup, manual tags and installing a release on a box are in
 [`docs/operator/DEPLOY.md`](docs/operator/DEPLOY.md).

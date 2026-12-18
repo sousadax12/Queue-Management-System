@@ -1,26 +1,29 @@
 name: Operator release
 
-# Builds the signed operator APK (android-tv/:operator) and attaches it, with its SHA-256, to a
-# GitHub Release. Runbook and the one-time keystore setup: docs/operator/DEPLOY.md.
+# Builds the signed APKs of both Android apps in android-tv/ (the operator app, :operator, and
+# the TV display app, :app) and attaches them, each with its SHA-256, to one GitHub Release.
+# Both get the same version and are signed with the same release key. Runbook and the one-time
+# keystore setup: docs/operator/DEPLOY.md.
 #
-# - A merge to main that changes the operator app publishes the next version by itself: the
-#   workflow picks the version (see "Work out the version") and creates the `operator-v*` tag.
+# - A merge to main that changes either app publishes the next version by itself: the workflow
+#   picks the version (see "Work out the version") and creates the `operator-v*` tag.
 # - Push a tag `operator-v<version>` (e.g. operator-v2.1.0-rc.1) to publish a version you choose.
-# - Run it by hand (workflow_dispatch) to build and verify a signed APK without publishing one:
-#   the APK is only kept as a workflow artifact.
+# - Run it by hand (workflow_dispatch) to build and verify the signed APKs without publishing
+#   them: they are only kept as a workflow artifact.
 #
-# All three stay in this one file because versionCode comes from its run number.
+# All three stay in this one file, under this name, because versionCode comes from its run
+# number. The tag keeps its `operator-v` prefix for the same kind of reason: the next version
+# is worked out from the tags that exist.
 on:
   push:
     branches:
       - main
     tags:
       - 'operator-v*'
-    # What goes into the operator APK: everything in android-tv/ except the TV display app and
-    # the docs. GitHub doesn't evaluate path filters for tag pushes.
+    # What goes into the APKs: everything in android-tv/ except the docs. GitHub doesn't
+    # evaluate path filters for tag pushes.
     paths:
       - 'android-tv/**'
-      - '!android-tv/app/**'
       - '!android-tv/**/*.md'
   workflow_dispatch:
     inputs:
@@ -100,10 +103,11 @@ jobs:
       # - tag push: the tag without `operator-v`.
       # - manual run: the input.
       # - merge to main: the latest `operator-v<major>.<minor>.<patch>` tag, bumped from the
-      #   Conventional Commits since it that touched the app: a breaking change (`feat!:`,
+      #   Conventional Commits since it that touched android-tv/: a breaking change (`feat!:`,
       #   `BREAKING CHANGE:`) bumps major, a `feat:` bumps minor, anything else bumps patch.
       #   The first release is 2.0.0 (Flutter was 1.x). Pre-release tags are never bumped from.
       # versionCode: 1000 + this workflow's run number, whatever started the run.
+      # Both apps get the same versionName and versionCode.
       - name: Work out the version
         id: version
         env:
@@ -133,7 +137,7 @@ jobs:
             else
               previous="$latest"
               IFS=. read -r major minor patch <<< "${latest#operator-v}"
-              log="$(git log --format='%s%n%b' "$latest..$GITHUB_SHA" -- android-tv ':(exclude)android-tv/app')"
+              log="$(git log --format='%s%n%b' "$latest..$GITHUB_SHA" -- android-tv)"
               if grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:' <<< "$log"; then
                 name="$((major + 1)).0.0"
               elif grep -qE '^feat(\([^)]*\))?:' <<< "$log"; then
@@ -170,45 +174,69 @@ jobs:
           cache-read-only: true
 
       # No configuration cache: its entry would hold the signing passwords.
-      - name: Build the signed release APK
+      - name: Build the signed release APKs
         working-directory: android-tv
         run: >-
-          ./gradlew :operator:assembleRelease --no-configuration-cache
+          ./gradlew :operator:assembleRelease :app:assembleRelease --no-configuration-cache
           -PoperatorVersionCode=${{ steps.version.outputs.code }}
           -PoperatorVersionName=${{ steps.version.outputs.name }}
+          -PtvVersionCode=${{ steps.version.outputs.code }}
+          -PtvVersionName=${{ steps.version.outputs.name }}
 
-      - name: Verify the signature
+      - name: Verify the signatures
         id: apk
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
-          apk=android-tv/operator/build/outputs/apk/release/operator-release.apk
-          if [ ! -f "$apk" ]; then
-            echo "::error::$apk was not built (is the APK unsigned?)"
-            ls -l android-tv/operator/build/outputs/apk/release/ || true
-            exit 1
-          fi
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$build_tools/apksigner" verify --verbose --print-certs "$apk" | tee apksigner.txt
-          if grep -q "CN=Android Debug" apksigner.txt; then
-            echo "::error::The APK is signed with an Android debug key"
-            exit 1
-          fi
-          "$build_tools/aapt2" dump badging "$apk" | head -1 | tee badging.txt
-          grep -q "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" badging.txt
-
           mkdir -p dist
-          out="dist/queue-operator-$VERSION_NAME.apk"
-          cp "$apk" "$out"
-          (cd dist && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
-          cat dist/*.sha256
-          echo "cert_sha256=$(grep -m1 'certificate SHA-256 digest' apksigner.txt | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+          cert_sha256=""
+          # <Gradle module> <built APK> <applicationId> <file name in the release>, read on fd 3
+          # so the tools in the loop can't swallow the list.
+          while read -r module built package asset <&3; do
+            apk="android-tv/$module/build/outputs/apk/release/$built"
+            echo "::group::$asset-$VERSION_NAME.apk ($package)"
+            if [ ! -f "$apk" ]; then
+              echo "::error::$apk was not built (is the APK unsigned?)"
+              ls -l "$(dirname "$apk")" || true
+              exit 1
+            fi
+            "$build_tools/apksigner" verify --verbose --print-certs "$apk" | tee apksigner.txt
+            if grep -q "CN=Android Debug" apksigner.txt; then
+              echo "::error::$apk is signed with an Android debug key"
+              exit 1
+            fi
+            cert="$(grep -m1 'certificate SHA-256 digest' apksigner.txt | awk '{print $NF}')"
+            if [ -n "$cert_sha256" ] && [ "$cert" != "$cert_sha256" ]; then
+              echo "::error::$apk is signed with another certificate ($cert) than the first APK ($cert_sha256)"
+              exit 1
+            fi
+            cert_sha256="$cert"
+            # Through a file: `aapt2 | head -1` can end aapt2 with SIGPIPE, which fails the step.
+            "$build_tools/aapt2" dump badging "$apk" > badging.txt
+            IFS= read -r badge < badging.txt
+            echo "$badge"
+            if [[ "$badge" != *"name='$package' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"* ]]; then
+              echo "::error::$apk is not $package $VERSION_NAME (versionCode $VERSION_CODE)"
+              exit 1
+            fi
 
-      - name: Upload the APK
+            out="$asset-$VERSION_NAME.apk"
+            cp "$apk" "dist/$out"
+            (cd dist && sha256sum "$out" > "$out.sha256")
+            echo "::endgroup::"
+          done 3<<'EOF'
+          operator operator-release.apk pro.joaosousa.queue_management_system queue-operator
+          app app-release.apk pro.joaosousa.queuedisplay.tv queue-display-tv
+          EOF
+          cat dist/*.sha256
+          echo "cert_sha256=$cert_sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the APKs
         uses: actions/upload-artifact@v7
         with:
-          name: operator-release-${{ steps.version.outputs.name }}
+          name: release-${{ steps.version.outputs.name }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -233,14 +261,18 @@ jobs:
           fi
 
           cat > notes.md <<EOF
-          Operator app $VERSION_NAME (versionCode $VERSION_CODE), built from ${GITHUB_SHA::7}.
+          Operator app and TV display app $VERSION_NAME (versionCode $VERSION_CODE), built from ${GITHUB_SHA::7}.
 
-          - Install: \`adb install -r queue-operator-$VERSION_NAME.apk\` (runbook: [docs/operator/DEPLOY.md](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/operator/DEPLOY.md)).
-          - Signing certificate SHA-256: \`$CERT_SHA256\`
-          - APK SHA-256: \`$(cut -d' ' -f1 dist/*.sha256)\`
+          | App | File | Install | SHA-256 |
+          | --- | --- | --- | --- |
+          | Operator (\`pro.joaosousa.queue_management_system\`) | \`queue-operator-$VERSION_NAME.apk\` | \`adb install -r queue-operator-$VERSION_NAME.apk\` | \`$(cut -d' ' -f1 "dist/queue-operator-$VERSION_NAME.apk.sha256")\` |
+          | TV display (\`pro.joaosousa.queuedisplay.tv\`) | \`queue-display-tv-$VERSION_NAME.apk\` | \`adb install -r queue-display-tv-$VERSION_NAME.apk\` | \`$(cut -d' ' -f1 "dist/queue-display-tv-$VERSION_NAME.apk.sha256")\` |
+
+          - Both are signed with the same key. Signing certificate SHA-256: \`$CERT_SHA256\`
+          - Runbook: [docs/operator/DEPLOY.md](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/operator/DEPLOY.md). An app installed from a debug build or signed with another key has to be uninstalled first.
           EOF
           # The text above, then GitHub's list of the pull requests merged since the last release.
-          args=(--title "Operator $VERSION_NAME" --notes-file notes.md --generate-notes)
+          args=(--title "Operator and TV display $VERSION_NAME" --notes-file notes.md --generate-notes)
           if [[ "$VERSION_NAME" == *-* ]]; then args+=(--prerelease); fi
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             args+=(--verify-tag)
@@ -249,4 +281,4 @@ jobs:
             if [ -n "$PREVIOUS_TAG" ]; then args+=(--notes-start-tag "$PREVIOUS_TAG"); fi
           fi
           gh release create "$TAG" dist/* "${args[@]}"
-          echo "Published [$TAG]($url): queue-operator-$VERSION_NAME.apk (versionCode $VERSION_CODE)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published [$TAG]($url): queue-operator-$VERSION_NAME.apk and queue-display-tv-$VERSION_NAME.apk (versionCode $VERSION_CODE)." >> "$GITHUB_STEP_SUMMARY"

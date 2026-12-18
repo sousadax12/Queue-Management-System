@@ -7,6 +7,7 @@ The same build also holds the native **operator app** (`:operator`), which will 
 See [Operator app](#operator-app) and [`docs/design/2026-11-21-native-operator-app.md`](../docs/design/2026-11-21-native-operator-app.md).
 
 - App ID: `pro.joaosousa.queuedisplay.tv` (installs beside the Flutter app)
+- Signed release APKs (`queue-display-tv-<version>.apk`) are attached to every [GitHub Release](https://github.com/sousadax12/Queue-Management-System/releases), next to the operator app's; see [`docs/operator/DEPLOY.md`](../docs/operator/DEPLOY.md), "Cut a release". Debug builds are `0.1.0 (1)`; a release build gets the release's version and a `versionCode` of 1000 or more.
 - `minSdk 26`, `targetSdk 35`, `compileSdk 37`
 - Kotlin + Jetpack Compose for TV (`androidx.tv:tv-material`), Hilt, single activity (`DisplayActivity`)
 
@@ -228,7 +229,7 @@ Launch on boot, keeping the box awake and other kiosk setup come in M8 (`docs/an
 `:operator` is the native rewrite of the Flutter operator app (design [`2026-11-21-native-operator-app.md`](../docs/design/2026-11-21-native-operator-app.md), Option B).
 It **replaces** the Flutter app on a box: same `applicationId` (`pro.joaosousa.queue_management_system`), same Firebase registration (`operator/google-services.json` is a copy of `android/app/google-services.json`), `versionCode` 1000+.
 Because the Flutter builds were signed with throwaway debug keys, the first install over the Flutter app needs an uninstall (`adb uninstall pro.joaosousa.queue_management_system`).
-Signed releases are published by [`operator-release.yml`](../.github/workflows/operator-release.yml), on every merge to `main` that changes the operator app and on `operator-v*` tags; the release key, the per-box cutover and the rollback are in [`docs/operator/DEPLOY.md`](../docs/operator/DEPLOY.md).
+Signed releases are published by [`operator-release.yml`](../.github/workflows/operator-release.yml), on every merge to `main` that changes `android-tv/` and on `operator-v*` tags, together with the TV display app's APK; the release key, the per-box cutover and the rollback are in [`docs/operator/DEPLOY.md`](../docs/operator/DEPLOY.md).
 
 Operators sign in with an email/password account whose ID token has `email_verified: true` and the claims `{role, org, sites}` (`firestore.rules`).
 There is no anonymous sign-in: a restored anonymous session is signed out.
