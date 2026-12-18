@@ -12,6 +12,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import pro.joaosousa.queuedisplay.tv.data.crash.CrashReporter
+import pro.joaosousa.queuedisplay.tv.data.crash.FirebaseCrashReporter
 import pro.joaosousa.queuedisplay.tv.data.firebase.FirebaseEndpoint
 import pro.joaosousa.queuedisplay.tv.data.mapping.ContractIssueReporter
 import pro.joaosousa.queuedisplay.tv.data.mapping.LogcatContractIssueReporter
@@ -37,6 +39,9 @@ abstract class DataModule {
     @Binds
     abstract fun contractIssueReporter(impl: LogcatContractIssueReporter): ContractIssueReporter
 
+    @Binds
+    abstract fun crashReporter(impl: FirebaseCrashReporter): CrashReporter
+
     companion object {
         private const val EMULATOR_APP_NAME = "emulator"
 
@@ -59,9 +64,12 @@ abstract class DataModule {
 
         @Provides
         @Singleton
-        fun firebaseAuth(app: FirebaseApp, endpoint: FirebaseEndpoint): FirebaseAuth =
+        fun firebaseAuth(app: FirebaseApp, endpoint: FirebaseEndpoint, crashReporter: CrashReporter): FirebaseAuth =
             FirebaseAuth.getInstance(app).apply {
                 endpoint.emulatorHost?.let { useEmulator(it, endpoint.authPort) }
+                // Crash reports carry the uid of whoever is signed in: the box (TV) or the operator.
+                // The listener also fires once on registration, which covers a restored session.
+                addAuthStateListener { crashReporter.setUser(it.currentUser?.uid) }
             }
 
         @Provides

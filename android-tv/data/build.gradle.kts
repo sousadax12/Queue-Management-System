@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Firestore mappers and repositories (M2), the RSS ticker feed (operator O4). Later: media cache and prefetch.
+// Firestore mappers and repositories (M2), the RSS ticker feed (operator O4), crash-report context. Later: media cache and prefetch.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
@@ -51,6 +51,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.crashlytics)
     implementation(libs.kotlinx.coroutines.play.services)
 
     implementation(libs.hilt.android)

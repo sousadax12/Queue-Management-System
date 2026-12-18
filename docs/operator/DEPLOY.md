@@ -300,7 +300,8 @@ The owner signs off when every item holds:
       the box keeps counting and the displays catch up after the reconnect.
 - [ ] After a power cut or restart in the day, the app opens signed in on the same queue.
 - [ ] No crash or "Access denied" all day. If one happened, note the time and pull the log with
-      `adb logcat -d > pilot-<box-name>.log`.
+      `adb logcat -d > pilot-<box-name>.log`. A crash of a release build is also reported to
+      Firebase Crashlytics (console, **Crashlytics**, app `pro.joaosousa.queue_management_system`).
 - [ ] Operators found nothing missing compared with the Flutter app.
 
 After sign-off, cut over the other boxes with the same checklist. Retiring the Flutter app

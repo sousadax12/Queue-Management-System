@@ -16,7 +16,7 @@ See [Operator app](#operator-app) and [`docs/design/2026-11-21-native-operator-a
 |---|---|
 | `:app` | `DisplayActivity`, the Hilt application and app-wide bindings. Later: boot receiver, kiosk, pairing and diagnostics UI. |
 | `:domain` | Pure Kotlin/JVM, no Android dependency: models, repository interfaces and logic (`ObserveDisplay`; later the scheduler, sync planner, chime detector, ...). |
-| `:data` | Firestore mappers and repositories (M2), and the RSS headline feed for the ticker (`RssHeadlineRepository`). Later: media cache and prefetch. |
+| `:data` | Firestore mappers and repositories (M2), the RSS headline feed for the ticker (`RssHeadlineRepository`) and the crash-report context (`CrashReporter`). Later: media cache and prefetch. |
 | `:ui` | Theme, templates, zones (`QueueTile` with its Font Awesome icon, `ClockZone`, `TickerZone`) and previews. Depends on `:domain`, never on `:data`. |
 | `:operator` | The operator app: email/password sign-in, the claim-based session (`OperatorSession`) and its screens. Uses `:domain`, `:data` and `:ui`. |
 
@@ -110,6 +110,42 @@ Flutter-era queues without `orgId`/`siteId` are invisible to boxes until they're
 ```bash
 pnpm backfill:queues --org <orgId> --site <siteId>
 ```
+
+## Crash reporting
+
+Both apps report crashes and ANRs to [Firebase Crashlytics](https://firebase.google.com/docs/crashlytics) in the project of their `google-services.json`.
+The SDK comes in through `:data`; `:app` and `:operator` apply the Crashlytics Gradle plugin.
+
+- **Release builds send reports; debug builds don't.** The switch is the manifest's `firebase_crashlytics_collection_enabled`, set per build type in each app's `build.gradle.kts`. Tests and CI's debug APKs therefore send nothing.
+- A report carries the Firebase Auth uid as its user id (`DataModule`): the box's device id on the TV app, the operator's account on the operator app. No email is sent.
+- Contract issues (`Contract: <doc path>.<field>: <problem>`) are added as breadcrumbs, so a crash right after a bad document says which one.
+- Nothing is uploaded at build time: there is no R8, so no mapping file, and the release workflow needs no extra secret.
+- Crashlytics always belongs to the real project. A debug build made with `-PfirebaseEmulatorHost` still keeps Auth and Firestore on the emulators.
+
+Reports are in the Firebase console under **Crashlytics**, one app per `applicationId`. A crash is uploaded when it happens or, failing that, on the next launch.
+
+### Check it end to end
+
+Build a debug APK that does send reports, crash it from `adb`, and open it again:
+
+```bash
+./gradlew :operator:installDebug -PcrashlyticsCollection=true -PfirebaseEmulatorHost=10.0.2.2
+```
+
+```bash
+adb shell setprop log.tag.FirebaseCrashlytics DEBUG
+```
+
+```bash
+adb shell am start -n pro.joaosousa.queue_management_system/pro.joaosousa.queuedisplay.operator.OperatorActivity
+```
+
+```bash
+adb shell am crash pro.joaosousa.queue_management_system
+```
+
+`adb logcat -s FirebaseCrashlytics` then shows `Crashlytics report successfully enqueued to DataTransport`, and the crash (`CrashedByAdbException: shell-induced crash`) appears in the console a few minutes later.
+For the TV app, use `:app:installDebug` and `pro.joaosousa.queuedisplay.tv`. Install a build without `-PcrashlyticsCollection` afterwards.
 
 ## Run on an Android TV emulator
 
