@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +42,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
+import kotlinx.coroutines.delay
 
 object LegacyVideoZoneTags {
     const val ZONE = "legacyVideoZone"
@@ -53,7 +56,8 @@ object LegacyVideoZoneTags {
  * - Direct URLs play in Media3 ExoPlayer at [videoVolume] (0..1; the portal writes 0 or 1).
  * - YouTube links play in the IFrame player in a WebView, always muted, as Flutter did.
  * - Empty, rejected (playlist-only, malformed) and failing URLs leave the area black. Errors are
- *   kept inside the zone, so the rest of the screen carries on.
+ *   kept inside the zone, so the rest of the screen carries on. A failed YouTube player is
+ *   started again after a pause ([youTubeRetryDelayMillis]).
  *
  * Pass the **live** queue values: a new [videoUrl] tears the old player down and starts the new
  * one, and a new [videoVolume] applies in place. Players are released when the zone leaves the
@@ -136,15 +140,31 @@ internal fun LegacyVideo.Direct.toMediaItem(): MediaItem =
 
 @Composable
 private fun YouTubeVideo(video: LegacyVideo.YouTube) {
+    // A player that fails (YouTube error, no network, renderer killed for memory) is torn down
+    // and a fresh one started after a growing pause. A counter screen runs for days with nobody
+    // to reopen the app, so a failure must not leave the area black for good.
+    var failures by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
-    if (failed) return
+    if (failed) {
+        LaunchedEffect(failures) {
+            delay(youTubeRetryDelayMillis(failures))
+            failed = false
+        }
+        return
+    }
+    val onFailed = {
+        if (!failed) {
+            failures++
+            failed = true
+        }
+    }
     AndroidView(
         factory = { context ->
             try {
-                youTubeWebView(context, video) { failed = true }
+                youTubeWebView(context, video, onPlaying = { failures = 0 }, onError = onFailed)
             } catch (e: RuntimeException) {
                 // No WebView provider on this box (it throws on construction): stay black.
-                failed = true
+                onFailed()
                 View(context)
             }
         },
@@ -153,10 +173,24 @@ private fun YouTubeVideo(video: LegacyVideo.YouTube) {
     )
 }
 
+/**
+ * How long the zone stays black after the YouTube player's [failures]-th failure in a row before
+ * it starts a new player: 10 s, doubling up to 5 minutes. Playing again resets the count.
+ */
+internal fun youTubeRetryDelayMillis(failures: Int): Long {
+    val doublings = (failures - 1).coerceIn(0, MAX_RETRY_DOUBLINGS)
+    return (FIRST_RETRY_MILLIS shl doublings).coerceAtMost(MAX_RETRY_MILLIS)
+}
+
+private const val FIRST_RETRY_MILLIS = 10_000L
+private const val MAX_RETRY_MILLIS = 5 * 60_000L
+private const val MAX_RETRY_DOUBLINGS = 10
+
 @SuppressLint("SetJavaScriptEnabled") // The IFrame player needs it; the page is our own.
 private fun youTubeWebView(
     context: android.content.Context,
     video: LegacyVideo.YouTube,
+    onPlaying: () -> Unit,
     onError: () -> Unit,
 ): WebView = WebView(context).apply {
     // The home screen reads the D-pad (queue advancing); the video must never take focus.
@@ -178,6 +212,11 @@ private fun youTubeWebView(
             @JavascriptInterface
             fun onError(@Suppress("UNUSED_PARAMETER") code: Int) {
                 post(onError)
+            }
+
+            @JavascriptInterface
+            fun onPlaying() {
+                post(onPlaying)
             }
         },
         YOUTUBE_BRIDGE,
