@@ -3,13 +3,25 @@ name: Operator release
 # Builds the signed operator APK (android-tv/:operator) and attaches it, with its SHA-256, to a
 # GitHub Release. Runbook and the one-time keystore setup: docs/operator/DEPLOY.md.
 #
-# - Push a tag `operator-v<version>` (e.g. operator-v2.0.0) to publish a Release for it.
+# - A merge to main that changes the operator app publishes the next version by itself: the
+#   workflow picks the version (see "Work out the version") and creates the `operator-v*` tag.
+# - Push a tag `operator-v<version>` (e.g. operator-v2.1.0-rc.1) to publish a version you choose.
 # - Run it by hand (workflow_dispatch) to build and verify a signed APK without publishing one:
 #   the APK is only kept as a workflow artifact.
+#
+# All three stay in this one file because versionCode comes from its run number.
 on:
   push:
+    branches:
+      - main
     tags:
       - 'operator-v*'
+    # What goes into the operator APK: everything in android-tv/ except the TV display app and
+    # the docs. GitHub doesn't evaluate path filters for tag pushes.
+    paths:
+      - 'android-tv/**'
+      - '!android-tv/app/**'
+      - '!android-tv/**/*.md'
   workflow_dispatch:
     inputs:
       version_name:
@@ -20,38 +32,78 @@ on:
 permissions:
   contents: read
 
+# One release at a time per ref. Merges to main queue up; if several wait, only the newest runs.
 concurrency:
   group: operator-release-${{ github.ref }}
   cancel-in-progress: false
 
-jobs:
-  release:
-    name: Build, sign and publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write
+env:
+  OPERATOR_KEYSTORE_BASE64: ${{ secrets.OPERATOR_KEYSTORE_BASE64 }}
+  OPERATOR_KEYSTORE_PASSWORD: ${{ secrets.OPERATOR_KEYSTORE_PASSWORD }}
+  OPERATOR_KEY_ALIAS: ${{ secrets.OPERATOR_KEY_ALIAS }}
+  OPERATOR_KEY_PASSWORD: ${{ secrets.OPERATOR_KEY_PASSWORD }}
 
-    env:
-      OPERATOR_KEYSTORE_BASE64: ${{ secrets.OPERATOR_KEYSTORE_BASE64 }}
-      OPERATOR_KEYSTORE_PASSWORD: ${{ secrets.OPERATOR_KEYSTORE_PASSWORD }}
-      OPERATOR_KEY_ALIAS: ${{ secrets.OPERATOR_KEY_ALIAS }}
-      OPERATOR_KEY_PASSWORD: ${{ secrets.OPERATOR_KEY_PASSWORD }}
+jobs:
+  # First, so a missing secret is reported in seconds and says which one. Secrets can't gate a
+  # job directly, so this job checks them and the release job reads its output.
+  preflight:
+    name: Check signing secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
 
     steps:
-      # First, so a missing secret fails in seconds and says which one.
       - name: Check signing secrets
+        id: secrets
+        env:
+          # A merge to main, as opposed to a tag or a manual run that someone asked for.
+          AUTOMATIC: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
         run: |
           missing=()
           for name in OPERATOR_KEYSTORE_BASE64 OPERATOR_KEYSTORE_PASSWORD OPERATOR_KEY_ALIAS OPERATOR_KEY_PASSWORD; do
             if [ -z "${!name}" ]; then missing+=("$name"); fi
           done
-          if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error title=Missing signing secrets::Add these repository secrets: ${missing[*]} (see docs/operator/DEPLOY.md, 'One-time: create the release key')."
-            exit 1
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "All four signing secrets are set."
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "All four signing secrets are set."
+          fix="Add these repository secrets: ${missing[*]} (see docs/operator/DEPLOY.md, 'One-time: create the release key')."
+          if [ "$AUTOMATIC" = "true" ]; then
+            # Like the other deploys from main: without its secrets the run passes and ships nothing.
+            echo "::warning title=No release published::The signing secrets are not set, so this merge was not released. $fix"
+            echo "**No release published.** The signing secrets are not set. $fix" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error title=Missing signing secrets::$fix"
+          exit 1
 
+  release:
+    name: Build, sign and publish
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # The full history and every tag: the next version is worked out from them.
+          fetch-depth: 0
+
+      # versionName:
+      # - tag push: the tag without `operator-v`.
+      # - manual run: the input.
+      # - merge to main: the latest `operator-v<major>.<minor>.<patch>` tag, bumped from the
+      #   Conventional Commits since it that touched the app: a breaking change (`feat!:`,
+      #   `BREAKING CHANGE:`) bumps major, a `feat:` bumps minor, anything else bumps patch.
+      #   The first release is 2.0.0 (Flutter was 1.x). Pre-release tags are never bumped from.
+      # versionCode: 1000 + this workflow's run number, whatever started the run.
       - name: Work out the version
         id: version
         env:
@@ -59,22 +111,51 @@ jobs:
           INPUT_VERSION: ${{ inputs.version_name }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          if [ "$EVENT" = "push" ]; then
-            name="${GITHUB_REF_NAME#operator-v}"
-          else
+          stable='^operator-v[0-9]+\.[0-9]+\.[0-9]+$'
+          tag=""
+          previous=""
+          if [ "$EVENT" = "workflow_dispatch" ]; then
             name="$INPUT_VERSION"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+            name="${tag#operator-v}"
+          else
+            here="$(git tag --points-at "$GITHUB_SHA" | grep -E "$stable" | sort -V | tail -1 || true)"
+            latest="$(git tag --list 'operator-v*' | grep -E "$stable" | sort -V | tail -1 || true)"
+            if [ -n "$here" ]; then
+              # A re-run: this commit is released already, so rebuild that version.
+              name="${here#operator-v}"
+            elif [ -z "$latest" ]; then
+              name="2.0.0"
+            elif git merge-base --is-ancestor "$GITHUB_SHA" "$latest"; then
+              echo "::error title=Already superseded::$latest was released from a newer commit than ${GITHUB_SHA::7}; not releasing an older one on top of it."
+              exit 1
+            else
+              previous="$latest"
+              IFS=. read -r major minor patch <<< "${latest#operator-v}"
+              log="$(git log --format='%s%n%b' "$latest..$GITHUB_SHA" -- android-tv ':(exclude)android-tv/app')"
+              if grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:' <<< "$log"; then
+                name="$((major + 1)).0.0"
+              elif grep -qE '^feat(\([^)]*\))?:' <<< "$log"; then
+                name="$major.$((minor + 1)).0"
+              else
+                name="$major.$minor.$((patch + 1))"
+              fi
+            fi
+            tag="operator-v$name"
           fi
           if ! [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error title=Bad version::'$name' is not <major>.<minor>.<patch>[-suffix]; tag releases as operator-v2.0.0."
             exit 1
           fi
           code=$((1000 + RUN_NUMBER))
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "versionName $name, versionCode $code"
-
-      - name: Checkout code
-        uses: actions/checkout@v7
+          {
+            echo "name=$name"
+            echo "code=$code"
+            echo "tag=$tag"
+            echo "previous=$previous"
+          } >> "$GITHUB_OUTPUT"
+          echo "versionName $name, versionCode $code${tag:+, tag $tag}${previous:+ (after $previous)}"
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -132,16 +213,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # On a merge to main this also creates the tag, on the commit that was built. A tag made
+      # with the workflow's own token doesn't start a second run.
       - name: Publish the GitHub Release
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           CERT_SHA256: ${{ steps.apk.outputs.cert_sha256 }}
         run: |
-          prerelease=()
-          if [[ "$VERSION_NAME" == *-* ]]; then prerelease=(--prerelease); fi
+          url="https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            echo "Replaced the files of [$TAG]($url)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
           cat > notes.md <<EOF
           Operator app $VERSION_NAME (versionCode $VERSION_CODE), built from ${GITHUB_SHA::7}.
 
@@ -149,8 +239,14 @@ jobs:
           - Signing certificate SHA-256: \`$CERT_SHA256\`
           - APK SHA-256: \`$(cut -d' ' -f1 dist/*.sha256)\`
           EOF
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          # The text above, then GitHub's list of the pull requests merged since the last release.
+          args=(--title "Operator $VERSION_NAME" --notes-file notes.md --generate-notes)
+          if [[ "$VERSION_NAME" == *-* ]]; then args+=(--prerelease); fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            args+=(--verify-tag)
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "Operator $VERSION_NAME" --notes-file notes.md --verify-tag "${prerelease[@]}"
+            args+=(--target "$GITHUB_SHA")
+            if [ -n "$PREVIOUS_TAG" ]; then args+=(--notes-start-tag "$PREVIOUS_TAG"); fi
           fi
+          gh release create "$TAG" dist/* "${args[@]}"
+          echo "Published [$TAG]($url): queue-operator-$VERSION_NAME.apk (versionCode $VERSION_CODE)." >> "$GITHUB_STEP_SUMMARY"

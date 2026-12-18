@@ -672,6 +672,8 @@ tag_stage() {
 
   say "Pushing an operator-v* tag starts the Operator release workflow, which builds, signs"
   say "and publishes the APK as a GitHub Release."
+  note "With the secrets set, later merges to main that change the app are released by"
+  note "themselves, so a tag is only needed for the first release or to choose a version."
   while true; do
     ask_default RELEASE_VERSION "Version to release:" "$DEFAULT_VERSION"
     RELEASE_VERSION="${RELEASE_VERSION#operator-v}"

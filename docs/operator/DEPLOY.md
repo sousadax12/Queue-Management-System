@@ -13,8 +13,8 @@ The short version:
   **one-time uninstall** of Flutter. After that, every release is signed with one release key and
   installs in place with `adb install -r`.
 - Releases are sideloaded APKs from GitHub Releases, built by
-  [`operator-release.yml`](../../.github/workflows/operator-release.yml) when you push an
-  `operator-v*` tag.
+  [`operator-release.yml`](../../.github/workflows/operator-release.yml): by itself on every
+  merge to `main` that changes the app, or when you push an `operator-v*` tag.
 
 ## 1. One-time: create the release key
 
@@ -91,39 +91,72 @@ missing ones.
 > [!TIP]
 > Quick path: the last stage of
 > [`scripts/operator-release-wizard.sh`](../../scripts/operator-release-wizard.sh) tags
-> `origin/main`, pushes the tag and links the workflow run. It is safe to re-run for later
-> releases: it skips the keystore and secrets once they are set.
+> `origin/main`, pushes the tag and links the workflow run: the quickest way to the first
+> release. It is safe to re-run later: it skips the keystore and secrets once they are set.
+
+There are two ways to publish a release, both below. In each, the **Operator release** workflow
+builds the APK, checks it with `apksigner verify`, and creates the GitHub Release `operator-v<version>` with two files:
+`queue-operator-<version>.apk` and `queue-operator-<version>.apk.sha256`. The release notes show
+the signing certificate's SHA-256, which must match the one you noted in step 1, and list the
+pull requests merged since the previous release.
+
+### Automatic: merge to `main`
+
+Once the four secrets are set, every merge to `main` that changes the operator app is released
+with no further step: the workflow builds that commit, picks the next version, creates the
+`operator-v<version>` tag on it and publishes the Release.
+
+- **What counts as a change to the app:** anything under `android-tv/` except the TV display app
+  (`android-tv/app/`) and Markdown files. Other merges (admin portal, docs, Flutter, workflows)
+  publish nothing.
+- **The next version** is the latest `operator-v<major>.<minor>.<patch>` tag, bumped from the
+  [Conventional Commits](https://www.conventionalcommits.org) that touched the app since that
+  tag. For a squash merge, the commit's first line is the pull request title:
+
+  | Commits since the last release                             | Bump  | Example       |
+  | ---------------------------------------------------------- | ----- | ------------- |
+  | A breaking change (`feat!:`, or a `BREAKING CHANGE:` line) | major | 2.3.1 → 3.0.0 |
+  | A first line starting with `feat:` or `feat(scope):`       | minor | 2.3.1 → 2.4.0 |
+  | Anything else                                              | patch | 2.3.1 → 2.3.2 |
+
+  With no release yet, the first one is `2.0.0` (Flutter was 1.x). Pre-release tags are skipped
+  when looking for the latest version.
+- **Without the secrets** the run passes with a `No release published` warning and ships
+  nothing, like the other deploys from `main`.
+- Merges are released one at a time. If several wait, only the newest is built: it contains
+  the others.
+
+### By hand: push a tag
+
+Use a tag to choose the version yourself (to jump to a version the commits don't ask for, or to
+publish a pre-release). Automatic releases carry on from the highest tag.
 
 1. Make sure `main` is green and has what you want to ship.
-2. Tag the commit and push the tag. The tag is `operator-v<major>.<minor>.<patch>`, starting at
-   `operator-v2.0.0` (Flutter was 1.x). A suffix makes a pre-release, e.g. `operator-v2.0.0-rc.1`:
+2. Tag the commit and push the tag. The tag is `operator-v<major>.<minor>.<patch>`. A suffix
+   makes a pre-release, e.g. `operator-v2.1.0-rc.1`:
 
    ```bash
-   git tag operator-v2.0.0 origin/main
+   git tag operator-v2.1.0 origin/main
    ```
 
    ```bash
-   git push origin operator-v2.0.0
+   git push origin operator-v2.1.0
    ```
 
-3. The **Operator release** workflow builds the APK, checks it with `apksigner verify`, and
-   creates the GitHub Release `operator-v2.0.0` with two files:
-   `queue-operator-2.0.0.apk` and `queue-operator-2.0.0.apk.sha256`. The release notes show the
-   signing certificate's SHA-256: it must match the one you noted in step 1.
-
-Versions:
-
-- `versionName` is the tag without `operator-v`.
-- `versionCode` is `1000 + github.run_number` of this workflow, so each release is higher than
-  the last and higher than any Flutter build (those were all 1). Re-running a failed run keeps
-  its number. Don't rename the workflow file: GitHub would restart `run_number` at 1, and the
-  next release would be a "downgrade" that `adb install -r` refuses.
-
-If a secret is missing, the first step fails with
+If a secret is missing, a tag's run fails in its first job with
 `Missing signing secrets: Add these repository secrets: ...` and lists them.
 
 You can also run the workflow by hand (**Actions → Operator release → Run workflow**). That
 builds and verifies a signed APK and keeps it as a workflow artifact, but publishes nothing.
+
+### Versions
+
+- `versionName` is the tag without `operator-v`.
+- `versionCode` is `1000 + github.run_number` of this workflow, so each release is higher than
+  the last and higher than any Flutter build (those were all 1). Re-running a failed run keeps
+  its number, and a re-run of a merge that is already released rebuilds the same version. Don't
+  rename the workflow file or move a trigger to another workflow: GitHub would restart
+  `run_number` at 1, and the next release would be a "downgrade" that `adb install -r` refuses.
 
 ## 3. Cut a box over from Flutter
 

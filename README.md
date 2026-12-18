@@ -26,3 +26,16 @@ passes when the rest succeeded or were skipped. Branch protection on `main` requ
 `CI gate`, so add new suites to `ci.yml` (and to the gate's `needs`) rather than as
 standalone workflows. Deploys (the admin web image to GHCR, the Coolify webhook and the
 Firestore rules) still run only on `main`, and only when their secrets are set.
+
+## Releases
+
+A merge to `main` that changes the operator app (`android-tv/`, except the TV display app in
+`android-tv/app/` and Markdown files) publishes a GitHub Release by itself:
+[`.github/workflows/operator-release.yml`](.github/workflows/operator-release.yml) builds the
+signed APK, picks the next version from the Conventional Commits since the last release
+(breaking change → major, `feat` → minor, anything else → patch), creates the
+`operator-v<version>` tag and attaches `queue-operator-<version>.apk` with its SHA-256.
+
+It needs the four `OPERATOR_*` signing secrets; until they are set the run passes and publishes
+nothing. The one-time key setup, manual tags and installing a release on a box are in
+[`docs/operator/DEPLOY.md`](docs/operator/DEPLOY.md).
