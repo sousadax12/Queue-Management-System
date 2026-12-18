@@ -33,4 +33,9 @@
     <string name="write_not_found">This queue no longer exists: the number was not saved.</string>
     <string name="write_failed">The number was not saved: %1$s</string>
     <string name="sign_out">Sign out</string>
+
+    <!-- The self-updater's screen. -->
+    <string name="update_title">Updating to version %1$s</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Installing. The app will close; if it does not come back, open it again.</string>
 </resources>

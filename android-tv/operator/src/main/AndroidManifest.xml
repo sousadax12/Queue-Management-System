@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- The self-updater (docs/operator/DEPLOY.md, "Remote updates"). The app is sideloaded, never on
+         Play, and installs only its own updates: Android refuses an APK signed with another key.
+         UPDATE_PACKAGES_WITHOUT_USER_ACTION makes that silent on Android 12 and newer. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="RequestInstallPackagesPolicy" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Lets the app reopen itself after an update on Android 10 and newer, once granted on the box
+         (`adb shell appops set <package> SYSTEM_ALERT_WINDOW allow`). It never draws an overlay. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- A TV-box app driven by a remote. Leanback and touch are optional so generic AOSP boxes
          (and the boxes running the Flutter app today) can install it too. -->
@@ -40,6 +52,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Reopens the app after it was updated. -->
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

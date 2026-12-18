@@ -240,6 +240,11 @@ A press is a plain `update({number})`, so it works offline: the number changes o
 Back returns to setup. The selected queue is remembered across restarts (DataStore) and forgotten on sign-out.
 A denied read shows **Access denied**, never "No queues"; a write the server rejects shows a short message on home.
 
+Release builds **update themselves** (`operator/update`, runbook: [Remote updates](../docs/operator/DEPLOY.md#6-remote-updates)).
+When the app is opened, `AppUpdater` asks GitHub for the newest published `operator-v*` release, reads its `queue-operator-update.json`, and if the `versionCode` is higher downloads the APK, checks its SHA-256 and installs it through `PackageInstaller`; the update screen replaces the app meanwhile.
+Android only accepts an APK signed with the installed app's key. The install is silent on Android 12+ and one confirmation on older boxes.
+Debug builds have no updater unless a test feed is given ([Try the self-updater on an emulator](#try-the-self-updater-on-an-emulator)).
+
 ### Run against the Auth emulator
 
 Debug builds talk to the Auth emulator (project `demo-qms`) when built with `-PfirebaseEmulatorHost=<host>`; release builds ignore it.
@@ -287,3 +292,45 @@ Debug builds talk to the Auth emulator (project `demo-qms`) when built with `-Pf
    Pick a queue with select, then press right/left (`adb shell input keyevent KEYCODE_DPAD_RIGHT`): the number changes in the Firestore emulator UI and on every other client.
 
 CI uploads the operator's debug APK as the `operator-debug-apk` artifact.
+
+### Try the self-updater on an emulator
+
+A debug build has no updater unless it is given a release feed with `-PoperatorUpdateFeedUrl=<url>` (plain `http://` is allowed in debug builds only).
+Two debug builds are signed with the same local debug key, so one can update to the other.
+
+1. Build an "installed" and a "new" version, both pointing at a feed on the dev machine (`10.0.2.2` from an emulator), and keep a copy of each:
+
+   ```bash
+   ./gradlew :operator:assembleDebug -PoperatorVersionCode=1001 -PoperatorVersionName=2.0.1 -PoperatorUpdateFeedUrl=http://10.0.2.2:8765/releases.json && cp operator/build/outputs/apk/debug/operator-debug.apk /tmp/v1.apk
+   ```
+
+   ```bash
+   mkdir -p /tmp/feed && ./gradlew :operator:assembleDebug -PoperatorVersionCode=1002 -PoperatorVersionName=2.0.2 -PoperatorUpdateFeedUrl=http://10.0.2.2:8765/releases.json && cp operator/build/outputs/apk/debug/operator-debug.apk /tmp/feed/queue-operator-2.0.2.apk
+   ```
+
+2. Write the two files the app reads, in `/tmp/feed`: `queue-operator-update.json` (the manifest the release workflow attaches, see `UpdateManifest`) and `releases.json` (GitHub's "list releases" answer, cut down to what `ReleaseFeed` reads):
+
+   ```bash
+   cd /tmp/feed && jq -n --arg sha256 "$(shasum -a 256 queue-operator-2.0.2.apk | cut -d' ' -f1)" --argjson size "$(wc -c < queue-operator-2.0.2.apk)" '{versionCode: 1002, versionName: "2.0.2", minSdk: 26, apk: "queue-operator-2.0.2.apk", sha256: $sha256, size: $size}' > queue-operator-update.json
+   ```
+
+   ```bash
+   cd /tmp/feed && jq -n '[{tag_name: "operator-v2.0.2", draft: false, prerelease: false, published_at: "2026-12-20T10:00:00Z", assets: [{name: "queue-operator-2.0.2.apk", browser_download_url: "http://10.0.2.2:8765/queue-operator-2.0.2.apk"}, {name: "queue-operator-update.json", browser_download_url: "http://10.0.2.2:8765/queue-operator-update.json"}]}]' > releases.json
+   ```
+
+3. Serve the folder (leave it running), then install the old version with the cutover grants ([`DEPLOY.md`](../docs/operator/DEPLOY.md), step 6) and open it:
+
+   ```bash
+   cd /tmp/feed && python3 -m http.server 8765 --bind 127.0.0.1
+   ```
+
+   ```bash
+   adb install /tmp/v1.apk && adb shell appops set pro.joaosousa.queue_management_system REQUEST_INSTALL_PACKAGES allow && adb shell appops set pro.joaosousa.queue_management_system SYSTEM_ALERT_WINDOW allow
+   ```
+
+   ```bash
+   adb shell am start -n pro.joaosousa.queue_management_system/pro.joaosousa.queuedisplay.operator.OperatorActivity
+   ```
+
+   The update screen shows, and on an API 31+ emulator the app comes back as 2.0.2 without a prompt (`adb shell dumpsys package pro.joaosousa.queue_management_system | grep versionName`).
+   `adb logcat -s QueueOperator` prints the outcome of each check. To run it again, put the old version back with `adb install -r -d /tmp/v1.apk`.

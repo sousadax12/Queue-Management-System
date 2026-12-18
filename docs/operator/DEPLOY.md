@@ -18,6 +18,9 @@ The short version:
 - Each release also carries the **TV display app** (`:app`, `pro.joaosousa.queuedisplay.tv`),
   with the same version and signed with the same key. It is a separate app that installs
   beside the operator app; see [the TV display APK](#the-tv-display-apk).
+- After that first install, a box **updates itself** from GitHub Releases the next time the app is
+  opened: no `adb`, no visit, and it doesn't matter which network the box is on. See
+  [Remote updates](#6-remote-updates).
 
 ## 1. One-time: create the release key
 
@@ -101,17 +104,25 @@ missing ones. The TV display app works the same way with `:app:assembleRelease` 
 
 There are two ways to publish a release, both below. In each, the **Operator release** workflow
 builds both APKs, checks them with `apksigner verify`, and creates the GitHub Release
-`operator-v<version>` with four files:
+`operator-v<version>` with five files:
 
-| File                             | What it is                                           |
-| -------------------------------- | ---------------------------------------------------- |
-| `queue-operator-<version>.apk`   | The operator app (`:operator`), the one in this doc. |
-| `queue-display-tv-<version>.apk` | The TV display app (`:app`).                         |
-| `<each APK>.sha256`              | The SHA-256 of that APK, for `shasum -a 256 -c`.     |
+| File                             | What it is                                                         |
+| -------------------------------- | ------------------------------------------------------------------ |
+| `queue-operator-<version>.apk`   | The operator app (`:operator`), the one in this doc.               |
+| `queue-display-tv-<version>.apk` | The TV display app (`:app`).                                       |
+| `<each APK>.sha256`              | The SHA-256 of that APK, for `shasum -a 256 -c`.                   |
+| `queue-operator-update.json`     | What the operator boxes read to [update themselves](#6-remote-updates). |
 
 The release notes show the signing certificate's SHA-256, which must match the one you noted in
 step 1, and list the pull requests merged since the previous release. The workflow fails if the
 two APKs are not signed with the same certificate.
+
+> [!IMPORTANT]
+> Publishing a release **rolls it out**: every operator box that runs a self-updating build
+> installs it the next time the app is opened. That includes the automatic release of a merge to
+> `main`. A pre-release (a tag with a suffix, such as `operator-v2.1.0-rc.1`) is never installed
+> automatically, so use one to try a build on the pilot box **before** merging. See
+> [Remote updates](#6-remote-updates).
 
 ### Automatic: merge to `main`
 
@@ -275,7 +286,8 @@ Run these one at a time. `$BUILD_TOOLS` is your newest `$ANDROID_HOME/build-tool
    - `versionCode` 1 (or below 1000) and a certificate that isn't yours: it's the Flutter app.
      Go on. **Keep `flutter-<box-name>.apk`**: it is this box's rollback.
    - `versionCode` 1000 or more and your release certificate: the box already runs the native
-     app. Skip the uninstall and just `adb install -r` the new APK (step 5).
+     app. Skip the uninstall and just `adb install -r` the new APK (step 5), then do the
+     grants in step 6 if the box never had them.
 
 4. **Uninstall Flutter.** This also removes its local data (only the old sign-in session).
 
@@ -296,23 +308,50 @@ Run these one at a time. `$BUILD_TOOLS` is your newest `$ANDROID_HOME/build-tool
    If it fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE ... signatures do not match`, an app
    signed with another key is still installed: go back to step 4.
 
-6. **Launch it** from the box's launcher (or with adb):
+6. **Let the app update itself.** Two one-time grants, so later releases need no visit
+   ([Remote updates](#6-remote-updates)). The first allows the app to install its own updates;
+   the second lets it reopen itself afterwards on Android 10 and newer:
+
+   ```bash
+   adb shell appops set pro.joaosousa.queue_management_system REQUEST_INSTALL_PACKAGES allow
+   ```
+
+   ```bash
+   adb shell appops set pro.joaosousa.queue_management_system SYSTEM_ALERT_WINDOW allow
+   ```
+
+   Then make Android save them now. It otherwise writes them to disk up to half an hour later,
+   and a box that loses power before that (step 11 restarts it) comes back without them:
+
+   ```bash
+   adb shell appops write-settings
+   ```
+
+   Check that both say `allow`:
+
+   ```bash
+   adb shell appops get pro.joaosousa.queue_management_system | grep -E "REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW"
+   ```
+
+   Android forgets both when the app is uninstalled, so run them again after any uninstall.
+
+7. **Launch it** from the box's launcher (or with adb):
 
    ```bash
    adb shell am start -n pro.joaosousa.queue_management_system/pro.joaosousa.queuedisplay.operator.OperatorActivity
    ```
 
-7. **Sign in** with the site's operator account, created with `pnpm grant-operator`
+8. **Sign in** with the site's operator account, created with `pnpm grant-operator`
    ([operator accounts](../operator-accounts.md)). Type the email with the remote, Enter, the
    password, Enter. **No operator access** means the account has no claims or an unverified
    email: re-run `grant-operator` for it.
-8. **Pick the queue** this box drives: left/right moves the highlight, select picks it.
-9. **Check that it works.** Press right on the remote: the number goes up by one and the chime
-   plays. Check that the new number shows on a display of that queue (another box, the TV
-   display app, or the queue's document in the Firestore console). Press left to put it back.
-10. Restart the box (power off and on), open the app from the launcher, and check that it is
+9. **Pick the queue** this box drives: left/right moves the highlight, select picks it.
+10. **Check that it works.** Press right on the remote: the number goes up by one and the chime
+    plays. Check that the new number shows on a display of that queue (another box, the TV
+    display app, or the queue's document in the Firestore console). Press left to put it back.
+11. Restart the box (power off and on), open the app from the launcher, and check that it is
     still signed in, on the same queue. (Like the Flutter app, it doesn't start by itself at boot.)
-11. Disconnect: `adb disconnect`, and turn network debugging off again if the box shouldn't
+12. Disconnect: `adb disconnect`, and turn network debugging off again if the box shouldn't
     keep it.
 
 Write down for each box: its name, Android version, the date, the version installed, and where
@@ -379,3 +418,86 @@ The owner signs off when every item holds:
 
 After sign-off, cut over the other boxes with the same checklist. Retiring the Flutter app
 (`lib/`, `ios/`, `web/`, `test/`, `build-apk.yml`) is a separate PR after that.
+
+## 6. Remote updates
+
+From the first release that includes the self-updater, a box updates itself. You publish a
+release ([Cut a release](#2-cut-a-release)); nothing else is needed, and the box can be on any
+network with internet access.
+
+> [!NOTE]
+> `operator-v2.0.0` and `operator-v2.0.1` have no self-updater. A box running one of them needs
+> the first self-updating release installed by hand once (`adb install -r`, cutover step 5) and
+> the grants of step 6.
+
+### How it works
+
+1. Each time the app is opened (and when it comes back to the front after 6 hours or more), it
+   asks GitHub for this repository's releases and picks the most recently published one whose tag
+   starts with `operator-v` and that is neither a draft nor a pre-release.
+2. It reads that release's `queue-operator-update.json`. If its `versionCode` is higher than the
+   running build's (and the box's Android is new enough), the app shows **Updating to version
+   …** and downloads the APK.
+3. It checks the download against the SHA-256 in the manifest, then hands it to Android. Android
+   only accepts an APK signed with the release key, so nobody without the keystore can push a
+   build to the boxes.
+4. Android replaces the app. Sign-in and the selected queue are kept.
+
+What the operator sees depends on the box:
+
+| Box                                         | What happens                                                                                                                                                                                              |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android 12 or newer, with the step 6 grants | The update installs with no prompt and the app reopens by itself, a few seconds after the download.                                                                                                       |
+| Android 8 to 11, with the step 6 grants     | Android asks whether to install the update. The highlight may start on **Cancel**: move to **Install** (or **Update**) with the remote and press select. The app then reopens by itself.                   |
+| Any box without the grants                  | Android first asks to allow installs from this app (a settings screen), then asks whether to install the update. Afterwards the operator may have to open the app again from the launcher.                |
+
+Both rows with the grants were checked on emulators (Android 14 TV and Android 11); try the pilot
+box's own Android version before relying on it for a whole site.
+
+The update never gets in the operator's way: without a network, or if the check, the download or
+the install fails or is cancelled, the app carries on with the build it has and tries again at
+the next launch. Two things to know:
+
+- The update only runs while the app is on screen. If something else covers it (the box's
+  launcher, a system dialog), it carries on when the app is back in front.
+- Android doesn't install silently in the first half-minute after a box starts. An app opened
+  straight after power-on shows **Installing** until then.
+
+### Roll out safely
+
+- **Merging is releasing.** A merge to `main` that changes the app publishes a release
+  ([Automatic: merge to `main`](#automatic-merge-to-main)), and every box takes it at its next
+  launch. Treat such a merge as a deploy to every site.
+- **Pilot first.** Before merging, tag the pull request's commit as a pre-release
+  (`operator-v2.1.0-rc.1`). No box installs a pre-release by itself. Install it on the pilot box
+  with `adb install -r`, and merge when it has proved itself: the release of that merge reaches
+  every box, the pilot box included (its `versionCode` is higher).
+- **Stop a rollout.** Open the release on GitHub, **Edit**, tick **Set as a pre-release** and save
+  (or delete the release). Boxes that haven't updated yet stay where they are. Boxes that already
+  updated keep the new build: Android can't downgrade an app in place, so fix forward with a new
+  release, or [roll a box back](#4-roll-back-to-flutter) by hand.
+- **Hurry a box up.** Ask the site to close the app and open it again.
+
+### Check a box
+
+With the box connected over adb:
+
+```bash
+adb shell dumpsys package pro.joaosousa.queue_management_system | grep -E "versionCode|versionName"
+```
+
+```bash
+adb logcat -d -s QueueOperator
+```
+
+The app logs one `Update check: …` line per check: `UpToDate`, `Installed`, or the reason a
+check, download or install failed. A `CheckFailed` with `HTTP 403` is GitHub's rate limit (60
+requests an hour per public IP address, shared by all the boxes of a site): it clears by itself.
+
+### Limits
+
+- Updates come from this repository's public releases. If the repository becomes private, the
+  boxes can no longer read them and the feed has to move.
+- A box only updates when the app is opened or returns to the front. One that sits on home for
+  days without either stays on its build until then.
+- GitHub must be reachable from the box's network.

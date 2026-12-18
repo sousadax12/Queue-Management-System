@@ -16,6 +16,7 @@ object TestTags {
     const val DISPLAY_AREA = "display_area"
     const val VIDEO_SLOT = "video_slot"
     const val SPINNER = "spinner"
+    const val UPDATE = "update"
 
     fun setupTile(queueId: String) = "setup_tile_$queueId"
     fun homeTile(queueId: String) = "home_tile_$queueId"
