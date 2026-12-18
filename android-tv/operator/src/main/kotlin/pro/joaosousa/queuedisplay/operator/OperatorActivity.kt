@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import pro.joaosousa.queuedisplay.operator.queues.QueuesViewModel
@@ -11,15 +12,22 @@ import pro.joaosousa.queuedisplay.operator.ticker.TickerViewModel
 import pro.joaosousa.queuedisplay.operator.ui.OperatorApp
 import pro.joaosousa.queuedisplay.operator.ui.OperatorTheme
 import pro.joaosousa.queuedisplay.operator.ui.QueueActions
+import pro.joaosousa.queuedisplay.operator.ui.UpdateScreen
+import pro.joaosousa.queuedisplay.operator.update.UpdateState
+import pro.joaosousa.queuedisplay.operator.update.UpdateViewModel
 import pro.joaosousa.queuedisplay.tv.domain.operator.QueueNumber
 
-/** The single activity: login → setup → home, driven by the session and the selected queue. */
+/**
+ * The single activity: login → setup → home, driven by the session and the selected queue. While
+ * the self-updater downloads and installs a new release, its screen replaces them.
+ */
 @AndroidEntryPoint
 class OperatorActivity : ComponentActivity() {
 
     private val viewModel: OperatorViewModel by viewModels()
     private val queuesViewModel: QueuesViewModel by viewModels()
     private val tickerViewModel: TickerViewModel by viewModels()
+    private val updateViewModel: UpdateViewModel by viewModels()
 
     private val queueActions = object : QueueActions {
         override fun select(queueId: String) = queuesViewModel.select(queueId)
@@ -32,20 +40,29 @@ class OperatorActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             OperatorTheme {
-                val state = viewModel.state.collectAsStateWithLifecycle().value
-                val queues = queuesViewModel.ui.collectAsStateWithLifecycle().value
-                val headlines = tickerViewModel.headlines.collectAsStateWithLifecycle().value
-                OperatorApp(
-                    state = state,
-                    queues = queues,
-                    headlines = headlines,
-                    queueActions = queueActions,
-                    onSignIn = viewModel::signIn,
-                    onSignOut = viewModel::signOut,
-                    onAcknowledge = viewModel::acknowledge,
-                    onRetry = viewModel::start,
-                )
+                val update = updateViewModel.state.collectAsStateWithLifecycle().value
+                if (update == UpdateState.Idle) App() else UpdateScreen(update)
             }
         }
+    }
+
+    @Composable
+    private fun App() {
+        OperatorApp(
+            state = viewModel.state.collectAsStateWithLifecycle().value,
+            queues = queuesViewModel.ui.collectAsStateWithLifecycle().value,
+            headlines = tickerViewModel.headlines.collectAsStateWithLifecycle().value,
+            queueActions = queueActions,
+            onSignIn = viewModel::signIn,
+            onSignOut = viewModel::signOut,
+            onAcknowledge = viewModel::acknowledge,
+            onRetry = viewModel::start,
+        )
+    }
+
+    /** Each time the app comes to the front: at launch, and when the box or the TV wakes up. */
+    override fun onStart() {
+        super.onStart()
+        updateViewModel.checkIfDue()
     }
 }

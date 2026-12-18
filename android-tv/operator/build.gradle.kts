@@ -24,6 +24,12 @@ val firebaseEmulatorHost = providers.gradleProperty("firebaseEmulatorHost").orEl
 // `-PcrashlyticsCollection=true`, to check the setup end to end (see README, "Crash reporting").
 val crashlyticsDebugCollection = providers.gradleProperty("crashlyticsCollection").orElse("false").get().toBoolean()
 
+// The self-updater's release feed (docs/operator/DEPLOY.md, "Remote updates"). Release builds always ask
+// GitHub. Debug builds have no updater unless a test feed is given, e.g.
+// `-PoperatorUpdateFeedUrl=http://10.0.2.2:8765/releases.json` (README, "Try the self-updater on an emulator").
+val operatorReleasesUrl = "https://api.github.com/repos/sousadax12/Queue-Management-System/releases?per_page=50"
+val debugUpdateFeedUrl = providers.gradleProperty("operatorUpdateFeedUrl").orElse("").get()
+
 // Release signing and versioning (O6, docs/operator/DEPLOY.md). Each value comes from an environment
 // variable or, failing that, a Gradle property: the release workflow sets the environment from secrets, and a
 // local build can pass `-PoperatorKeystoreBase64=...` and so on. Without them `assembleRelease` builds an
@@ -92,11 +98,13 @@ android {
         debug {
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$firebaseEmulatorHost\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsDebugCollection
+            buildConfigField("String", "UPDATE_FEED_URL", "\"$debugUpdateFeedUrl\"")
         }
         release {
             // Release builds always use the real project.
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
+            buildConfigField("String", "UPDATE_FEED_URL", "\"$operatorReleasesUrl\"")
             // Unsigned without the release key (never the debug key).
             signingConfig = signingConfigs.findByName("release")
             // No R8: the design doesn't call for it, the APK is sideloaded (size matters little), and it would
@@ -155,13 +163,14 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.datastore.preferences)
+    // The updater reads GitHub's release list with the JSON tree API (no serialization plugin).
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
