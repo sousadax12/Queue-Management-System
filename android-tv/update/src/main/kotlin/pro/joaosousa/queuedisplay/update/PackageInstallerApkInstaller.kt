@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -28,8 +28,9 @@ import kotlinx.coroutines.withContext
  * On Android 12 and newer the install is silent: an app may update itself without a prompt when it
  * declares `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, is allowed to install unknown apps, and the new
  * APK targets a recent API level. On older boxes, or when a condition isn't met, Android answers
- * `STATUS_PENDING_USER_ACTION` and this opens the system's confirmation dialog, which the operator
- * accepts with the remote.
+ * `STATUS_PENDING_USER_ACTION`. An attended app then opens the system's confirmation dialog, which
+ * the operator accepts with the remote. An [unattended][UpdateConfig.unattended] app gives the
+ * install up instead: it never puts a dialog over the display.
  *
  * Android itself refuses an APK that isn't signed with the installed app's key or that has a lower
  * `versionCode`. The package name and version are also checked here first, so a wrong file fails
@@ -39,6 +40,13 @@ class PackageInstallerApkInstaller @Inject constructor(
     @ApplicationContext private val context: Context,
     private val config: UpdateConfig,
 ) : ApkInstaller {
+
+    override fun silentInstallBlocker(): String? = when {
+        config.sdkInt < Build.VERSION_CODES.S -> "Android ${Build.VERSION.RELEASE} asks for a confirmation on every install (silent from Android 12)"
+        !context.packageManager.canRequestPackageInstalls() ->
+            "this app is not allowed to install updates: grant REQUEST_INSTALL_PACKAGES (docs/operator/DEPLOY.md)"
+        else -> null
+    }
 
     override suspend fun install(apk: File): InstallResult {
         rejection(apk)?.let { return InstallResult.Failed(it) }
@@ -64,7 +72,7 @@ class PackageInstallerApkInstaller @Inject constructor(
      * Android only installs silently once the box has been up for about 30 seconds (its
      * silent-update throttle counts from boot): on an Android 14 emulator an install at 28 s of
      * uptime got the confirmation dialog and one at 35 s did not. A box that opens the app straight
-     * after starting waits here instead, on the update screen.
+     * after starting waits here instead.
      */
     private suspend fun awaitSilentInstalls() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -91,6 +99,11 @@ class PackageInstallerApkInstaller @Inject constructor(
                     when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                         // Not final: Android wants the person at the box to confirm. Another status follows.
                         PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                            if (config.unattended) {
+                                runCatching { installer.abandonSession(sessionId) }
+                                finish(InstallResult.Failed("Android asked for a confirmation, and nobody is at this box to give it"))
+                                return
+                            }
                             val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                             val shown = confirm != null && runCatching {
                                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

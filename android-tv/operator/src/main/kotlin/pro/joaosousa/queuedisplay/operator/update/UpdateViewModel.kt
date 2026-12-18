@@ -7,6 +7,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import pro.joaosousa.queuedisplay.update.AppUpdater
+import pro.joaosousa.queuedisplay.update.UpdateOutcome
+import pro.joaosousa.queuedisplay.update.UpdateState
 
 /** Runs the self-updater when the app comes to the front, and tells the screen when it takes over. */
 @HiltViewModel

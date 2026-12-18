@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The self-updater's permissions and its receiver come from the :update module's manifest. -->
+
     <!-- A TV app: no touchscreen, and leanback is optional so generic AOSP boxes can install it too. -->
     <uses-feature
         android:name="android.software.leanback"

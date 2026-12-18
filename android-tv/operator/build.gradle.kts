@@ -27,7 +27,7 @@ val crashlyticsDebugCollection = providers.gradleProperty("crashlyticsCollection
 // The self-updater's release feed (docs/operator/DEPLOY.md, "Remote updates"). Release builds always ask
 // GitHub. Debug builds have no updater unless a test feed is given, e.g.
 // `-PoperatorUpdateFeedUrl=http://10.0.2.2:8765/releases.json` (README, "Try the self-updater on an emulator").
-val operatorReleasesUrl = "https://api.github.com/repos/sousadax12/Queue-Management-System/releases?per_page=50"
+val releasesFeedUrl = providers.gradleProperty("releasesFeedUrl").get()
 val debugUpdateFeedUrl = providers.gradleProperty("operatorUpdateFeedUrl").orElse("").get()
 
 // Release signing and versioning (O6, docs/operator/DEPLOY.md). Each value comes from an environment
@@ -104,7 +104,7 @@ android {
             // Release builds always use the real project.
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
-            buildConfigField("String", "UPDATE_FEED_URL", "\"$operatorReleasesUrl\"")
+            buildConfigField("String", "UPDATE_FEED_URL", "\"$releasesFeedUrl\"")
             // Unsigned without the release key (never the debug key).
             signingConfig = signingConfigs.findByName("release")
             // No R8: the design doesn't call for it, the APK is sideloaded (size matters little), and it would
@@ -126,6 +126,8 @@ android {
 
     // :data's contract fixture loader (data/src/sharedTest), for the repository tests.
     sourceSets.getByName("test").kotlin.srcDir("../data/src/sharedTest/kotlin")
+    // :update's fakes and release fixtures (update/src/sharedTest), for the update flow test.
+    sourceSets.getByName("test").kotlin.srcDir("../update/src/sharedTest/kotlin")
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -163,14 +165,15 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.datastore.preferences)
-    // The updater reads GitHub's release list with the JSON tree API (no serialization plugin).
-    implementation(libs.kotlinx.serialization.json)
+    implementation(project(":update"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
+    // :data's contract fixture loader reads JSON.
+    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

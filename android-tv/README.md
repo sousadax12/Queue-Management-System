@@ -20,6 +20,7 @@ See [Operator app](#operator-app) and [`docs/design/2026-11-21-native-operator-a
 | `:data` | Firestore mappers and repositories (M2), the RSS headline feed for the ticker (`RssHeadlineRepository`) and the crash-report context (`CrashReporter`). Later: media cache and prefetch. |
 | `:ui` | Theme, templates, zones (`QueueTile` with its Font Awesome icon, `ClockZone`, `TickerZone`) and previews. Depends on `:domain`, never on `:data`. |
 | `:operator` | The operator app: email/password sign-in, the claim-based session (`OperatorSession`) and its screens. Uses `:domain`, `:data` and `:ui`. |
+| `:update` | The self-updater both apps share: the release feed, the download and its SHA-256 check, the hand-over to `PackageInstaller`, and the receiver that reopens an app after its update. Its manifest adds the install permissions to both apps. |
 
 Versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 
@@ -224,6 +225,11 @@ CI uploads the same debug APK as the `android-tv-debug-apk` artifact on every ru
 
 Launch on boot, keeping the box awake and other kiosk setup come in M8 (`docs/android-tv/DEPLOY.md`).
 
+Release builds **update themselves** (`:update`, started by `DisplayUpdates`; runbook: [The TV display updates itself too](../docs/operator/DEPLOY.md#the-tv-display-updates-itself-too)).
+While the display is on screen it asks GitHub for the newest published release at start and every six hours, reads its `queue-display-tv-update.json`, and installs a newer build in the background; the display carries on until Android swaps the app, which then reopens itself.
+A display is unattended, so it only updates where Android installs silently (Android 12+ with the two `appops` grants) and never shows the confirmation dialog.
+Debug builds have no updater unless a test feed is given ([Try the self-updater on an emulator](#try-the-self-updater-on-an-emulator)).
+
 ## Operator app
 
 `:operator` is the native rewrite of the Flutter operator app (design [`2026-11-21-native-operator-app.md`](../docs/design/2026-11-21-native-operator-app.md), Option B).
@@ -240,7 +246,7 @@ A press is a plain `update({number})`, so it works offline: the number changes o
 Back returns to setup. The selected queue is remembered across restarts (DataStore) and forgotten on sign-out.
 A denied read shows **Access denied**, never "No queues"; a write the server rejects shows a short message on home.
 
-Release builds **update themselves** (`operator/update`, runbook: [Remote updates](../docs/operator/DEPLOY.md#6-remote-updates)).
+Release builds **update themselves** (`:update`, runbook: [Remote updates](../docs/operator/DEPLOY.md#6-remote-updates)).
 When the app is opened, `AppUpdater` asks GitHub for the newest published `operator-v*` release, reads its `queue-operator-update.json`, and if the `versionCode` is higher downloads the APK, checks its SHA-256 and installs it through `PackageInstaller`; the update screen replaces the app meanwhile.
 Android only accepts an APK signed with the installed app's key. The install is silent on Android 12+ and one confirmation on older boxes.
 Debug builds have no updater unless a test feed is given ([Try the self-updater on an emulator](#try-the-self-updater-on-an-emulator)).
@@ -334,3 +340,7 @@ Two debug builds are signed with the same local debug key, so one can update to 
 
    The update screen shows, and on an API 31+ emulator the app comes back as 2.0.2 without a prompt (`adb shell dumpsys package pro.joaosousa.queue_management_system | grep versionName`).
    `adb logcat -s QueueOperator` prints the outcome of each check. To run it again, put the old version back with `adb install -r -d /tmp/v1.apk`.
+
+The TV display app is tried the same way, with its own names: build `:app:assembleDebug` with `-PtvVersionCode`, `-PtvVersionName` and `-PtvUpdateFeedUrl` (the APK is `app/build/outputs/apk/debug/app-debug.apk`), call the feed's files `queue-display-tv-2.0.2.apk` and `queue-display-tv-update.json`, give the grants to `pro.joaosousa.queuedisplay.tv`, start `pro.joaosousa.queuedisplay.tv/.DisplayActivity` and read `adb logcat -s QueueDisplay`.
+Add `-PfirebaseEmulatorHost=10.0.2.2` to both builds, or the debug app registers the emulator as a device in the real project.
+There is no update screen: the display stays up and comes back as 2.0.2. Without the grants, or on an API 30 emulator, it logs `InstallFailed` and downloads nothing.

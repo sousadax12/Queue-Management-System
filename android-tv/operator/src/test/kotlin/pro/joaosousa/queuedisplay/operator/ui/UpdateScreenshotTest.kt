@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
-import pro.joaosousa.queuedisplay.operator.update.UpdateState
+import pro.joaosousa.queuedisplay.update.UpdateState
 
 /** The self-updater's screen on the two TV sizes of [HomeScreenshotTest]. */
 @RunWith(RobolectricTestRunner::class)

@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import java.io.File
 import java.io.IOException
@@ -7,15 +7,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.APK
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.FEED_URL
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.apkUrl
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.config
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.feed
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.manifest
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.manifestUrl
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.release
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.transportOffering
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.APK
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.FEED_URL
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.apkUrl
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.config
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.feed
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.manifest
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.manifestUrl
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.release
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.transportOffering
 
 class UpdateFinderTest {
 

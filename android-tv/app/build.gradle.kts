@@ -20,6 +20,12 @@ val firebaseEmulatorHost = providers.gradleProperty("firebaseEmulatorHost").orEl
 // `-PcrashlyticsCollection=true`, to check the setup end to end (see README, "Crash reporting").
 val crashlyticsDebugCollection = providers.gradleProperty("crashlyticsCollection").orElse("false").get().toBoolean()
 
+// The self-updater's release feed (docs/operator/DEPLOY.md, "Remote updates"). Release builds always ask GitHub.
+// Debug builds have no updater unless a test feed is given, e.g.
+// `-PtvUpdateFeedUrl=http://10.0.2.2:8765/releases.json` (README, "Try the self-updater on an emulator").
+val releasesFeedUrl = providers.gradleProperty("releasesFeedUrl").get()
+val debugUpdateFeedUrl = providers.gradleProperty("tvUpdateFeedUrl").orElse("").get()
+
 // Release signing and versioning, the same way as :operator (see its build file and docs/operator/DEPLOY.md). The TV
 // app is signed with the same release key, so it reads the same OPERATOR_* environment variables (or the matching
 // Gradle properties): the release workflow sets them from its secrets. Without them `assembleRelease` builds an
@@ -83,11 +89,13 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$firebaseEmulatorHost\"")
+            buildConfigField("String", "UPDATE_FEED_URL", "\"$debugUpdateFeedUrl\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsDebugCollection
         }
         release {
             // Release builds always use the real project.
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
+            buildConfigField("String", "UPDATE_FEED_URL", "\"$releasesFeedUrl\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
             // Unsigned without the release key (never the debug key).
             signingConfig = signingConfigs.findByName("release")
@@ -105,6 +113,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // :update's fakes and release fixtures (update/src/sharedTest), for the update test.
+    sourceSets.getByName("test").kotlin.srcDir("../update/src/sharedTest/kotlin")
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -126,6 +137,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(project(":ui"))
+    implementation(project(":update"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -138,6 +150,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.hilt.android.testing)

@@ -1,25 +1,30 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.feed
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.manifest
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.manifestUrl
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.release
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.ARTIFACT
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.TV_ARTIFACT
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.feed
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.manifest
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.manifestUrl
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.release
 
 class ReleaseFeedTest {
 
+    private fun newestStable(json: String, artifact: String = ARTIFACT) =
+        ReleaseFeed.newestStable(json, ReleaseFeed.manifestAsset(artifact))
+
     @Test
-    fun `picks the most recently published stable operator release`() {
+    fun `picks the most recently published stable release`() {
         val json = feed(
             release("operator-v2.0.1", "2026-12-19T10:00:00Z"),
             release("operator-v2.0.2", "2026-12-20T10:00:00Z"),
             release("operator-v2.0.0", "2026-12-18T10:00:00Z"),
         )
 
-        val newest = ReleaseFeed.newestStable(json)
+        val newest = newestStable(json)
 
         assertEquals("operator-v2.0.2", newest?.tag)
         assertEquals(manifestUrl("operator-v2.0.2"), newest?.manifestUrl)
@@ -37,17 +42,40 @@ class ReleaseFeedTest {
             release("operator-v2.0.1", "2026-12-19T10:00:00Z"),
         )
 
-        assertEquals("operator-v2.0.1", ReleaseFeed.newestStable(json)?.tag)
+        assertEquals("operator-v2.0.1", newestStable(json)?.tag)
     }
 
     @Test
     fun `releases of other apps are ignored`() {
         val json = feed(
-            release("tv-v1.4.0", "2026-12-22T10:00:00Z", assets = listOf("queue-tv-1.4.0.apk", ReleaseFeed.MANIFEST_ASSET)),
+            release("tv-v1.4.0", "2026-12-22T10:00:00Z", assets = listOf("queue-tv-1.4.0.apk", ReleaseFeed.manifestAsset(ARTIFACT))),
             release("operator-v2.0.1", "2026-12-19T10:00:00Z"),
         )
 
-        assertEquals("operator-v2.0.1", ReleaseFeed.newestStable(json)?.tag)
+        assertEquals("operator-v2.0.1", newestStable(json)?.tag)
+    }
+
+    @Test
+    fun `each app finds its own manifest in a release that holds both`() {
+        val json = feed(release("operator-v2.2.0", "2026-12-20T10:00:00Z"))
+
+        assertEquals(manifestUrl("operator-v2.2.0", ARTIFACT), newestStable(json, ARTIFACT)?.manifestUrl)
+        assertEquals(manifestUrl("operator-v2.2.0", TV_ARTIFACT), newestStable(json, TV_ARTIFACT)?.manifestUrl)
+    }
+
+    @Test
+    fun `a release without this app's manifest is skipped`() {
+        // operator-v2.1.0 carried both APKs, but a manifest for the operator app only.
+        val json = feed(
+            release(
+                "operator-v2.1.0",
+                "2026-12-18T21:41:56Z",
+                assets = listOf("queue-display-tv-2.1.0.apk", "queue-operator-2.1.0.apk", "queue-operator-update.json"),
+            ),
+        )
+
+        assertEquals("operator-v2.1.0", newestStable(json, ARTIFACT)?.tag)
+        assertNull(newestStable(json, TV_ARTIFACT))
     }
 
     @Test
@@ -57,12 +85,12 @@ class ReleaseFeedTest {
             release("operator-v2.0.0", "2026-12-18T20:48:01Z", assets = listOf("queue-operator-2.0.0.apk", "queue-operator-2.0.0.apk.sha256")),
         )
 
-        assertNull(ReleaseFeed.newestStable(json))
+        assertNull(newestStable(json))
     }
 
     @Test
     fun `an empty feed has no release`() {
-        assertNull(ReleaseFeed.newestStable("[]"))
+        assertNull(newestStable("[]"))
     }
 
     @Test
@@ -70,14 +98,14 @@ class ReleaseFeedTest {
         val json = """[42, {"tag_name": 7}, {"tag_name":"operator-v2.0.3","draft":false,"prerelease":false}, """ +
             release("operator-v2.0.1", "2026-12-19T10:00:00Z") + "]"
 
-        assertEquals("operator-v2.0.1", ReleaseFeed.newestStable(json)?.tag)
+        assertEquals("operator-v2.0.1", newestStable(json)?.tag)
     }
 
     @Test
     fun `a feed that is not a list of releases is a format error`() {
         // GitHub answers a rate-limited request with an object.
-        assertThrows(UpdateFormatException::class.java) { ReleaseFeed.newestStable("""{"message":"API rate limit exceeded"}""") }
-        assertThrows(UpdateFormatException::class.java) { ReleaseFeed.newestStable("<html>") }
+        assertThrows(UpdateFormatException::class.java) { newestStable("""{"message":"API rate limit exceeded"}""") }
+        assertThrows(UpdateFormatException::class.java) { newestStable("<html>") }
     }
 
     @Test
