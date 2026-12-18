@@ -23,6 +23,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Operator">
 
+        <!-- Crash reports are sent by release builds only; see the build file and README, "Crash reporting". -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="${crashlyticsCollectionEnabled}" />
+
         <activity
             android:name=".OperatorActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
