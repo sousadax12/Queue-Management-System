@@ -9,20 +9,28 @@ import androidx.compose.runtime.getValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 import pro.joaosousa.queuedisplay.tv.display.DisplayViewModel
 import pro.joaosousa.queuedisplay.tv.domain.BuildInfo
 import pro.joaosousa.queuedisplay.tv.ui.debug.DebugDisplayScreen
 import pro.joaosousa.queuedisplay.tv.ui.theme.QueueDisplayTheme
+import pro.joaosousa.queuedisplay.tv.update.DisplayUpdates
 
-/** The single activity: renders the screen full-screen and keeps the display awake. */
+/** The single activity: renders the screen full-screen, keeps the display awake and the app up to date. */
 @AndroidEntryPoint
 class DisplayActivity : ComponentActivity() {
 
     @Inject
     lateinit var buildInfo: BuildInfo
+
+    @Inject
+    lateinit var updates: DisplayUpdates
 
     private val viewModel: DisplayViewModel by viewModels()
 
@@ -37,6 +45,12 @@ class DisplayActivity : ComponentActivity() {
                 // M2: the read-path debug screen. Templates take over in M3.
                 DebugDisplayScreen(state = state, appName = getString(R.string.app_name), buildInfo = buildInfo)
             }
+        }
+
+        // Only while the display is on screen: an update never pulls the app to the front of a box
+        // someone has taken to its settings.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { updates.keepUpToDate() }
         }
     }
 

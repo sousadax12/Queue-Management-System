@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import android.content.Context
 import android.content.pm.PackageInfo
@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +44,23 @@ class PackageInstallerApkInstallerTest {
 
         assertTrue(result.toString(), result is InstallResult.Failed && because in result.reason)
         assertEquals("no install session was opened", emptyList<Any>(), sessions())
+    }
+
+    @Test
+    fun `a box older than Android 12 can't install silently`() {
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
+        val onAndroid11 = PackageInstallerApkInstaller(context, UpdateFixtures.config(temp.root, sdkInt = 30))
+
+        assertTrue(onAndroid11.silentInstallBlocker().orEmpty().contains("silent from Android 12"))
+    }
+
+    @Test
+    fun `a box without the install grant can't install silently, and one with it can`() {
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
+        assertTrue(installer.silentInstallBlocker().orEmpty().contains("REQUEST_INSTALL_PACKAGES"))
+
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
+        assertNull(installer.silentInstallBlocker())
     }
 
     @Test

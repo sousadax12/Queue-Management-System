@@ -13,9 +13,9 @@ import pro.joaosousa.queuedisplay.operator.ui.OperatorApp
 import pro.joaosousa.queuedisplay.operator.ui.OperatorTheme
 import pro.joaosousa.queuedisplay.operator.ui.QueueActions
 import pro.joaosousa.queuedisplay.operator.ui.UpdateScreen
-import pro.joaosousa.queuedisplay.operator.update.UpdateState
 import pro.joaosousa.queuedisplay.operator.update.UpdateViewModel
 import pro.joaosousa.queuedisplay.tv.domain.operator.QueueNumber
+import pro.joaosousa.queuedisplay.update.UpdateState
 
 /**
  * The single activity: login → setup → home, driven by the session and the selected queue. While

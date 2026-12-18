@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -76,7 +76,7 @@ class HttpUpdateTransport @Inject constructor(private val config: UpdateConfig) 
             connection.readTimeout = TIMEOUT_MILLIS
             connection.instanceFollowRedirects = true
             // GitHub's API refuses requests without a User-Agent, and asks for this Accept.
-            connection.setRequestProperty("User-Agent", "queue-operator/${config.versionName}")
+            connection.setRequestProperty("User-Agent", "${config.artifact}/${config.versionName}")
             connection.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream")
             val code = connection.responseCode
             if (code !in 200..299) throw UpdateHttpException(code)

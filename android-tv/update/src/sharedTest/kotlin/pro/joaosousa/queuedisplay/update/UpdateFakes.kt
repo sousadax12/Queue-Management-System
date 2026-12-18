@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import java.io.File
 import java.io.IOException
@@ -40,6 +40,11 @@ class FakeApkInstaller : ApkInstaller {
 
     var result: InstallResult = InstallResult.Installed
 
+    /** Why this box would ask for a confirmation; null when it installs silently. */
+    var blocker: String? = null
+
+    override fun silentInstallBlocker(): String? = blocker
+
     /** The bytes of each APK handed over. */
     val installed = mutableListOf<ByteArray>()
 
@@ -53,10 +58,15 @@ class FakeUpdateClock(var now: Long = 0) : UpdateClock {
     override fun elapsedMillis(): Long = now
 }
 
-fun sha256Of(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
+fun sha256Of(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-/** A release feed with one stable operator release, as the release workflow publishes it. */
+/** A release feed with one stable release holding both apps, as the release workflow publishes it. */
 object UpdateFixtures {
+    /** The operator app's name in a release's files; most tests update that app. */
+    const val ARTIFACT = "queue-operator"
+    const val TV_ARTIFACT = "queue-display-tv"
+
     const val FEED_URL = "https://api.github.test/repos/owner/repo/releases?per_page=50"
     const val DOWNLOADS = "https://github.test/owner/repo/releases/download"
 
@@ -67,7 +77,7 @@ object UpdateFixtures {
         publishedAt: String,
         prerelease: Boolean = false,
         draft: Boolean = false,
-        assets: List<String> = listOf("queue-operator-${tag.removePrefix("operator-v")}.apk", ReleaseFeed.MANIFEST_ASSET),
+        assets: List<String> = listOf(ARTIFACT, TV_ARTIFACT).flatMap { listOf(apkName(it, tag), ReleaseFeed.manifestAsset(it)) },
     ): String {
         val assetsJson = assets.joinToString(",") { """{"name":"$it","browser_download_url":"$DOWNLOADS/$tag/$it","size":1}""" }
         return """{"tag_name":"$tag","name":"Operator","draft":$draft,"prerelease":$prerelease,""" +
@@ -83,29 +93,46 @@ object UpdateFixtures {
         minSdk: Int = 26,
         sha256: String = sha256Of(apk),
         size: Long = apk.size.toLong(),
+        artifact: String = ARTIFACT,
     ): String = """{"versionCode":$versionCode,"versionName":"$versionName","minSdk":$minSdk,""" +
-        """"apk":"queue-operator-$versionName.apk","sha256":"$sha256","size":$size}"""
+        """"apk":"$artifact-$versionName.apk","sha256":"$sha256","size":$size}"""
 
-    fun manifestUrl(tag: String) = "$DOWNLOADS/$tag/${ReleaseFeed.MANIFEST_ASSET}"
+    private fun apkName(artifact: String, tag: String) = "$artifact-${tag.removePrefix(ReleaseFeed.TAG_PREFIX)}.apk"
 
-    fun apkUrl(tag: String) = "$DOWNLOADS/$tag/queue-operator-${tag.removePrefix("operator-v")}.apk"
+    fun manifestUrl(tag: String, artifact: String = ARTIFACT) = "$DOWNLOADS/$tag/${ReleaseFeed.manifestAsset(artifact)}"
 
-    /** A transport that offers [versionName] ([versionCode]) as the newest release. */
-    fun transportOffering(versionCode: Long, versionName: String, apk: ByteArray = APK): FakeUpdateTransport {
+    fun apkUrl(tag: String, artifact: String = ARTIFACT) = "$DOWNLOADS/$tag/${apkName(artifact, tag)}"
+
+    /** A transport that offers [versionName] ([versionCode]) of the app named [artifact] as the newest release. */
+    fun transportOffering(
+        versionCode: Long,
+        versionName: String,
+        apk: ByteArray = APK,
+        artifact: String = ARTIFACT,
+    ): FakeUpdateTransport {
         val tag = "operator-v$versionName"
         return FakeUpdateTransport().apply {
             texts[FEED_URL] = feed(release(tag, "2026-12-20T10:00:00Z"))
-            texts[manifestUrl(tag)] = manifest(versionCode, versionName, apk)
-            files[apkUrl(tag)] = apk
+            texts[manifestUrl(tag, artifact)] = manifest(versionCode, versionName, apk, artifact = artifact)
+            files[apkUrl(tag, artifact)] = apk
         }
     }
 
-    fun config(downloadDir: File, versionCode: Long = 1001, sdkInt: Int = 34, feedUrl: String = FEED_URL) = UpdateConfig(
+    fun config(
+        downloadDir: File,
+        versionCode: Long = 1001,
+        sdkInt: Int = 34,
+        feedUrl: String = FEED_URL,
+        artifact: String = ARTIFACT,
+        unattended: Boolean = false,
+    ) = UpdateConfig(
+        artifact = artifact,
         feedUrl = feedUrl,
         versionCode = versionCode,
         versionName = "2.0.0",
         sdkInt = sdkInt,
         downloadDir = downloadDir,
         allowCleartext = false,
+        unattended = unattended,
     )
 }

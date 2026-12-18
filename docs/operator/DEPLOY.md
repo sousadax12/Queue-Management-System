@@ -19,8 +19,8 @@ The short version:
   with the same version and signed with the same key. It is a separate app that installs
   beside the operator app; see [the TV display APK](#the-tv-display-apk).
 - After that first install, a box **updates itself** from GitHub Releases the next time the app is
-  opened: no `adb`, no visit, and it doesn't matter which network the box is on. See
-  [Remote updates](#6-remote-updates).
+  opened: no `adb`, no visit, and it doesn't matter which network the box is on. The TV display
+  app does the same while it runs. See [Remote updates](#6-remote-updates).
 
 ## 1. One-time: create the release key
 
@@ -104,23 +104,24 @@ missing ones. The TV display app works the same way with `:app:assembleRelease` 
 
 There are two ways to publish a release, both below. In each, the **Operator release** workflow
 builds both APKs, checks them with `apksigner verify`, and creates the GitHub Release
-`operator-v<version>` with five files:
+`operator-v<version>` with six files:
 
-| File                             | What it is                                                         |
-| -------------------------------- | ------------------------------------------------------------------ |
-| `queue-operator-<version>.apk`   | The operator app (`:operator`), the one in this doc.               |
-| `queue-display-tv-<version>.apk` | The TV display app (`:app`).                                       |
-| `<each APK>.sha256`              | The SHA-256 of that APK, for `shasum -a 256 -c`.                   |
-| `queue-operator-update.json`     | What the operator boxes read to [update themselves](#6-remote-updates). |
+| File                             | What it is                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| `queue-operator-<version>.apk`   | The operator app (`:operator`), the one in this doc.                         |
+| `queue-display-tv-<version>.apk` | The TV display app (`:app`).                                                 |
+| `<each APK>.sha256`              | The SHA-256 of that APK, for `shasum -a 256 -c`.                             |
+| `queue-operator-update.json`     | What the operator boxes read to [update themselves](#6-remote-updates).      |
+| `queue-display-tv-update.json`   | The same for the [TV displays](#the-tv-display-updates-itself-too).          |
 
 The release notes show the signing certificate's SHA-256, which must match the one you noted in
 step 1, and list the pull requests merged since the previous release. The workflow fails if the
 two APKs are not signed with the same certificate.
 
 > [!IMPORTANT]
-> Publishing a release **rolls it out**: every operator box that runs a self-updating build
-> installs it the next time the app is opened. That includes the automatic release of a merge to
-> `main`. A pre-release (a tag with a suffix, such as `operator-v2.1.0-rc.1`) is never installed
+> Publishing a release **rolls it out**: every box that runs a self-updating build installs it,
+> an operator box the next time the app is opened and a TV display within six hours. That
+> includes the automatic release of a merge to `main`. A pre-release (a tag with a suffix, such as `operator-v2.1.0-rc.1`) is never installed
 > automatically, so use one to try a build on the pilot box **before** merging. See
 > [Remote updates](#6-remote-updates).
 
@@ -208,6 +209,8 @@ a preview until then; the rest of this runbook is about the operator app.
   again.
 - Its `versionCode` is what the portal compares with a template's `minVersionCode`
   (`android-tv/contract/templates.json`). Release builds are 1000 or more; debug builds are 1.
+- It updates itself like the operator app, with its own grants (the package name differs):
+  see [The TV display updates itself too](#the-tv-display-updates-itself-too).
 
 ## 3. Cut a box over from Flutter
 
@@ -428,7 +431,8 @@ network with internet access.
 > [!NOTE]
 > `operator-v2.0.0` and `operator-v2.0.1` have no self-updater. A box running one of them needs
 > the first self-updating release installed by hand once (`adb install -r`, cutover step 5) and
-> the grants of step 6.
+> the grants of step 6. The TV display app has its updater from the release after
+> `operator-v2.1.0`.
 
 ### How it works
 
@@ -463,11 +467,49 @@ the next launch. Two things to know:
 - Android doesn't install silently in the first half-minute after a box starts. An app opened
   straight after power-on shows **Installing** until then.
 
+### The TV display updates itself too
+
+The TV display app (`pro.joaosousa.queuedisplay.tv`) uses the same updater and the same
+releases, with its own file (`queue-display-tv-update.json`). Nobody sits in front of a display
+with a remote, so it differs in three ways:
+
+- **It checks while it runs:** when the display starts, then every six hours (fifteen minutes
+  after a check that failed on the network). It doesn't need to be reopened.
+- **It shows nothing.** The display carries on while the new build is downloaded and checked.
+  When Android swaps the app, the screen shows the box's launcher for a few seconds, then the
+  display reopens by itself.
+- **It never shows Android's confirmation dialog**, which would sit on top of the display until
+  someone found the remote. It updates only where Android installs silently: **Android 12 or
+  newer, with the two grants below**. Any other box downloads nothing, stays on its build, and
+  logs why; update it with `adb install -r`.
+
+Give each display box the grants once, after its first install of a self-updating release:
+
+```bash
+adb shell appops set pro.joaosousa.queuedisplay.tv REQUEST_INSTALL_PACKAGES allow
+```
+
+```bash
+adb shell appops set pro.joaosousa.queuedisplay.tv SYSTEM_ALERT_WINDOW allow
+```
+
+```bash
+adb shell appops write-settings
+```
+
+The first lets the app install its own updates, the second lets it reopen itself afterwards, and
+the third makes Android save both now instead of up to half an hour later.
+
+Checked on emulators: Android 14 TV with the grants updated silently and reopened in about two
+seconds; Android 14 TV without them and Android 11 with them downloaded nothing and showed no
+dialog.
+
 ### Roll out safely
 
-- **Merging is releasing.** A merge to `main` that changes the app publishes a release
-  ([Automatic: merge to `main`](#automatic-merge-to-main)), and every box takes it at its next
-  launch. Treat such a merge as a deploy to every site.
+- **Merging is releasing.** A merge to `main` that changes either app publishes a release
+  ([Automatic: merge to `main`](#automatic-merge-to-main)), and every box takes it: an operator
+  box at its next launch, a display within six hours, whatever it is showing at that moment.
+  Treat such a merge as a deploy to every site.
 - **Pilot first.** Before merging, tag the pull request's commit as a pre-release
   (`operator-v2.1.0-rc.1`). No box installs a pre-release by itself. Install it on the pilot box
   with `adb install -r`, and merge when it has proved itself: the release of that merge reaches
@@ -476,7 +518,8 @@ the next launch. Two things to know:
   (or delete the release). Boxes that haven't updated yet stay where they are. Boxes that already
   updated keep the new build: Android can't downgrade an app in place, so fix forward with a new
   release, or [roll a box back](#4-roll-back-to-flutter) by hand.
-- **Hurry a box up.** Ask the site to close the app and open it again.
+- **Hurry a box up.** Ask the site to close the app and open it again. For a display, turning
+  the box off and on does the same.
 
 ### Check a box
 
@@ -490,14 +533,29 @@ adb shell dumpsys package pro.joaosousa.queue_management_system | grep -E "versi
 adb logcat -d -s QueueOperator
 ```
 
-The app logs one `Update check: …` line per check: `UpToDate`, `Installed`, or the reason a
-check, download or install failed. A `CheckFailed` with `HTTP 403` is GitHub's rate limit (60
+For a TV display, use its package name and log tag:
+
+```bash
+adb shell dumpsys package pro.joaosousa.queuedisplay.tv | grep -E "versionCode|versionName"
+```
+
+```bash
+adb logcat -d -s QueueDisplay
+```
+
+Each app logs one `Update check: …` line per check: `UpToDate`, `Installed`, or the reason a
+check, download or install failed. On a display, `InstallFailed` with `not allowed to install
+updates` means the grants are missing, and `asks for a confirmation on every install` means the
+box runs Android 11 or older. A `CheckFailed` with `HTTP 403` is GitHub's rate limit (60
 requests an hour per public IP address, shared by all the boxes of a site): it clears by itself.
 
 ### Limits
 
 - Updates come from this repository's public releases. If the repository becomes private, the
   boxes can no longer read them and the feed has to move.
-- A box only updates when the app is opened or returns to the front. One that sits on home for
-  days without either stays on its build until then.
+- An operator box only updates when the app is opened or returns to the front. One that sits on
+  home for days without either stays on its build until then.
+- A display only updates while it is on screen, and only on Android 12 or newer with its grants.
+- A display installs an update as soon as it finds one, at any time of day: its screen shows the
+  launcher for a few seconds. There is no quiet-hours window.
 - GitHub must be reachable from the box's network.

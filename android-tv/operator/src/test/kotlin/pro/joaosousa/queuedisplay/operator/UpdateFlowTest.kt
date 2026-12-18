@@ -22,21 +22,22 @@ import org.robolectric.annotation.Config
 import pro.joaosousa.queuedisplay.operator.auth.OperatorAuth
 import pro.joaosousa.queuedisplay.operator.auth.OperatorAuthModule
 import pro.joaosousa.queuedisplay.operator.ui.TestTags
-import pro.joaosousa.queuedisplay.operator.update.ApkInstaller
-import pro.joaosousa.queuedisplay.operator.update.FakeUpdateClock
-import pro.joaosousa.queuedisplay.operator.update.InstallResult
-import pro.joaosousa.queuedisplay.operator.update.UpdateClock
-import pro.joaosousa.queuedisplay.operator.update.UpdateConfig
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures
-import pro.joaosousa.queuedisplay.operator.update.UpdateModule
-import pro.joaosousa.queuedisplay.operator.update.UpdateTransport
+import pro.joaosousa.queuedisplay.operator.update.OperatorUpdateModule
+import pro.joaosousa.queuedisplay.update.ApkInstaller
+import pro.joaosousa.queuedisplay.update.FakeUpdateClock
+import pro.joaosousa.queuedisplay.update.InstallResult
+import pro.joaosousa.queuedisplay.update.UpdateClock
+import pro.joaosousa.queuedisplay.update.UpdateConfig
+import pro.joaosousa.queuedisplay.update.UpdateFixtures
+import pro.joaosousa.queuedisplay.update.UpdateModule
+import pro.joaosousa.queuedisplay.update.UpdateTransport
 
 /**
  * The real activity with a newer release published: the update screen takes over at launch, the
  * verified APK reaches the installer, and a refused install hands the screen back to the app.
  */
 @HiltAndroidTest
-@UninstallModules(OperatorAuthModule::class, UpdateModule::class)
+@UninstallModules(OperatorAuthModule::class, UpdateModule::class, OperatorUpdateModule::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, qualifiers = "w1280dp-h720dp-land")
 class UpdateFlowTest {
@@ -62,6 +63,8 @@ class UpdateFlowTest {
     @BindValue
     @JvmField
     val installer: ApkInstaller = object : ApkInstaller {
+        override fun silentInstallBlocker(): String? = null
+
         override suspend fun install(apk: File): InstallResult {
             handedOver.complete(apk.readBytes())
             return installResult.await()

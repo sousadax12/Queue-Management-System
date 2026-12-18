@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import com.sun.net.httpserver.HttpServer
 import java.io.File

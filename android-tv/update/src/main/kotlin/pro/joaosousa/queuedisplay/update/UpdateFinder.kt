@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import java.io.IOException
 import javax.inject.Inject
@@ -16,7 +16,7 @@ class UpdateFinder @Inject constructor(
      * @throws UpdateFormatException when the feed or the manifest is malformed.
      */
     suspend fun find(): AvailableUpdate? {
-        val release = ReleaseFeed.newestStable(transport.getText(config.feedUrl, MAX_FEED_BYTES)) ?: return null
+        val release = ReleaseFeed.newestStable(transport.getText(config.feedUrl, MAX_FEED_BYTES), config.manifestAsset) ?: return null
         if (!config.allows(release.manifestUrl)) throw UpdateFormatException("The manifest of ${release.tag} is not on HTTPS")
 
         val manifest = ReleaseFeed.parseManifest(transport.getText(release.manifestUrl, MAX_MANIFEST_BYTES))
@@ -36,7 +36,7 @@ class UpdateFinder @Inject constructor(
         const val MAX_FEED_BYTES = 4 * 1024 * 1024
         const val MAX_MANIFEST_BYTES = 64 * 1024
 
-        /** The release APK is about 30 MB. */
+        /** A release APK is about 15 MB. */
         const val MAX_APK_BYTES = 300L * 1024 * 1024
     }
 }

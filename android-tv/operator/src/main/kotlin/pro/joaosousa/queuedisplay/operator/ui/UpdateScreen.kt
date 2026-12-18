@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import pro.joaosousa.queuedisplay.operator.R
-import pro.joaosousa.queuedisplay.operator.update.UpdateState
+import pro.joaosousa.queuedisplay.update.UpdateState
 
 /**
  * Shown instead of the app while the self-updater downloads and installs a new release: the

@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
-/** A published operator release that carries an update manifest. */
+/** A published release that carries the app's update manifest. */
 data class ReleaseCandidate(
     val tag: String,
     val manifestUrl: String,
@@ -20,8 +20,8 @@ data class ReleaseCandidate(
 )
 
 /**
- * The `queue-operator-update.json` file the release workflow attaches to each release
- * (`.github/workflows/operator-release.yml`).
+ * The `<artifact>-update.json` file the release workflow attaches to each release for each app
+ * (`.github/workflows/operator-release.yml`), e.g. `queue-operator-update.json`.
  */
 data class UpdateManifest(
     val versionCode: Long,
@@ -49,20 +49,23 @@ class UpdateFormatException(message: String, cause: Throwable? = null) : Excepti
 /** Reads GitHub's "list releases" answer and the update manifest. Pure, so it is tested on the JVM. */
 object ReleaseFeed {
 
-    /** The manifest's file name on every release. */
-    const val MANIFEST_ASSET = "queue-operator-update.json"
-
-    /** Operator releases are tagged `operator-v<version>`; the repo will hold other apps' releases too. */
+    /**
+     * Releases are tagged `operator-v<version>`. The prefix dates from when a release held the
+     * operator app only; today each one holds the TV display app too.
+     */
     const val TAG_PREFIX = "operator-v"
+
+    /** The update manifest's file name for the app whose release files start with [artifact]. */
+    fun manifestAsset(artifact: String): String = "$artifact-update.json"
 
     private val SHA256 = Regex("[0-9a-f]{64}")
 
     /**
-     * The most recently published operator release that is neither a draft nor a pre-release and
-     * has a manifest, or null. Pre-releases (`operator-v2.1.0-rc.1`) are for the pilot box and are
-     * installed by hand; marking a release as a pre-release also stops its rollout.
+     * The most recently published release that is neither a draft nor a pre-release and has a file
+     * named [manifestAsset], or null. Pre-releases (`operator-v2.1.0-rc.1`) are for the pilot box
+     * and are installed by hand; marking a release as a pre-release also stops its rollout.
      */
-    fun newestStable(feedJson: String): ReleaseCandidate? {
+    fun newestStable(feedJson: String, manifestAsset: String): ReleaseCandidate? {
         val releases = try {
             Json.parseToJsonElement(feedJson).jsonArray
         } catch (e: SerializationException) {
@@ -71,13 +74,13 @@ object ReleaseFeed {
             throw UpdateFormatException("The release feed is not a list of releases", e)
         }
         return releases
-            .mapNotNull { (it as? JsonObject)?.let(::candidate) }
+            .mapNotNull { (it as? JsonObject)?.let { release -> candidate(release, manifestAsset) } }
             .maxByOrNull { it.first }
             ?.second
     }
 
     /** A release as `published_at` (ISO 8601 UTC, so it sorts as text) to its candidate. */
-    private fun candidate(release: JsonObject): Pair<String, ReleaseCandidate>? {
+    private fun candidate(release: JsonObject, manifestAsset: String): Pair<String, ReleaseCandidate>? {
         val tag = release.string("tag_name") ?: return null
         if (!tag.startsWith(TAG_PREFIX)) return null
         if (release.boolean("draft") != false || release.boolean("prerelease") != false) return null
@@ -90,7 +93,7 @@ object ReleaseFeed {
                 name to url
             }
             .toMap()
-        val manifestUrl = assets[MANIFEST_ASSET] ?: return null
+        val manifestUrl = assets[manifestAsset] ?: return null
         return publishedAt to ReleaseCandidate(tag, manifestUrl, assets)
     }
 

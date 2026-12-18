@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The self-updater (docs/operator/DEPLOY.md, "Remote updates"), merged into each app that uses this
+         module. The apps are sideloaded, never on Play, and install only their own updates: Android refuses an
+         APK signed with another key. UPDATE_PACKAGES_WITHOUT_USER_ACTION makes that silent on Android 12 and
+         newer. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="RequestInstallPackagesPolicy" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Lets an app reopen itself after an update on Android 10 and newer, once granted on the box
+         (`adb shell appops set <package> SYSTEM_ALERT_WINDOW allow`). It never draws an overlay. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application>
+        <!-- Reopens the app after it was updated. -->
+        <receiver
+            android:name=".UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import java.io.File
 import java.io.IOException
@@ -15,13 +15,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.APK
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.FEED_URL
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.apkUrl
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.config
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.manifest
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.manifestUrl
-import pro.joaosousa.queuedisplay.operator.update.UpdateFixtures.transportOffering
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.APK
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.FEED_URL
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.TV_ARTIFACT
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.apkUrl
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.config
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.manifest
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.manifestUrl
+import pro.joaosousa.queuedisplay.update.UpdateFixtures.transportOffering
 
 class AppUpdaterTest {
 
@@ -134,15 +135,60 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun `an unattended app downloads nothing while the box would ask for a confirmation`() {
+        val transport = transportOffering(1007, "2.0.1")
+        installer.blocker = "Android 11 asks for a confirmation on every install"
+        val updater = updater(transport, config(dir, unattended = true))
+
+        val outcome = updater.check()
+
+        assertEquals(UpdateOutcome.InstallFailed("2.0.1", "Android 11 asks for a confirmation on every install"), outcome)
+        assertEquals(listOf(FEED_URL, manifestUrl("operator-v2.0.1")), transport.requests)
+        assertTrue(installer.installed.isEmpty())
+        assertEquals(UpdateState.Idle, updater.state.value)
+    }
+
+    @Test
+    fun `an unattended app installs when the box installs silently`() {
+        val updater = updater(transportOffering(1007, "2.0.1"), config(dir, unattended = true))
+
+        assertEquals(UpdateOutcome.Installed("2.0.1"), updater.check())
+        assertArrayEquals(APK, installer.installed.single())
+    }
+
+    @Test
+    fun `an attended app installs even when the box will ask for a confirmation`() {
+        installer.blocker = "Android 11 asks for a confirmation on every install"
+        val updater = updater(transportOffering(1007, "2.0.1"))
+
+        assertEquals(UpdateOutcome.Installed("2.0.1"), updater.check())
+        assertEquals(1, installer.installed.size)
+    }
+
+    @Test
+    fun `the tv display takes its own build from a release that holds both apps`() {
+        val tvApk = ByteArray(50_000) { (it % 113).toByte() }
+        val transport = transportOffering(1007, "2.0.1").apply {
+            texts[manifestUrl("operator-v2.0.1", TV_ARTIFACT)] = manifest(1007, "2.0.1", tvApk, artifact = TV_ARTIFACT)
+            files[apkUrl("operator-v2.0.1", TV_ARTIFACT)] = tvApk
+        }
+        val updater = updater(transport, config(dir, artifact = TV_ARTIFACT, unattended = true))
+
+        assertEquals(UpdateOutcome.Installed("2.0.1"), updater.check())
+        assertArrayEquals(tvApk, installer.installed.single())
+        assertEquals(listOf("queue-display-tv-1007.apk"), dir.list().orEmpty().toList())
+    }
+
+    @Test
     fun `a leftover from an older attempt is replaced`() {
         dir.mkdirs()
-        File(dir, "operator-1005.apk").writeBytes(byteArrayOf(1, 2, 3))
-        File(dir, "operator-1007.apk").writeBytes(byteArrayOf(4, 5, 6)) // a corrupt copy of the wanted version
+        File(dir, "queue-operator-1005.apk").writeBytes(byteArrayOf(1, 2, 3))
+        File(dir, "queue-operator-1007.apk").writeBytes(byteArrayOf(4, 5, 6)) // a corrupt copy of the wanted version
         val updater = updater(transportOffering(1007, "2.0.1"))
 
         assertEquals(UpdateOutcome.Installed("2.0.1"), updater.check())
         assertArrayEquals(APK, installer.installed.single())
-        assertEquals(listOf("operator-1007.apk"), dir.list().orEmpty().toList())
+        assertEquals(listOf("queue-operator-1007.apk"), dir.list().orEmpty().toList())
     }
 
     @Test
@@ -152,6 +198,8 @@ class AppUpdaterTest {
         val updater = updater(
             transportOffering(1007, "2.0.1"),
             installer = object : ApkInstaller {
+                override fun silentInstallBlocker(): String? = null
+
                 override suspend fun install(apk: File): InstallResult = gate.await()
             },
         )

@@ -26,3 +26,5 @@ include(":app", ":domain", ":data", ":ui")
 
 // The native operator app (design docs/design/2026-11-21-native-operator-app.md, Option B).
 include(":operator")
+// The self-updater both apps share.
+include(":update")

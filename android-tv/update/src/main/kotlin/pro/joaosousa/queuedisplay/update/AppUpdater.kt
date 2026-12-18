@@ -1,4 +1,4 @@
-package pro.joaosousa.queuedisplay.operator.update
+package pro.joaosousa.queuedisplay.update
 
 import java.io.File
 import java.io.IOException
@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
-/** What the screen shows: the app, or the update taking over. */
+/** What the updater is doing. The operator app shows it; the TV display carries on displaying. */
 sealed interface UpdateState {
     data object Idle : UpdateState
 
@@ -41,15 +41,19 @@ sealed interface UpdateOutcome {
 }
 
 /**
- * The self-updater (docs/operator/DEPLOY.md, "Remote updates"): when the app is opened it asks
- * GitHub for the newest operator release, and if that is newer than the running build it downloads
- * the APK, checks its SHA-256 against the release's manifest and hands it to Android, which only
- * accepts an APK signed with the key of the installed app.
+ * The self-updater (docs/operator/DEPLOY.md, "Remote updates"): it asks GitHub for the newest
+ * release, and if that holds a newer build of this app than the running one it downloads the APK,
+ * checks its SHA-256 against the release's manifest and hands it to Android, which only accepts an
+ * APK signed with the key of the installed app.
  *
- * Nothing here blocks the operator: a failed check, download or install is logged and the app
- * carries on with the build it has. The next check is at the next launch. An app that is brought
- * back to the front without a restart checks again after [RECHECK_MILLIS], or after [RETRY_MILLIS]
- * when the last check or download failed (a box opened before its Wi-Fi was up).
+ * Nothing here blocks the app: a failed check, download or install is logged and the app carries
+ * on with the build it has. The apps call [checkIfDue] as often as they like (the operator app each
+ * time it comes to the front, the TV display every few minutes): a check runs at the first call,
+ * then [RECHECK_MILLIS] after the last one, or [RETRY_MILLIS] after it when that one failed on the
+ * network (a box started before its Wi-Fi was up).
+ *
+ * An [unattended][UpdateConfig.unattended] app downloads nothing while the box would ask someone
+ * to confirm the install: nobody is there to answer, and the dialog would cover the display.
  */
 @Singleton
 class AppUpdater @Inject constructor(
@@ -90,6 +94,10 @@ class AppUpdater @Inject constructor(
             return UpdateOutcome.CheckFailed(e.toString())
         }
 
+        if (config.unattended) {
+            installer.silentInstallBlocker()?.let { return UpdateOutcome.InstallFailed(update.versionName, it) }
+        }
+
         var installed = false
         try {
             _state.value = UpdateState.Downloading(update.versionName, 0)
@@ -108,7 +116,7 @@ class AppUpdater @Inject constructor(
                 is InstallResult.Failed -> UpdateOutcome.InstallFailed(update.versionName, result.reason)
             }
         } finally {
-            // After a successful install Android is about to stop the app: keep the update screen up.
+            // After a successful install Android is about to stop the app: an update screen stays up.
             if (!installed) _state.value = UpdateState.Idle
         }
     }
@@ -116,8 +124,8 @@ class AppUpdater @Inject constructor(
     /** The verified APK of [update]: the copy kept from an earlier attempt, or a fresh download. */
     private suspend fun download(update: AvailableUpdate): File {
         val dir = config.downloadDir
-        val apk = File(dir, "operator-${update.versionCode}.apk")
-        val partial = File(dir, "operator-${update.versionCode}.apk.part")
+        val apk = File(dir, "${config.artifact}-${update.versionCode}.apk")
+        val partial = File(dir, "${config.artifact}-${update.versionCode}.apk.part")
         withContext(Dispatchers.IO) {
             dir.mkdirs()
             dir.listFiles()?.filter { it != apk }?.forEach { it.delete() }
