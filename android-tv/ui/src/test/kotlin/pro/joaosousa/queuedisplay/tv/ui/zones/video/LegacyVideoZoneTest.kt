@@ -1,5 +1,10 @@
 package pro.joaosousa.queuedisplay.tv.ui.zones.video
 
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -7,17 +12,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * What the zone composes for each kind of URL, and that it follows the URL and the lifecycle.
@@ -27,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 class LegacyVideoZoneTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val owner = object : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply {
@@ -94,6 +103,52 @@ class LegacyVideoZoneTest {
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         assertPlaying(LegacyVideoZoneTags.YOUTUBE)
+    }
+
+    @Test
+    fun `a player whose renderer is killed is destroyed and replaced by a new one`() {
+        setZone(YOUTUBE)
+        val first = webView()
+
+        // What a low-memory box does to the video: the WebView's renderer process is killed.
+        compose.runOnIdle {
+            shadowOf(first).webViewClient.onRenderProcessGone(first, RendererKilled)
+        }
+        // The test clock runs through the pause before the retry.
+        compose.waitUntil(timeoutMillis = 2 * youTubeRetryDelayMillis(1)) {
+            findWebView().let { it != null && it !== first }
+        }
+
+        assertPlaying(LegacyVideoZoneTags.YOUTUBE)
+        assertNotSame(first, webView())
+        assertTrue(shadowOf(first).wasDestroyCalled())
+    }
+
+    @Test
+    fun `retries wait longer after each failure in a row, up to five minutes`() {
+        assertEquals(10_000L, youTubeRetryDelayMillis(1))
+        assertEquals(20_000L, youTubeRetryDelayMillis(2))
+        assertEquals(40_000L, youTubeRetryDelayMillis(3))
+        assertEquals(300_000L, youTubeRetryDelayMillis(6))
+        assertEquals(300_000L, youTubeRetryDelayMillis(1_000))
+    }
+
+    private fun webView(): WebView = compose.runOnIdle {
+        checkNotNull(findWebView()) { "No WebView in the zone" }
+    }
+
+    private fun findWebView(): WebView? {
+        fun find(view: View): WebView? = when (view) {
+            is WebView -> view
+            is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+            else -> null
+        }
+        return find(compose.activity.window.decorView)
+    }
+
+    private object RendererKilled : RenderProcessGoneDetail() {
+        override fun didCrash() = false
+        override fun rendererPriorityAtExit() = 0
     }
 
     private companion object {

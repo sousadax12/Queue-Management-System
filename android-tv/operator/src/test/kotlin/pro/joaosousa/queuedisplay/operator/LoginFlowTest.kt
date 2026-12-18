@@ -1,5 +1,6 @@
 package pro.joaosousa.queuedisplay.operator
 
+import android.view.WindowManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
@@ -16,6 +17,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +67,14 @@ class LoginFlowTest {
         typeAndPressEnter(TestTags.EMAIL, email)
         composeRule.onNodeWithTag(TestTags.PASSWORD).assertIsFocused()
         typeAndPressEnter(TestTags.PASSWORD, password)
+    }
+
+    @Test
+    fun keepsTheScreenOn() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            val flags = activity.window.attributes.flags
+            assertTrue(flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+        }
     }
 
     @Test

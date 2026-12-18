@@ -1,6 +1,7 @@
 package pro.joaosousa.queuedisplay.operator
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -38,6 +39,9 @@ class OperatorActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A counter screen nobody touches for hours: without this the box starts its screensaver
+        // and then sleeps, which looks like the app closing by itself.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             OperatorTheme {
                 val update = updateViewModel.state.collectAsStateWithLifecycle().value

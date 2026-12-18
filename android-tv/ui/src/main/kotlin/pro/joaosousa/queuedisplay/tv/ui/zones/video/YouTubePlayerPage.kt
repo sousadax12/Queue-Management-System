@@ -7,7 +7,7 @@ internal const val YOUTUBE_BRIDGE = "QmsVideoBridge"
  * The HTML page hosting the YouTube IFrame player for [video]: autoplaying, **muted** and
  * looping, with no controls, as Flutter's `youtube_player_flutter` flags (`mute: true`,
  * `loop: true`, captions on). Any player error, or a failure to load the IFrame API, calls
- * `QmsVideoBridge.onError(code)`.
+ * `QmsVideoBridge.onError(code)`; each start of playback calls `QmsVideoBridge.onPlaying()`.
  *
  * [origin] is the page's base URL (`https://<applicationId>`), which YouTube needs as the
  * embedding origin and referrer. The video id is safe to inline: [classifyLegacyVideoUrl] only
@@ -43,6 +43,7 @@ internal fun youTubePlayerPage(video: LegacyVideo.YouTube, origin: String): Stri
                 onReady: function (e) { e.target.mute(); e.target.playVideo(); },
                 onStateChange: function (e) {
                   if (e.data === YT.PlayerState.ENDED) { e.target.seekTo(0, true); e.target.playVideo(); }
+                  if (e.data === YT.PlayerState.PLAYING) { $YOUTUBE_BRIDGE.onPlaying(); }
                 },
                 onError: function (e) { fail(e.data); }
               }

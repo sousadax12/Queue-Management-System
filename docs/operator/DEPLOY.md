@@ -313,7 +313,8 @@ Run these one at a time. `$BUILD_TOOLS` is your newest `$ANDROID_HOME/build-tool
 
 6. **Let the app update itself.** Two one-time grants, so later releases need no visit
    ([Remote updates](#6-remote-updates)). The first allows the app to install its own updates;
-   the second lets it reopen itself afterwards on Android 10 and newer:
+   the second lets it reopen itself afterwards, and start by itself when the box boots, on
+   Android 10 and newer:
 
    ```bash
    adb shell appops set pro.joaosousa.queue_management_system REQUEST_INSTALL_PACKAGES allow
@@ -352,8 +353,11 @@ Run these one at a time. `$BUILD_TOOLS` is your newest `$ANDROID_HOME/build-tool
 10. **Check that it works.** Press right on the remote: the number goes up by one and the chime
     plays. Check that the new number shows on a display of that queue (another box, the TV
     display app, or the queue's document in the Firestore console). Press left to put it back.
-11. Restart the box (power off and on), open the app from the launcher, and check that it is
-    still signed in, on the same queue. (Like the Flutter app, it doesn't start by itself at boot.)
+11. Restart the box (power off and on) and check that the app opens by itself, still signed in,
+    on the same queue. On Android 10 and newer that needs the second grant of step 6; and the
+    app must have been opened once since it was installed (step 7), because Android sends no
+    boot broadcast to an app that has never run. If the box stays on its launcher, open the app
+    from there and check the grant.
 12. Disconnect: `adb disconnect`, and turn network debugging off again if the box shouldn't
     keep it.
 
