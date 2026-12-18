@@ -15,6 +15,9 @@ The short version:
 - Releases are sideloaded APKs from GitHub Releases, built by
   [`operator-release.yml`](../../.github/workflows/operator-release.yml): by itself on every
   merge to `main` that changes the app, or when you push an `operator-v*` tag.
+- Each release also carries the **TV display app** (`:app`, `pro.joaosousa.queuedisplay.tv`),
+  with the same version and signed with the same key. It is a separate app that installs
+  beside the operator app; see [the TV display APK](#the-tv-display-apk).
 
 ## 1. One-time: create the release key
 
@@ -71,7 +74,8 @@ its password.
    any loose copies.
 
 > [!WARNING]
-> If the keystore or its password is lost, no future release can update the installed app.
+> If the keystore or its password is lost, no future release can update the installed apps
+> (the operator app and the TV display app are signed with this one key).
 > Every box would need another uninstall and reinstall, by hand, like the first cutover. GitHub
 > secrets can't be read back, so the secret is not a backup.
 
@@ -84,7 +88,8 @@ OPERATOR_KEYSTORE_BASE64="$(base64 -i ~/path/queue-operator-release.jks)" OPERAT
 
 Without them, `./gradlew :operator:assembleRelease` builds `operator-release-unsigned.apk`. It
 never signs with the debug key. Setting only some of the four fails the build and names the
-missing ones.
+missing ones. The TV display app works the same way with `:app:assembleRelease` and
+`-PtvVersionCode=...`: it reads the same four variables.
 
 ## 2. Cut a release
 
@@ -95,23 +100,31 @@ missing ones.
 > release. It is safe to re-run later: it skips the keystore and secrets once they are set.
 
 There are two ways to publish a release, both below. In each, the **Operator release** workflow
-builds the APK, checks it with `apksigner verify`, and creates the GitHub Release `operator-v<version>` with two files:
-`queue-operator-<version>.apk` and `queue-operator-<version>.apk.sha256`. The release notes show
-the signing certificate's SHA-256, which must match the one you noted in step 1, and list the
-pull requests merged since the previous release.
+builds both APKs, checks them with `apksigner verify`, and creates the GitHub Release
+`operator-v<version>` with four files:
+
+| File                             | What it is                                           |
+| -------------------------------- | ---------------------------------------------------- |
+| `queue-operator-<version>.apk`   | The operator app (`:operator`), the one in this doc. |
+| `queue-display-tv-<version>.apk` | The TV display app (`:app`).                         |
+| `<each APK>.sha256`              | The SHA-256 of that APK, for `shasum -a 256 -c`.     |
+
+The release notes show the signing certificate's SHA-256, which must match the one you noted in
+step 1, and list the pull requests merged since the previous release. The workflow fails if the
+two APKs are not signed with the same certificate.
 
 ### Automatic: merge to `main`
 
-Once the four secrets are set, every merge to `main` that changes the operator app is released
-with no further step: the workflow builds that commit, picks the next version, creates the
+Once the four secrets are set, every merge to `main` that changes either app is released with
+no further step: the workflow builds that commit, picks the next version, creates the
 `operator-v<version>` tag on it and publishes the Release.
 
-- **What counts as a change to the app:** anything under `android-tv/` except the TV display app
-  (`android-tv/app/`) and Markdown files. Other merges (admin portal, docs, Flutter, workflows)
-  publish nothing.
+- **What counts as a change to an app:** anything under `android-tv/` except Markdown files.
+  Other merges (admin portal, docs, Flutter, workflows) publish nothing. A change to one app
+  releases both, so the two always share a version.
 - **The next version** is the latest `operator-v<major>.<minor>.<patch>` tag, bumped from the
-  [Conventional Commits](https://www.conventionalcommits.org) that touched the app since that
-  tag. For a squash merge, the commit's first line is the pull request title:
+  [Conventional Commits](https://www.conventionalcommits.org) that touched `android-tv/` since
+  that tag. For a squash merge, the commit's first line is the pull request title:
 
   | Commits since the last release                             | Bump  | Example       |
   | ---------------------------------------------------------- | ----- | ------------- |
@@ -151,12 +164,39 @@ builds and verifies a signed APK and keeps it as a workflow artifact, but publis
 
 ### Versions
 
-- `versionName` is the tag without `operator-v`.
-- `versionCode` is `1000 + github.run_number` of this workflow, so each release is higher than
-  the last and higher than any Flutter build (those were all 1). Re-running a failed run keeps
+- `versionName` is the tag without `operator-v`, for both apps. The tag keeps the `operator-v`
+  prefix although the release holds the TV display app too: the next version is worked out
+  from the existing tags.
+- `versionCode` is `1000 + github.run_number` of this workflow, for both apps, so each release
+  is higher than the last and higher than any Flutter build (those were all 1). Re-running a failed run keeps
   its number, and a re-run of a merge that is already released rebuilds the same version. Don't
   rename the workflow file or move a trigger to another workflow: GitHub would restart
   `run_number` at 1, and the next release would be a "downgrade" that `adb install -r` refuses.
+
+### The TV display APK
+
+`queue-display-tv-<version>.apk` is the native TV display app (`pro.joaosousa.queuedisplay.tv`,
+[`android-tv/README.md`](../../android-tv/README.md)). It is still being built towards its own
+pilot (milestone M9 of [its design](../design/2026-11-15-android-tv-display.md)), so treat it as
+a preview until then; the rest of this runbook is about the operator app.
+
+- It installs **beside** the operator app and the Flutter app: a different `applicationId`.
+- Install it the same way: check the download, then `adb install -r`.
+
+  ```bash
+  shasum -a 256 -c queue-display-tv-2.0.1.apk.sha256
+  ```
+
+  ```bash
+  adb install -r queue-display-tv-2.0.1.apk
+  ```
+
+- A box or emulator that has a **debug** build of it (from Android Studio, `installDebug` or
+  CI's `android-tv-debug-apk`) needs `adb uninstall pro.joaosousa.queuedisplay.tv` first: a debug
+  build is signed with another key. That gives the box a new device id, so it has to be claimed
+  again.
+- Its `versionCode` is what the portal compares with a template's `minVersionCode`
+  (`android-tv/contract/templates.json`). Release builds are 1000 or more; debug builds are 1.
 
 ## 3. Cut a box over from Flutter
 

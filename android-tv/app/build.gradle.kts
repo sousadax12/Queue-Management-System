@@ -1,3 +1,4 @@
+import java.util.Base64
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // DisplayActivity, Hilt wiring and (later) boot receiver, kiosk, pairing and diagnostics UI.
@@ -19,6 +20,43 @@ val firebaseEmulatorHost = providers.gradleProperty("firebaseEmulatorHost").orEl
 // `-PcrashlyticsCollection=true`, to check the setup end to end (see README, "Crash reporting").
 val crashlyticsDebugCollection = providers.gradleProperty("crashlyticsCollection").orElse("false").get().toBoolean()
 
+// Release signing and versioning, the same way as :operator (see its build file and docs/operator/DEPLOY.md). The TV
+// app is signed with the same release key, so it reads the same OPERATOR_* environment variables (or the matching
+// Gradle properties): the release workflow sets them from its secrets. Without them `assembleRelease` builds an
+// unsigned APK; it never falls back to the debug key, which would lock a box to a key we don't control.
+fun releaseInput(env: String, property: String): String? =
+    providers.environmentVariable(env).orElse(providers.gradleProperty(property)).orNull?.takeIf { it.isNotBlank() }
+
+val signingInputs = mapOf(
+    "OPERATOR_KEYSTORE_BASE64" to releaseInput("OPERATOR_KEYSTORE_BASE64", "operatorKeystoreBase64"),
+    "OPERATOR_KEYSTORE_PASSWORD" to releaseInput("OPERATOR_KEYSTORE_PASSWORD", "operatorKeystorePassword"),
+    "OPERATOR_KEY_ALIAS" to releaseInput("OPERATOR_KEY_ALIAS", "operatorKeyAlias"),
+    "OPERATOR_KEY_PASSWORD" to releaseInput("OPERATOR_KEY_PASSWORD", "operatorKeyPassword"),
+)
+val missingSigningInputs = signingInputs.filterValues { it == null }.keys
+if (missingSigningInputs.isNotEmpty() && missingSigningInputs.size < signingInputs.size) {
+    // Half a configuration is a mistake, not a request for an unsigned build.
+    throw GradleException("TV app release signing is partly configured; missing: ${missingSigningInputs.joinToString()}")
+}
+
+// The keystore is decoded into the build directory. Reading it back through providers.fileContents makes it a
+// configuration input, so a `clean` invalidates the configuration cache and the next build decodes it again.
+val releaseKeystore: File? = signingInputs["OPERATOR_KEYSTORE_BASE64"]?.let { encoded ->
+    val file = layout.buildDirectory.file("signing/release.jks").get().asFile
+    val bytes = Base64.getMimeDecoder().decode(encoded)
+    if (!file.exists() || !file.readBytes().contentEquals(bytes)) {
+        file.parentFile.mkdirs()
+        file.writeBytes(bytes)
+    }
+    providers.fileContents(layout.buildDirectory.file("signing/release.jks")).asBytes.get()
+    file
+}
+
+// The release workflow passes the release's version and `1000 + github.run_number`, the same values as :operator.
+// The portal compares `versionCode` with a template's `minVersionCode` (contract/templates.json).
+val tvVersionCode = providers.gradleProperty("tvVersionCode").orElse("1").get().toInt()
+val tvVersionName = providers.gradleProperty("tvVersionName").orElse("0.1.0").get()
+
 android {
     namespace = "pro.joaosousa.queuedisplay.tv"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -27,8 +65,19 @@ android {
         applicationId = "pro.joaosousa.queuedisplay.tv"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = tvVersionCode
+        versionName = tvVersionName
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = signingInputs.getValue("OPERATOR_KEYSTORE_PASSWORD")
+                keyAlias = signingInputs.getValue("OPERATOR_KEY_ALIAS")
+                keyPassword = signingInputs.getValue("OPERATOR_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -40,6 +89,8 @@ android {
             // Release builds always use the real project.
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
+            // Unsigned without the release key (never the debug key).
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
