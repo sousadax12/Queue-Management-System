@@ -9,6 +9,10 @@ internal const val YOUTUBE_BRIDGE = "QmsVideoBridge"
  * `loop: true`, captions on). Any player error, or a failure to load the IFrame API, calls
  * `QmsVideoBridge.onError(code)`; each start of playback calls `QmsVideoBridge.onPlaying()`.
  *
+ * The player is a centred 16:9 box, as Flutter's `YoutubePlayer` was, not the whole page.
+ * YouTube lays captions out against the player, not the picture: in a player filling a 4:3
+ * area they fall into the black bar under the picture, where home's news ticker runs.
+ *
  * [origin] is the page's base URL (`https://<applicationId>`), which YouTube needs as the
  * embedding origin and referrer. The video id is safe to inline: [classifyLegacyVideoUrl] only
  * lets 11-character `[A-Za-z0-9_-]` ids through.
@@ -22,7 +26,15 @@ internal fun youTubePlayerPage(video: LegacyVideo.YouTube, origin: String): Stri
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
           html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-          #player { width: 100%; height: 100%; }
+          /* The largest 16:9 box that fits, centred. YT.Player swaps the div for an iframe
+             that keeps the id, so these rules size the player itself. */
+          #player {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 100vw; height: 56.25vw;
+          }
+          @media (min-aspect-ratio: 16/9) {
+            #player { width: 177.78vh; height: 100vh; }
+          }
         </style>
         </head>
         <body>
