@@ -236,13 +236,13 @@ credentials, wrong project id).
 How to read the result. The table has one row per queue; `ATTENTION` rows are explained below it
 with a `[!]` line each. `[i]` lines are for information and need no action.
 
-| Column             | What it shows                                                                        | What to do when flagged                                                                                                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TEXT COLOUR`      | The tile's text colour on the native app. `(default)` means the field is missing.    | Flutter always painted white text; the native app paints `foregroundColor`. If it is **not white**, the tile will look different: set it to white in the portal, or accept the new look. Missing is fine (white).     |
-| `CONTRAST`         | Contrast of the text against `backgroundColor`. Below 3:1 is hard to read.           | Flagged only when a non-white `foregroundColor` causes it. With white text it is a note: the tile already looks like that on Flutter.                                                                                 |
-| `VIDEO`            | The kind of `videoURL`: `empty`, `youtube`, `mp4`, `hls-dash`, `http`, `other`.      | `http`: the video stays black on the native app, switch it to `https://` or YouTube. `hls-dash` and `other`: test that queue's video on the pilot box. `malformed` or `youtube-…`: the URL is wrong, fix or clear it. |
-| `ORG/SITE`         | Whether the queue has `orgId` and `siteId`.                                          | Without them the native app can't see the queue. Run the backfill first (`pnpm backfill:queues`, [admin-portal README](../../admin-portal/README.md)).                                                                |
-| `DEFAULTED FIELDS` | Fields that are missing or invalid, which the native app replaces with its defaults. | The `[!]` line lists each default. Flutter can't read such a queue at all; the native app shows it with the defaults and no error. Set the fields in the portal.                                                      |
+| Column             | What it shows                                                                                       | What to do when flagged                                                                                                                                                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEXT COLOUR`      | The tile's text colour on the native app. `(default)` means the field is missing.                   | Flutter always painted white text; the native app paints `foregroundColor`. If it is **not white**, the tile will look different: set it to white in the portal, or accept the new look. Missing is fine (white).                                                                                                    |
+| `CONTRAST`         | Contrast of the text against `backgroundColor`. Below 3:1 is hard to read.                          | Flagged only when a non-white `foregroundColor` causes it. With white text it is a note: the tile already looks like that on Flutter.                                                                                                                                                                                |
+| `VIDEO`            | The kind of `videoURL`: `empty`, `youtube`, `youtube-playlist`, `mp4`, `hls-dash`, `http`, `other`. | `http`: the video stays black on the native app, switch it to `https://` or YouTube. `hls-dash` and `other`: test that queue's video on the pilot box. `youtube-playlist` is an `[i]` note: it plays the whole playlist, which Flutter never did. `malformed` or `youtube-no-id`: the URL is wrong, fix or clear it. |
+| `ORG/SITE`         | Whether the queue has `orgId` and `siteId`.                                                         | Without them the native app can't see the queue. Run the backfill first (`pnpm backfill:queues`, [admin-portal README](../../admin-portal/README.md)).                                                                                                                                                               |
+| `DEFAULTED FIELDS` | Fields that are missing or invalid, which the native app replaces with its defaults.                | The `[!]` line lists each default. Flutter can't read such a queue at all; the native app shows it with the defaults and no error. Set the fields in the portal.                                                                                                                                                     |
 
 Cut over only boxes whose queues are `ok`, or whose flagged differences you have decided to
 accept.
@@ -411,10 +411,16 @@ The owner signs off when every item holds:
 - [ ] Wrap-around works (99 → 0 with right, 0 → 99 with left).
 - [ ] The clock is right and the news ticker scrolls.
 - [ ] The queue's video plays and loops (if the queue has one). Supported: a direct file such as
-      MP4, an HLS stream (`.m3u8`), a DASH stream (`.mpd`) and a single YouTube video (muted).
-      A stream is recognised by the end of its URL path, so a playlist URL without `.m3u8` or
-      `.mpd` there stays black, as do YouTube playlists. An `http://` video URL stays black
-      in this build; switch such queues to `https://` or YouTube before the pilot.
+      MP4, an HLS stream (`.m3u8`), a DASH stream (`.mpd`), and a YouTube video or playlist
+      (muted). A stream is recognised by the end of its URL path, so a playlist URL without
+      `.m3u8` or `.mpd` there stays black. An `http://` video URL stays black in this build;
+      switch such queues to `https://` or YouTube before the pilot.
+- [ ] A YouTube playlist (a link with `list=`, such as `youtube.com/playlist?list=…` or
+      `youtube.com/watch?v=…&list=…`) plays every video in order and starts again after the
+      last one; a link that also names a video starts there. The playlist must be public or
+      unlisted. A video in it that cannot be embedded is skipped. A mix (`list=RD…`) plays only
+      the link's own video. Builds up to `operator-v2.2.1` have no playlist support: there a
+      playlist link stays black, or loops only the link's own video.
 - [ ] A network drop (unplug or turn Wi-Fi off for a minute, press a few times, reconnect):
       the box keeps counting and the displays catch up after the reconnect.
 - [ ] After a power cut or restart in the day, the app opens signed in on the same queue.

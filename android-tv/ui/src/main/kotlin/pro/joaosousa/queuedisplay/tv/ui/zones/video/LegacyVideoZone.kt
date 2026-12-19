@@ -54,10 +54,11 @@ object LegacyVideoZoneTags {
  * The legacy video area (design F9): the selected queue's `videoURL`, looping, on black.
  *
  * - Direct URLs play in Media3 ExoPlayer at [videoVolume] (0..1; the portal writes 0 or 1).
- * - YouTube links play in the IFrame player in a WebView, always muted, as Flutter did.
- * - Empty, rejected (playlist-only, malformed) and failing URLs leave the area black. Errors are
+ * - YouTube links play in the IFrame player in a WebView, always muted, as Flutter did: a
+ *   single video on its own, a playlist in order and then again from its start.
+ * - Empty, rejected (malformed, no YouTube id) and failing URLs leave the area black. Errors are
  *   kept inside the zone, so the rest of the screen carries on. A failed YouTube player is
- *   started again after a pause ([youTubeRetryDelayMillis]).
+ *   started again after a pause ([youTubeRetryDelayMillis]); a playlist then starts over.
  *
  * Pass the **live** queue values: a new [videoUrl] tears the old player down and starts the new
  * one, and a new [videoVolume] applies in place. Players are released when the zone leaves the
