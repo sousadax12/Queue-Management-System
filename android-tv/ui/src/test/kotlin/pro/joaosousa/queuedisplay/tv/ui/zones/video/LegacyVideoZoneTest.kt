@@ -74,10 +74,16 @@ class LegacyVideoZoneTest {
     }
 
     @Test
-    fun `empty, playlist-only and garbage urls leave the zone black`() {
+    fun `a youtube playlist link composes the iframe player`() {
+        setZone("https://www.youtube.com/playlist?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs")
+        assertPlaying(LegacyVideoZoneTags.YOUTUBE)
+    }
+
+    @Test
+    fun `empty, id-less youtube and garbage urls leave the zone black`() {
         setZone("")
         assertPlaying(null)
-        url = "https://www.youtube.com/playlist?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs"
+        url = "https://www.youtube.com/playlist?list="
         assertPlaying(null)
         url = "garbage"
         assertPlaying(null)

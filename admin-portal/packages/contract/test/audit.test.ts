@@ -61,6 +61,15 @@ describe('classifyVideoUrl', () => {
     ['http://m.youtube.com/watch?feature=share&v=dQw4w9WgXcQ', 'youtube'],
     ['https://youtu.be/dQw4w9WgXcQ?t=3', 'youtube'],
     ['https://www.youtube.com/playlist?list=PL123', 'youtube-playlist'],
+    ['https://www.youtube.com/embed/videoseries?list=PL123', 'youtube-playlist'],
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123', 'youtube-playlist'],
+    ['https://youtu.be/dQw4w9WgXcQ?list=PL123', 'youtube-playlist'],
+    ['https://www.youtube.com/watch?v=short&list=PL123', 'youtube-playlist'],
+    // A mix is not a playlist, and neither is a malformed `list`: the video plays alone.
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ', 'youtube'],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL'%3Balert(1)", 'youtube'],
+    ['https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ', 'youtube-no-id'],
+    ['https://www.youtube.com/playlist?list=', 'youtube-no-id'],
     ['https://www.youtube.com/watch?v=short', 'youtube-no-id'],
     ['https://youtu.be/', 'youtube-no-id'],
     ['https://cdn.example.com/loop.mp4?token=a%20b', 'mp4'],
@@ -190,6 +199,13 @@ describe('auditQueue field handling', () => {
   it('accepts https MP4 and YouTube videos', () => {
     expect(withFields({ videoURL: 'https://cdn.example.com/loop.mp4' }).findings).toEqual([]);
     expect(withFields({ videoURL: 'https://youtu.be/dQw4w9WgXcQ' }).findings).toEqual([]);
+  });
+
+  it('notes a YouTube playlist without asking for attention', () => {
+    const row = withFields({ videoURL: 'https://www.youtube.com/playlist?list=PL123' });
+    expect(codes(row)).toEqual([]);
+    expect(codes(row, 'info')).toEqual(['video-youtube-playlist']);
+    expect(row.cells.video).toBe('youtube-playlist');
   });
 
   it('treats an empty orgId or siteId as missing', () => {

@@ -11,7 +11,7 @@ class LegacyVideoTest {
 
     @Test
     fun `youtube watch links play the v parameter`() {
-        val video = LegacyVideo.YouTube("dQw4w9WgXcQ")
+        val video = LegacyVideo.YouTube.Video("dQw4w9WgXcQ")
         assertClassifies(video, "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
         assertClassifies(video, "https://youtube.com/watch?v=dQw4w9WgXcQ&t=42s")
         assertClassifies(video, "http://m.youtube.com/watch?feature=share&v=dQw4w9WgXcQ")
@@ -19,31 +19,75 @@ class LegacyVideoTest {
     }
 
     @Test
-    fun `a watch link inside a playlist plays its video, as in Flutter`() {
+    fun `a playlist link plays the playlist`() {
+        val playlist = LegacyVideo.YouTube.Playlist(PLAYLIST)
+        assertClassifies(playlist, "https://www.youtube.com/playlist?list=$PLAYLIST")
+        assertClassifies(playlist, "https://www.youtube.com/watch?list=$PLAYLIST")
+        assertClassifies(playlist, "https://m.youtube.com/embed/videoseries?si=abc&list=$PLAYLIST")
+        assertClassifies(playlist, "https://youtu.be/?list=$PLAYLIST")
+        // Ids differ in length and prefix: a channel's uploads, an album.
         assertClassifies(
-            LegacyVideo.YouTube("dQw4w9WgXcQ"),
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs",
+            LegacyVideo.YouTube.Playlist("UU_x5XG1OV2P6uZZ5FSM9Ttw"),
+            "https://www.youtube.com/playlist?list=UU_x5XG1OV2P6uZZ5FSM9Ttw",
+        )
+        assertClassifies(
+            LegacyVideo.YouTube.Playlist("OLAK5uy_kGnCFnQrGaVBf5Sq4rz7ySeQ9wBF4eFzs"),
+            "https://www.youtube.com/playlist?list=OLAK5uy_kGnCFnQrGaVBf5Sq4rz7ySeQ9wBF4eFzs",
         )
     }
 
     @Test
+    fun `a watch link inside a playlist plays the playlist from its video`() {
+        val playlist = LegacyVideo.YouTube.Playlist(PLAYLIST, startVideoId = "dQw4w9WgXcQ")
+        assertClassifies(playlist, "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=$PLAYLIST")
+        assertClassifies(playlist, "https://www.youtube.com/watch?list=$PLAYLIST&index=3&v=dQw4w9WgXcQ")
+        assertClassifies(playlist, "https://youtu.be/dQw4w9WgXcQ?list=$PLAYLIST")
+    }
+
+    @Test
+    fun `a playlist link with an unusable video id still plays the playlist`() {
+        val playlist = LegacyVideo.YouTube.Playlist(PLAYLIST)
+        assertClassifies(playlist, "https://www.youtube.com/watch?v=short&list=$PLAYLIST")
+        assertClassifies(playlist, "https://www.youtube.com/watch?v=&list=$PLAYLIST")
+    }
+
+    @Test
+    fun `a mix is not a playlist, so its link plays only its video`() {
+        assertClassifies(
+            LegacyVideo.YouTube.Video("dQw4w9WgXcQ"),
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ&start_radio=1",
+        )
+        assertClassifies(
+            LegacyVideo.Rejected(Reason.NoYouTubeId),
+            "https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ",
+        )
+    }
+
+    @Test
+    fun `a malformed list is ignored`() {
+        // Not a playlist id: it would otherwise be written into the player's HTML.
+        val injection = "PL'%3Balert(1)%3B'"
+        assertClassifies(
+            LegacyVideo.YouTube.Video("dQw4w9WgXcQ"),
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=$injection",
+        )
+        val rejected = LegacyVideo.Rejected(Reason.NoYouTubeId)
+        assertClassifies(rejected, "https://www.youtube.com/playlist?list=$injection")
+        assertClassifies(rejected, "https://www.youtube.com/playlist?list=")
+        assertClassifies(rejected, "https://www.youtube.com/playlist?list=P")
+        assertClassifies(rejected, "https://www.youtube.com/playlist?list=${"a".repeat(65)}")
+    }
+
+    @Test
     fun `youtu_be links play their first path segment`() {
-        val video = LegacyVideo.YouTube("dQw4w9WgXcQ")
+        val video = LegacyVideo.YouTube.Video("dQw4w9WgXcQ")
         assertClassifies(video, "https://youtu.be/dQw4w9WgXcQ")
         assertClassifies(video, "https://youtu.be/dQw4w9WgXcQ?si=abc&t=10")
     }
 
     @Test
-    fun `playlist-only links are rejected`() {
-        val rejected = LegacyVideo.Rejected(Reason.PlaylistOnly)
-        assertClassifies(rejected, "https://www.youtube.com/playlist?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs")
-        assertClassifies(rejected, "https://www.youtube.com/watch?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs")
-        assertClassifies(rejected, "https://youtu.be/?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs")
-    }
-
-    @Test
-    fun `youtube links without a usable video id are rejected`() {
-        val rejected = LegacyVideo.Rejected(Reason.NoVideoId)
+    fun `youtube links without a usable video id or playlist are rejected`() {
+        val rejected = LegacyVideo.Rejected(Reason.NoYouTubeId)
         assertClassifies(rejected, "https://www.youtube.com/")
         assertClassifies(rejected, "https://www.youtube.com/watch?v=")
         // Flutter reads only `v`, so embed and shorts links failed there too.
@@ -114,5 +158,9 @@ class LegacyVideoTest {
         assertClassifies(rejected, "file:///sdcard/promo.mp4")
         assertClassifies(rejected, "https://")
         assertClassifies(rejected, "http://exa mple.com/a.mp4")
+    }
+
+    private companion object {
+        const val PLAYLIST = "PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs"
     }
 }

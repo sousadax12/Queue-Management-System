@@ -22,7 +22,8 @@
 # Per queue it reports:
 #   - text colour: foregroundColor missing, not white (Flutter always paints
 #     white, native paints the field), or low contrast against backgroundColor
-#   - videoURL class: empty, youtube, mp4, hls-dash, http, other (or rejected)
+#   - videoURL class: empty, youtube, youtube-playlist, mp4, hls-dash, http,
+#     other (or rejected)
 #   - missing orgId/siteId (the native app cannot see such a queue)
 #   - fields the native app would silently replace with its defaults
 #
