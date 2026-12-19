@@ -20,6 +20,14 @@ class YouTubePlayerPageTest {
     }
 
     @Test
+    fun `keeps the player a centred 16 to 9 box, so captions sit on the picture`() {
+        assertHas("width: 100vw; height: 56.25vw;")
+        assertHas("@media (min-aspect-ratio: 16/9)")
+        assertHas("#player { width: 177.78vh; height: 100vh; }")
+        assertHas("transform: translate(-50%, -50%)")
+    }
+
+    @Test
     fun `embeds with the app origin`() {
         assertHas("origin: 'https://pro.example.app'")
     }
