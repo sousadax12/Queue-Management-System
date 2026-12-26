@@ -42,6 +42,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
+import androidx.webkit.WebViewMediaIntegrityApiStatusConfig
 import kotlinx.coroutines.delay
 
 object LegacyVideoZoneTags {
@@ -187,6 +190,20 @@ private const val FIRST_RETRY_MILLIS = 10_000L
 private const val MAX_RETRY_MILLIS = 5 * 60_000L
 private const val MAX_RETRY_DOUBLINGS = 10
 
+/**
+ * The player's WebView does not offer the WebView Media Integrity API to its pages.
+ *
+ * With the API on (WebView's default), YouTube asks for a Play Integrity token whenever a video
+ * starts, and WebView gets it from the Play Store's process. On a 1 GB stick that process has been
+ * killed for memory by then, so every video of a playlist first waits for the Play Store to start
+ * again: 4.5 to 8 s of a 7.5 to 14.5 s gap between videos, measured on a Mi TV Stick (Android 9,
+ * WebView 138), with three more Google processes started and killed each time.
+ */
+internal val YOUTUBE_MEDIA_INTEGRITY: WebViewMediaIntegrityApiStatusConfig =
+    WebViewMediaIntegrityApiStatusConfig
+        .Builder(WebViewMediaIntegrityApiStatusConfig.WEBVIEW_MEDIA_INTEGRITY_API_DISABLED)
+        .build()
+
 @SuppressLint("SetJavaScriptEnabled") // The IFrame player needs it; the page is our own.
 private fun youTubeWebView(
     context: android.content.Context,
@@ -206,6 +223,10 @@ private fun youTubeWebView(
         mediaPlaybackRequiresUserGesture = false
         allowFileAccess = false
         allowContentAccess = false
+    }
+    // Older WebViews have no such API to switch off, and YouTube plays there without it.
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEBVIEW_MEDIA_INTEGRITY_API_STATUS)) {
+        WebSettingsCompat.setWebViewMediaIntegrityApiStatus(settings, YOUTUBE_MEDIA_INTEGRITY)
     }
     // Called on a WebView thread: hop to the main thread before touching Compose state.
     addJavascriptInterface(
