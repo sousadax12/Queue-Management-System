@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.webkit.WebViewMediaIntegrityApiStatusConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
@@ -128,6 +129,15 @@ class LegacyVideoZoneTest {
         assertPlaying(LegacyVideoZoneTags.YOUTUBE)
         assertNotSame(first, webView())
         assertTrue(shadowOf(first).wasDestroyCalled())
+    }
+
+    @Test
+    fun `the youtube webview offers the media integrity api to no page`() {
+        assertEquals(
+            WebViewMediaIntegrityApiStatusConfig.WEBVIEW_MEDIA_INTEGRITY_API_DISABLED,
+            YOUTUBE_MEDIA_INTEGRITY.defaultStatus,
+        )
+        assertTrue(YOUTUBE_MEDIA_INTEGRITY.overrideRules.isEmpty())
     }
 
     @Test

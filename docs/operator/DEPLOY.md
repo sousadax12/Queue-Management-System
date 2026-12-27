@@ -420,7 +420,10 @@ The owner signs off when every item holds:
       last one; a link that also names a video starts there. The playlist must be public or
       unlisted. A video in it that cannot be embedded is skipped. A mix (`list=RD…`) plays only
       the link's own video. Builds up to `operator-v2.2.1` have no playlist support: there a
-      playlist link stays black, or loops only the link's own video.
+      playlist link stays black, or loops only the link's own video. Between two videos YouTube
+      shows its loading spinner: 5 to 15 s on a Mi TV Stick (1 GB) with `operator-v2.3.0`, so a
+      playlist of one-minute videos is loading much of the time there. Prefer longer videos, or
+      one looping video, on such a stick.
 - [ ] A network drop (unplug or turn Wi-Fi off for a minute, press a few times, reconnect):
       the box keeps counting and the displays catch up after the reconnect.
 - [ ] After a power cut or restart in the day, the app opens signed in on the same queue.

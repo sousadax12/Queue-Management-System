@@ -51,6 +51,8 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.ui.compose)
+    // The YouTube player's WebView opts out of the Media Integrity API (LegacyVideoZone).
+    implementation(libs.androidx.webkit)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
