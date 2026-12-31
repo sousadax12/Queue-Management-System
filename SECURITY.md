@@ -26,5 +26,5 @@ project and do not grant access. A report that a key is visible in the repositor
 vulnerability by itself.
 
 Access is controlled by the Firestore security rules in [`firestore.rules`](firestore.rules),
-Firebase Authentication, and Google Cloud IAM and App Check on the project. A report about a rule
+Firebase Authentication, and Google Cloud IAM on the project. A report about a rule
 that lets someone read or write data they should not is a vulnerability, and you should report it.

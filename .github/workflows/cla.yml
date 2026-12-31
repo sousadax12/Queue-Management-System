@@ -22,30 +22,20 @@ jobs:
     name: Contributor agreement
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      # Secrets can't gate a job directly, so the step checks it. Without it the job passes and
-      # records nothing, as the deploy jobs do without their secrets.
-      PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
 
     steps:
-      - name: Skip (PERSONAL_ACCESS_TOKEN not set)
-        if: env.PERSONAL_ACCESS_TOKEN == ''
-        run: echo "::notice::PERSONAL_ACCESS_TOKEN is not set; the agreement is not checked."
-
       - name: CLA Assistant Lite
         if: >-
-          env.PERSONAL_ACCESS_TOKEN != '' &&
-          (github.event_name == 'pull_request_target' ||
+          github.event_name == 'pull_request_target' ||
           github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA' ||
-          github.event.comment.body == 'recheck')
-        uses: contributor-assistant/github-action@v2.6.1
+          github.event.comment.body == 'recheck'
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
         with:
           path-to-signatures: 'signatures/cla.json'
           path-to-document: 'https://github.com/sousadax12/Queue-Management-System/blob/main/CONTRIBUTING.md#contributor-agreement'
           branch: 'cla-signatures'
-          allowlist: 'dependabot[bot],github-actions[bot]'
+          allowlist: 'dependabot[bot],github-actions[bot],sousadax12'
           custom-notsigned-prcomment: 'Thanks for your pull request. Before we can merge it, read the contributor agreement in CONTRIBUTING.md and reply to this comment with: I have read the CLA Document and I hereby sign the CLA'
           custom-pr-sign-comment: 'I have read the CLA Document and I hereby sign the CLA'

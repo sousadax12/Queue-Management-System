@@ -12,7 +12,7 @@ Font Awesome Free 7.2.0
   android-tv/ui/src/main/assets/licenses/font-awesome-free.txt.
 
 Notification chime
-  assets/sounds/pixiedust.mp3 (the Flutter app) and android-tv/operator/src/main/res/raw/pixiedust.mp3
-  (the operator app) are the same sound, an MP3 encoding of the "pixiedust" notification sound.
-  This is believed to be the Android Open Source Project notification sound pixiedust.ogg, which
-  is licensed under the Apache License, Version 2.0. That source is not yet confirmed.
+  assets/sounds/pixiedust.mp3 and android-tv/operator/src/main/res/raw/pixiedust.mp3 are the same
+  file, an MP3 encoding of the "pixiedust" notification sound. The sound is from the Android Open
+  Source Project, Copyright The Android Open Source Project, licensed under the Apache License,
+  Version 2.0.

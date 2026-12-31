@@ -25,8 +25,9 @@ Design notes for each part are in [`docs/design`](docs/design).
 This runs everything against local Firebase emulators. It needs no Firebase project and never
 touches a real one.
 
-Install Node 24 (see `admin-portal/.nvmrc`), pnpm 11.25.0 (`corepack enable` picks it up), Java 21
-for the Firestore emulator, and Android Studio with JDK 17 for the Android apps.
+Install Node 24 (see `admin-portal/.nvmrc`), pnpm 11.25.0 (`corepack enable` picks it up),
+`firebase-tools` (`npm install -g firebase-tools`), Java 21 for the Firestore emulator, and Android
+Studio with JDK 17 for the Android apps.
 
 1. Start the Auth and Firestore emulators from the repository root:
 
@@ -34,13 +35,14 @@ for the Firestore emulator, and Android Studio with JDK 17 for the Android apps.
    firebase emulators:start --only auth,firestore --project demo-qms
    ```
 
-2. In another terminal, run the admin portal against them. It opens at http://localhost:5173:
+2. In another terminal, run the admin portal's Vite server in emulator mode against the emulators
+   from step 1. It opens at http://localhost:5173:
 
    ```bash
    cd admin-portal
    corepack enable
    pnpm install
-   pnpm --filter @qms/web dev:emulator
+   pnpm --filter @qms/web exec vite --mode emulator
    ```
 
 3. To run the TV display or the operator app on an Android emulator, start a TV AVD and install a
@@ -74,7 +76,7 @@ them with the files from your own project:
 - `lib/firebase_options.dart`, the Flutter app's options
 
 The Firebase client keys are public by design. They identify the project and do not grant access:
-Firestore rules, Auth and App Check decide who can read and write. See [`SECURITY.md`](SECURITY.md).
+Firestore rules and Firebase Authentication decide who can read and write. See [`SECURITY.md`](SECURITY.md).
 
 **Project ID.** The Firestore rules workflow deploys to the project in the repository variable
 `FIREBASE_PROJECT_ID`. Set it to your project, or the workflow falls back to the upstream project.
