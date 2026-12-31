@@ -10,7 +10,9 @@ import { z } from 'zod';
 import type { AuthState } from './auth/context';
 import { PORTAL_ROLES, requireRole, safeRedirect } from './auth/guard';
 import { AppLayout } from './pages/AppLayout';
-import { DashboardPage } from './pages/DashboardPage';
+import { HomePage } from './pages/HomePage';
+import { PairConfirmPage } from './pages/PairConfirmPage';
+import { PairPage } from './pages/PairPage';
 import { NoAccessPage } from './pages/NoAccessPage';
 import { SignInPage } from './pages/SignInPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
@@ -71,7 +73,26 @@ const appRoute = createRoute({
 const dashboardRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
-  component: DashboardPage,
+  component: HomePage,
+});
+
+/** Accounts without an org (platform admins) have no TVs of their own to add. */
+const requireOrg = ({ context }: { context: { claims: { org: string | null } } }) => {
+  if (context.claims.org === null) throw redirect({ to: '/' });
+};
+
+const pairRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/pair',
+  beforeLoad: requireOrg,
+  component: PairPage,
+});
+
+const pairConfirmRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/pair/$code',
+  beforeLoad: requireOrg,
+  component: PairConfirmPage,
 });
 
 /* eslint-enable @typescript-eslint/only-throw-error */
@@ -80,7 +101,7 @@ export const routeTree = rootRoute.addChildren([
   signInRoute,
   verifyEmailRoute,
   noAccessRoute,
-  appRoute.addChildren([dashboardRoute]),
+  appRoute.addChildren([dashboardRoute, pairRoute, pairConfirmRoute]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

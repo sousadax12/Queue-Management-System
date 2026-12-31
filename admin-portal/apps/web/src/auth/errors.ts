@@ -18,6 +18,8 @@ export function authErrorMessage(err: unknown): string {
       return 'The sign-in window was closed.';
     case 'auth/popup-blocked':
       return 'Your browser blocked the sign-in window. Allow popups for this site.';
+    case 'auth/web-storage-unsupported':
+      return 'Your browser blocks the storage sign-in needs. Allow site data and try again.';
     case 'auth/network-request-failed':
       return 'Network error. Check your connection.';
     case 'auth/unauthorized-domain':

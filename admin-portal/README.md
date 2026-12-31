@@ -3,12 +3,12 @@
 This pnpm workspace holds the web admin portal for the Queue Management System. The design is in
 [`docs/design/2026-11-15-admin-portal.md`](../docs/design/2026-11-15-admin-portal.md).
 
-| Package                                        | What                                                                                                                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/contract`](packages/contract)       | The Firestore contract shared with the Android TV app: zod schemas and TS types, golden fixtures, the seed and claim script, and the queue backfill. |
-| [`apps/web`](apps/web)                         | The portal: Vite + React + TypeScript, TanStack Router, Mantine, Firebase Auth (Google + email/password), role-gated routes.                         |
-| [`packages/rules-tests`](packages/rules-tests) | Emulator tests for the root [`firestore.rules`](../firestore.rules): every role, TV devices, and cross-org denial (A3).                              |
-| [`apps/media-api`](apps/media-api)             | The portal's server: sign-up, TV pairing and unpairing (Node 24, Hono, Firebase Admin SDK). Media handling comes later.                              |
+| Package                                        | What                                                                                                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`packages/contract`](packages/contract)       | The Firestore contract shared with the Android TV app: zod schemas and TS types, golden fixtures, the seed and claim script, and the queue backfill.                           |
+| [`apps/web`](apps/web)                         | The portal: Vite + React + TypeScript, TanStack Router, Mantine, Firebase Auth (Google + email/password), role-gated routes, an installable phone app (PWA) with a QR scanner. |
+| [`packages/rules-tests`](packages/rules-tests) | Emulator tests for the root [`firestore.rules`](../firestore.rules): every role, TV devices, and cross-org denial (A3).                                                        |
+| [`apps/media-api`](apps/media-api)             | The portal's server: sign-up, TV pairing and unpairing (Node 24, Hono, Firebase Admin SDK). Media handling comes later.                                                        |
 
 ## Setup
 
@@ -49,9 +49,12 @@ Against the emulators (no Firebase project needed):
 pnpm --filter @qms/web dev:emulator   # Auth + Firestore emulators, Vite on http://localhost:5173
 ```
 
-Create an account on the sign-in page. The emulator prints the verification "email" in its log:
-open the link, then press **I've verified**. You land on **No access**. Grant yourself the role
-from another terminal, then press **Check again**:
+Start the server in another terminal and point the portal at it
+(`QMS_API_PROXY=http://127.0.0.1:8080 pnpm --filter @qms/web dev:emulator` proxies `/api` to it).
+Press **Continue with Google** and pick **Add new account** on the emulator's page: the server sets
+up your account and you land on **Your TVs**. **Add a TV** opens the camera, or lets you type the
+code a TV shows. Staff and operator accounts keep the email form on the sign-in page. Grant a
+staff role from another terminal:
 
 ```bash
 pnpm grant-platform-admin --email you@example.com
@@ -60,7 +63,8 @@ pnpm grant-platform-admin --email you@example.com
 Against a real project, copy [`apps/web/.env.example`](apps/web/.env.example) to
 `apps/web/.env.local`, fill in the web config, and run `pnpm --filter @qms/web dev`. Enable
 **Google** and **Email/Password** sign-in in the Firebase console, and add the portal's domain to
-**Authentication > Settings > Authorized domains**.
+**Authentication > Settings > Authorized domains**. Without the image's proxy (below), set
+`VITE_FIREBASE_AUTH_DOMAIN` to `<project>.firebaseapp.com` in `.env.local`.
 
 ## Deploy
 
@@ -80,6 +84,31 @@ One-time setup:
 2. In GitHub, add the repository secrets `COOLIFY_WEBHOOK` (the app's deploy webhook URL) and
    `COOLIFY_TOKEN` (a Coolify API token with deploy rights). Without `COOLIFY_WEBHOOK` the deploy
    job skips, so CI stays green.
+
+### The phone app and sign-in domain
+
+The portal is a PWA: it has a manifest, icons and a service worker (`vite-plugin-pwa`) that caches
+the app shell only. Firestore, sign-in and `/api` traffic is never cached. Chrome offers to
+install it, and on an iPhone use Share, then Add to Home Screen. The scanner decodes with
+`barcode-detector`, whose WebAssembly decoder is bundled with the app, so it loads nothing from a
+CDN.
+
+Phones and installed apps sign in with Google by redirect, which only works when the sign-in
+handler lives on the portal's own domain. The image therefore proxies `/__/auth/` to
+`<project>.firebaseapp.com` and serves `/__/firebase/init.json` with the portal's host as
+`authDomain`, from `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_APP_ID`.
+Leave `VITE_FIREBASE_AUTH_DOMAIN` unset so the app uses the portal's host. The image also proxies
+`/api/` to the server when you set `API_UPSTREAM` (for example `http://qms-media-api:8080`, the
+server's address inside Coolify's network); without it `/api/` answers 503, and you can instead
+route `/api` in Coolify's proxy as described under media-api.
+
+In Google Cloud's OAuth client for the Firebase project, add
+`https://<portal domain>/__/auth/handler` to the authorized redirect URIs.
+
+Test it end to end with `pnpm --filter @qms/web test:e2e`. It starts the emulators and the server,
+serves the production build and drives Chromium with a fake camera that shows the QR code of a
+seeded pairing code. Install the browser once with
+`pnpm --filter @qms/web exec playwright install chromium`.
 
 ## media-api
 

@@ -1,5 +1,6 @@
 import type { Role } from '@qms/contract';
 import { createContext, useContext } from 'react';
+import type { Api } from '../api';
 import type { Access } from './access';
 
 export interface SignedInUser {
@@ -14,10 +15,9 @@ export type AuthState =
   | { status: 'signedIn'; user: SignedInUser; access: Access };
 
 export interface AuthActions {
+  /** A popup on desktop; a redirect on phones and installed apps, which resolves after the page returns. */
   signInWithGoogle: () => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
-  /** Creates the account and sends the verification email. */
-  signUpWithPassword: (email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
   /** Reload the user and force a token refresh, to pick up a new role or a verified email. */
@@ -27,6 +27,10 @@ export interface AuthActions {
 
 export interface AuthContextValue extends AuthActions {
   state: AuthState;
+  /** The server's API, authorised as the signed-in person. */
+  api: Api;
+  /** Why a Google redirect sign-in failed, once the page is back. */
+  redirectError: string | null;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
