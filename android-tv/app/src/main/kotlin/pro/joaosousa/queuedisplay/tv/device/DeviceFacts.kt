@@ -31,6 +31,7 @@ class AndroidDeviceFacts @Inject constructor(
             // Decoder detection comes with the media pipeline (M5).
             decoders = emptyList(),
             maxDisplay = "${w}x$h",
+            app = "display",
         )
     }
 

@@ -7,10 +7,12 @@ object Collections {
     const val SCREENS = "screens"
     const val PLAYLISTS = "playlists"
     const val QUEUES = "queues"
+    const val PAIRING_CODES = "pairingCodes"
 
     fun device(uid: String) = "$DEVICES/$uid"
     fun site(siteId: String) = "$SITES/$siteId"
     fun screen(siteId: String, screenId: String) = "$SITES/$siteId/$SCREENS/$screenId"
     fun playlist(playlistId: String) = "$PLAYLISTS/$playlistId"
+    fun pairingCode(code: String) = "$PAIRING_CODES/$code"
     fun queue(queueId: String) = "$QUEUES/$queueId"
 }

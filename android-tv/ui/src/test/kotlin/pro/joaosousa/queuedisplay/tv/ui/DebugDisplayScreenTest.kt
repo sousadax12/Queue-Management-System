@@ -42,15 +42,6 @@ class DebugDisplayScreenTest {
     )
 
     @Test
-    fun unclaimedShowsTheDeviceId() {
-        composeRule.setContent {
-            QueueDisplayTheme { DebugDisplayScreen(DisplayState.Unclaimed("uidXYZ"), "Queue Display", build) }
-        }
-        composeRule.onNodeWithText("Not claimed yet").assertIsDisplayed()
-        composeRule.onNodeWithText("uidXYZ").assertIsDisplayed()
-    }
-
-    @Test
     fun claimedShowsLiveNumbersAndTheTemplateFallback() {
         val state = mutableStateOf<DisplayState>(claimed(7))
         composeRule.setContent { QueueDisplayTheme { DebugDisplayScreen(state.value, "Queue Display", build) } }

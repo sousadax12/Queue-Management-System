@@ -17,8 +17,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import pro.joaosousa.queuedisplay.tv.display.DisplayViewModel
+import pro.joaosousa.queuedisplay.tv.display.PairingViewModel
 import pro.joaosousa.queuedisplay.tv.domain.BuildInfo
+import pro.joaosousa.queuedisplay.tv.domain.display.DisplayState
 import pro.joaosousa.queuedisplay.tv.ui.debug.DebugDisplayScreen
+import pro.joaosousa.queuedisplay.tv.ui.pairing.PairingScreen
 import pro.joaosousa.queuedisplay.tv.ui.theme.QueueDisplayTheme
 import pro.joaosousa.queuedisplay.tv.update.DisplayUpdates
 
@@ -33,6 +36,7 @@ class DisplayActivity : ComponentActivity() {
     lateinit var updates: DisplayUpdates
 
     private val viewModel: DisplayViewModel by viewModels()
+    private val pairingViewModel: PairingViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,8 +46,14 @@ class DisplayActivity : ComponentActivity() {
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             QueueDisplayTheme {
-                // M2: the read-path debug screen. Templates take over in M3.
-                DebugDisplayScreen(state = state, appName = getString(R.string.app_name), buildInfo = buildInfo)
+                if (state is DisplayState.Unclaimed) {
+                    // Only here is the pairing running: it starts with this screen and ends with it.
+                    val pairing by pairingViewModel.state.collectAsStateWithLifecycle()
+                    PairingScreen(pairing, BuildConfig.PORTAL_URL, onRenew = pairingViewModel::renew)
+                } else {
+                    // M2: the read-path debug screen. Templates take over in M3.
+                    DebugDisplayScreen(state = state, appName = getString(R.string.app_name), buildInfo = buildInfo)
+                }
             }
         }
 

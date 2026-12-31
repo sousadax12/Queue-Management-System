@@ -31,6 +31,11 @@ data class DeviceInfo(
     val decoders: List<String>,
     /** `WIDTHxHEIGHT`. */
     val maxDisplay: String,
+    /**
+     * Which Android app this is (`display` or `operator`). The server marks a box that pairs as
+     * `operator` so the rules let it change queue numbers. Null leaves the field out.
+     */
+    val app: String? = null,
 ) {
     companion object {
         /** C5: one heartbeat every 10 minutes. */

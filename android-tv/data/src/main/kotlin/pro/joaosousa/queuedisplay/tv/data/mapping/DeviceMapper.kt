@@ -57,5 +57,5 @@ object DeviceWrites {
         "heartbeatSec" to info.heartbeatSec.toLong(),
         "decoders" to info.decoders,
         "maxDisplay" to info.maxDisplay,
-    )
+    ) + (info.app?.let { mapOf("app" to it) } ?: emptyMap())
 }

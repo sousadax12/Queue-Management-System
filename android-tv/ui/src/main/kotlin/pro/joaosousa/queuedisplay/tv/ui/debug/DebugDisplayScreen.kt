@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -53,7 +52,8 @@ fun DebugDisplayScreen(
                     Text(state.message, style = MaterialTheme.typography.bodyLarge)
                     Text("Retrying in ${state.retryInMillis / 1000} s", style = MaterialTheme.typography.bodyMedium, color = Muted)
                 }
-                is DisplayState.Unclaimed -> Unclaimed(state)
+                // The pairing screen replaces this one (DisplayActivity).
+                is DisplayState.Unclaimed -> Unit
                 is DisplayState.Claimed -> Claimed(state)
             }
         }
@@ -61,20 +61,6 @@ fun DebugDisplayScreen(
 }
 
 private val Muted @Composable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-
-@Composable
-private fun Unclaimed(state: DisplayState.Unclaimed) {
-    Text("Not claimed yet", style = MaterialTheme.typography.headlineMedium)
-    Spacer(Modifier.height(8.dp))
-    Text("Device id", style = MaterialTheme.typography.bodyMedium, color = Muted)
-    Text(state.uid, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace)
-    Spacer(Modifier.height(16.dp))
-    Text(
-        "Create a pairing code for this id and claim it (android-tv/README.md, \"Firestore emulator\").",
-        style = MaterialTheme.typography.bodyMedium,
-        color = Muted,
-    )
-}
 
 @Composable
 private fun Claimed(state: DisplayState.Claimed) {

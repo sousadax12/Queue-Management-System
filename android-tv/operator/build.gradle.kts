@@ -28,6 +28,8 @@ val crashlyticsDebugCollection = providers.gradleProperty("crashlyticsCollection
 // GitHub. Debug builds have no updater unless a test feed is given, e.g.
 // `-PoperatorUpdateFeedUrl=http://10.0.2.2:8765/releases.json` (README, "Try the self-updater on an emulator").
 val releasesFeedUrl = providers.gradleProperty("releasesFeedUrl").get()
+// The customer portal's address, in the pairing QR code (gradle.properties).
+val portalUrl = providers.gradleProperty("portalUrl").get()
 val debugUpdateFeedUrl = providers.gradleProperty("operatorUpdateFeedUrl").orElse("").get()
 
 // Release signing and versioning (O6, docs/operator/DEPLOY.md). Each value comes from an environment
@@ -99,12 +101,14 @@ android {
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$firebaseEmulatorHost\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsDebugCollection
             buildConfigField("String", "UPDATE_FEED_URL", "\"$debugUpdateFeedUrl\"")
+            buildConfigField("String", "PORTAL_URL", "\"$portalUrl\"")
         }
         release {
             // Release builds always use the real project.
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
             buildConfigField("String", "UPDATE_FEED_URL", "\"$releasesFeedUrl\"")
+            buildConfigField("String", "PORTAL_URL", "\"$portalUrl\"")
             // Unsigned without the release key (never the debug key).
             signingConfig = signingConfigs.findByName("release")
             // No R8: the design doesn't call for it, the APK is sideloaded (size matters little), and it would
