@@ -3,22 +3,10 @@ import { type Target, resolveTarget } from '@qms/contract/admin';
 export interface Config {
   port: number;
   target: Target;
-  /** Sign-up creates the org as `pending` until a platform admin activates it. */
-  signupApproval: boolean;
-  /** Mark boxes that report `info.app: 'operator'` so the rules let them change queue numbers. */
-  operatorBoxes: boolean;
   /** Reverse proxies in front of the server; the client IP is that many hops from the right of X-Forwarded-For. */
   trustProxyHops: number;
   /** Browser origins allowed to call the API cross-origin. Empty when the portal proxies `/api`. */
   corsOrigins: string[];
-}
-
-function flag(env: NodeJS.ProcessEnv, name: string, fallback: boolean): boolean {
-  const v = env[name]?.trim().toLowerCase();
-  if (v === undefined || v === '') return fallback;
-  if (['true', '1', 'yes'].includes(v)) return true;
-  if (['false', '0', 'no'].includes(v)) return false;
-  throw new Error(`${name} must be true or false, got "${v}"`);
 }
 
 function int(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
@@ -43,8 +31,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: int(env, 'PORT', 8080),
     target: resolveTarget({ project, allowProduction: true, env }),
-    signupApproval: flag(env, 'SIGNUP_APPROVAL', false),
-    operatorBoxes: flag(env, 'OPERATOR_BOXES', true),
     trustProxyHops: int(env, 'TRUST_PROXY_HOPS', 1),
     corsOrigins: (env.CORS_ORIGINS ?? '')
       .split(',')

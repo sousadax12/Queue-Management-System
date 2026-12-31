@@ -41,30 +41,17 @@ describe('configuration', () => {
     expect(loadConfig({ FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' }).target.kind).toBe('emulator');
   });
 
-  it('reads the switches, with the answers QUMS-8 settled as defaults', () => {
+  it('reads the settings', () => {
     const env = { FIREBASE_PROJECT_ID: 'my-project' };
     expect(loadConfig(env)).toMatchObject({
-      signupApproval: false,
-      operatorBoxes: true,
       trustProxyHops: 1,
       corsOrigins: [],
       target: { kind: 'project', projectId: 'my-project' },
     });
     expect(
-      loadConfig({
-        ...env,
-        SIGNUP_APPROVAL: 'true',
-        OPERATOR_BOXES: 'false',
-        CORS_ORIGINS: 'https://a.test, https://b.test',
-        PORT: '9000',
-      }),
-    ).toMatchObject({
-      signupApproval: true,
-      operatorBoxes: false,
-      port: 9000,
-      corsOrigins: ['https://a.test', 'https://b.test'],
-    });
-    expect(() => loadConfig({ ...env, SIGNUP_APPROVAL: 'maybe' })).toThrow(/SIGNUP_APPROVAL/);
+      loadConfig({ ...env, CORS_ORIGINS: 'https://a.test, https://b.test', PORT: '9000' }),
+    ).toMatchObject({ port: 9000, corsOrigins: ['https://a.test', 'https://b.test'] });
+    expect(() => loadConfig({ ...env, PORT: 'x' })).toThrow(/PORT/);
   });
 });
 

@@ -208,7 +208,7 @@ describe('TV device', () => {
   });
 });
 
-// QUMS-8 part 1 (question 1 "both"): media-api marks a box `operatorBox` when an operator-app
+// media-api marks a box `operatorBox` when an operator-app
 // box pairs. Only that box may change `number`, and only on its own site's queues.
 describe('paired operator-app box', () => {
   const SITE_A2 = 'site_porto_norte_Q1';

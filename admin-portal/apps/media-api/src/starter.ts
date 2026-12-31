@@ -11,7 +11,7 @@ import {
   siteSchema,
 } from '@qms/contract';
 
-/** TVs an account may pair; the hosted portal shares one free Firebase plan (QUMS-8, question 2). */
+/** TVs an account may pair; the hosted portal shares one free Firebase plan. */
 export const SIGNUP_MAX_DEVICES = 3;
 
 /** Doc ids come from the uid, so a repeated sign-up finds what an earlier one made. */
@@ -25,7 +25,6 @@ export const starterIds = (uid: string) => ({
 export interface StarterInput {
   uid: string;
   accountName: string;
-  approval: boolean;
   timeZone: string;
   locale: string;
 }
@@ -48,7 +47,7 @@ export function buildStarterDocs(input: StarterInput): StarterDocs {
   return {
     org: orgSchema.parse({
       name: input.accountName,
-      status: input.approval ? 'pending' : 'active',
+      status: 'active',
       createdAt: SERVER_TIMESTAMP,
       starterSiteId: ids.site,
       maxDevices: SIGNUP_MAX_DEVICES,

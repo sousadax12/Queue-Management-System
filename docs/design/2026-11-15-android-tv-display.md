@@ -337,7 +337,7 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
 - **`info.heartbeatSec`** (int, C5) is the heartbeat interval this box uses, default **600**. The portal shows a box as offline after `2.5 × heartbeatSec` without a new `lastSeenAt`.
 - **Write budget (C5).** The TV writes `status`, `info` and `lastSeenAt` in **one update per heartbeat**, plus one on sync-complete and one on a new error (at most one error write per heartbeat interval). It **never writes per played item**: `status.nowPlaying` and `status.pendingItems` are whatever they were at the last of those writes. That's about 150 writes per box per day.
 
-`pairingCodes/{code}`: the TV creates it; the portal reads it and then deletes it on claim.
+`pairingCodes/{code}`: the TV creates it; media-api reads it with the Admin SDK and deletes it on claim (browsers cannot read it).
 
 ```json
 { "uid": "<device auth uid>", "createdAt": "<serverTimestamp>", "expiresAt": "<server-time estimate + 1 h>" }

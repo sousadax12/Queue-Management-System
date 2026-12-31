@@ -10,8 +10,8 @@ import {
   paths,
   siteSchema,
 } from '@qms/contract';
-import { fromFirestore, toFirestore } from '@qms/contract/admin';
-import { FieldValue, type Transaction, Timestamp } from 'firebase-admin/firestore';
+import { adminClaimPort, fromFirestore } from '@qms/contract/admin';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Deps } from './deps.js';
 import { ApiError } from './errors.js';
 
@@ -46,14 +46,14 @@ export async function pairBox(
   deps: Deps,
   input: { code: string; orgId: string; by: string },
 ): Promise<ClaimResult> {
-  const { db, config } = deps;
+  const { db } = deps;
   const now = deps.now();
 
   const orgSnap = await db.doc(paths.org(input.orgId)).get();
   if (!orgSnap.exists) throw new ApiError(403, 'no_account', 'There is no account to pair into');
   const org = orgSchema.parse(fromFirestore(orgSnap.data()));
   if (org.status !== 'active') {
-    throw new ApiError(403, 'account_not_active', 'This account is waiting for approval');
+    throw new ApiError(403, 'account_not_active', 'This account is suspended');
   }
   if (org.starterSiteId === undefined) {
     throw new ApiError(409, 'no_starter_site', 'This account has no site to pair TVs into');
@@ -66,28 +66,23 @@ export async function pairBox(
   }
   const screenId = site.data.defaultScreenId;
 
-  const read = async (t: Transaction, path: string): Promise<unknown> => {
-    const snap = await t.get(db.doc(path));
-    return snap.exists ? fromFirestore(snap.data()) : null;
-  };
   const run: RunClaimTransaction = (fn) =>
     db.runTransaction(async (t) => {
       // Reads first: Firestore refuses a read after a write.
       const orgNow = await t.get(db.doc(paths.org(input.orgId)));
       if (orgNow.get('status') !== 'active') {
-        throw new ApiError(403, 'account_not_active', 'This account is waiting for approval');
+        throw new ApiError(403, 'account_not_active', 'This account is suspended');
       }
       const maxDevices = orgNow.get('maxDevices') as number | undefined;
       const owned = await t.get(
         db.collection('devices').where('orgId', '==', input.orgId).select(),
       );
+      const port = adminClaimPort(db, t);
       let device: DeviceDoc | undefined;
       return fn({
-        getPairingCode: (code) => read(t, paths.pairingCode(code)),
-        getSite: (id) => read(t, paths.site(id)),
-        getScreen: (sid, id) => read(t, paths.screen(sid, id)),
+        ...port,
         getDevice: async (uid) => {
-          const raw = await read(t, paths.device(uid));
+          const raw = await port.getDevice(uid);
           const parsed = deviceSchema.safeParse(raw);
           if (parsed.success) device = parsed.data;
           return raw;
@@ -97,15 +92,12 @@ export async function pairBox(
           if (maxDevices !== undefined && !alreadyOurs && owned.size >= maxDevices) {
             throw new ApiError(403, 'device_limit', `This account already has ${maxDevices} TVs`);
           }
-          const operator = config.operatorBoxes && device?.info.app === 'operator';
+          port.updateDevice(uid, patch);
+          // The contract's claim patch has no identify or operatorBox keys; they commit with it.
           t.update(db.doc(paths.device(uid)), {
-            ...(toFirestore(patch) as Record<string, unknown>),
             identifyUntil: Timestamp.fromMillis(now + IDENTIFY_MS),
-            operatorBox: operator ? true : FieldValue.delete(),
+            operatorBox: device?.info.app === 'operator' ? true : FieldValue.delete(),
           });
-        },
-        deletePairingCode: (code) => {
-          t.delete(db.doc(paths.pairingCode(code)));
         },
       });
     });

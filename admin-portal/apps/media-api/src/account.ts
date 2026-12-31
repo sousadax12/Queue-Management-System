@@ -38,7 +38,7 @@ function accountName(caller: Caller, displayName: string | undefined): string {
 }
 
 /**
- * Sign-up (QUMS-8): the caller's org with a starter site, screen and queue, then their claims
+ * Sign-up: the caller's org with a starter site, screen and queue, then their claims
  * and `users/{uid}` mirror. Safe to repeat: the ids come from the uid, the docs are created
  * only when the org is missing, and the claims are set only when they differ.
  */
@@ -47,7 +47,7 @@ export async function createAccount(
   caller: Caller,
   input: z.infer<typeof accountRequestSchema>,
 ): Promise<AccountResult> {
-  const { auth, db, config } = deps;
+  const { auth, db } = deps;
   const ids = starterIds(caller.uid);
   const user = await auth.getUser(caller.uid);
   const current = user.customClaims ?? {};
@@ -58,7 +58,6 @@ export async function createAccount(
   const docs = buildStarterDocs({
     uid: caller.uid,
     accountName: accountName(caller, user.displayName),
-    approval: config.signupApproval,
     timeZone: input.timeZone,
     locale: input.locale,
   });

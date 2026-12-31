@@ -131,7 +131,7 @@ describe('pairing codes', () => {
     await assertFails(setDoc(doc(t.db('tvA'), `pairingCodes/${PAIRING_CODE}`), code(TV_A)));
   });
 
-  // QUMS-8 part 1: sign-up makes every customer an org admin, so no browser may read a code.
+  // Sign-up makes every customer an org admin, so no browser may read a code.
   it('nobody in a browser reads a code: not boxes, not any role, not by list', async () => {
     const everyone = [
       'tvUnclaimed',
@@ -172,18 +172,29 @@ describe('claiming a box', () => {
     await assertFails(claim('adminA', SITE_B, SCREEN_B, UID.adminA));
   });
 
-  it('org A cannot claim into org B by writing the device directly (cross-org)', async () => {
-    const db = t.db('adminA');
-    const ref = doc(db, `devices/${TV_UNCLAIMED}`);
+  it('org admins and managers cannot claim an unclaimed box by writing the device directly', async () => {
+    const own = { orgId: ORG_A, siteId: SITE_A, screenId: SCREEN_A };
+    for (const who of ['adminA', 'managerA', 'adminB'] as const) {
+      await assertFails(updateDoc(doc(t.db(who), `devices/${TV_UNCLAIMED}`), own));
+    }
+  });
+
+  it('a former owner cannot write back a box it unassigned (the TV limit stays with media-api)', async () => {
+    const ref = doc(t.db('adminA'), `devices/${TV_A}`);
+    await assertSucceeds(updateDoc(ref, { orgId: null, siteId: null, screenId: null }));
+    await assertFails(getDoc(ref));
+    await assertFails(updateDoc(ref, { orgId: ORG_A, siteId: SITE_A, screenId: SCREEN_A }));
+  });
+
+  it('a platform admin claims an unclaimed box into any site, but only into a site of the same org', async () => {
+    const ref = doc(t.db('platform'), `devices/${TV_UNCLAIMED}`);
     // Labelled as org A but pointing at org B's site: would let the box read org B's data.
     await assertFails(updateDoc(ref, { orgId: ORG_A, siteId: SITE_B, screenId: SCREEN_B }));
-    await assertFails(updateDoc(ref, { orgId: ORG_A, siteId: SITE_B, screenId: null }));
-    await assertFails(updateDoc(ref, { orgId: ORG_B, siteId: SITE_B, screenId: SCREEN_B }));
+    await assertFails(updateDoc(ref, { orgId: ORG_B, siteId: SITE_A, screenId: SCREEN_A }));
     // A screen of another site, even with its own site.
     await assertFails(updateDoc(ref, { orgId: ORG_A, siteId: SITE_A, screenId: SCREEN_B }));
     // A site that does not exist.
     await assertFails(updateDoc(ref, { orgId: ORG_A, siteId: 'site_ghost_1', screenId: null }));
-    // Control: the same write into its own site works.
     await assertSucceeds(updateDoc(ref, { orgId: ORG_A, siteId: SITE_A, screenId: SCREEN_A }));
   });
 
@@ -239,9 +250,10 @@ describe('fleet table', () => {
     expect(all.size).toBe(3);
   });
 
-  it('any staff gets an unclaimed box by uid (from a code), not a claimed one of another org', async () => {
-    await assertSucceeds(getDoc(doc(t.db('adminB'), `devices/${TV_UNCLAIMED}`)));
-    await assertSucceeds(getDoc(doc(t.db('managerA'), `devices/${TV_UNCLAIMED}`)));
+  it('only platform admins get an unclaimed box by uid; nobody else gets a claimed box of another org', async () => {
+    await assertSucceeds(getDoc(doc(t.db('platform'), `devices/${TV_UNCLAIMED}`)));
+    await assertFails(getDoc(doc(t.db('adminB'), `devices/${TV_UNCLAIMED}`)));
+    await assertFails(getDoc(doc(t.db('managerA'), `devices/${TV_UNCLAIMED}`)));
     await assertFails(getDoc(doc(t.db('operatorA'), `devices/${TV_UNCLAIMED}`)));
     await assertFails(getDoc(doc(t.db('adminB'), `devices/${TV_A}`)));
   });

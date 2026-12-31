@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pairingQrPayload, parsePairingQr, randomPairingCode } from '../src/index.js';
 
-// Source: QUMS-8 plan, "QR contents: https://<portal>/pair/<CODE>".
+// Source: the customer-portal plan, "QR contents: https://<portal>/pair/<CODE>".
 describe('pairing QR payload', () => {
   it('builds https://<portal>/pair/<CODE>', () => {
     expect(pairingQrPayload('https://qms.sousadax.cloud', 'K7M3QX')).toBe(

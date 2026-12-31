@@ -86,15 +86,6 @@ describe('POST /api/account', () => {
     expect((await readDoc(`orgs/${r.json?.orgId as string}`))?.name).toBe('bo.jones');
   });
 
-  it('creates the org pending when sign-up needs approval, and keeps it pending on a repeat', async () => {
-    const { app } = testApp({ signupApproval: true });
-    const p = await person('ana@x.test');
-    const r = await call(app, 'POST', '/api/account', { token: await p.token() });
-    expect(r.json).toMatchObject({ status: 'pending' });
-    const again = await call(app, 'POST', '/api/account', { token: await p.token() });
-    expect(again.json).toMatchObject({ status: 'pending', created: false });
-  });
-
   it('takes a time zone and locale for the starter site', async () => {
     const { app } = testApp();
     const p = await person('ana@x.test');

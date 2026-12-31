@@ -106,18 +106,18 @@ describe('devices', () => {
   });
 });
 
-// QUMS-8 part 1: sign-up and the operator-app boxes.
+// Customer sign-up and the operator-app boxes.
 describe('sign-up additions', () => {
-  it('an org may be pending and name its starter site', () => {
+  it('an org names its starter site', () => {
     const org = {
       name: 'Ana',
-      status: 'pending',
+      status: 'active',
       createdAt: SERVER_TIMESTAMP,
       starterSiteId: 'site_x',
       maxDevices: 3,
     };
     expect(orgSchema.safeParse(org).success).toBe(true);
-    expect(orgSchema.safeParse({ ...org, status: 'waiting' }).success).toBe(false);
+    expect(orgSchema.safeParse({ ...org, status: 'pending' }).success).toBe(false);
   });
 
   it('a claimed box may carry operatorBox: true, never false', () => {

@@ -225,7 +225,7 @@ Option 2 keeps image builds off the server that also transcodes, and leaves the 
 ```text
  Browser (admin-portal/apps/web, static, on Coolify)
    │  Firebase Auth (popup) ─► ID token with {role, sites}
-   │  Firestore SDK ─────────► sites, screens, queues, playlists, devices, pairingCodes, media (read)
+   │  Firestore SDK ─────────► sites, screens, queues, playlists, devices, media (read; never pairingCodes)
    │  fetch /api/* (Bearer ID token)
    ▼
  media-api (admin-portal/apps/media-api, Node + Admin SDK + ffmpeg + sharp, on Coolify)
@@ -236,6 +236,8 @@ Option 2 keeps image builds off the server that also transcodes, and leaves the 
    │              → conforming? remux faststart : (step 1) reject / (step 2) transcode
    │              → PUT media bucket m/<sha256>.<ext> (immutable), poster p/<sha256>.jpg
    │              → media/{id} {renditions[], durationMs, status:"ready" | "failed", error}
+   ├─ POST /api/account                 → customer sign-up: creates the caller's org, a starter site, screen and queue, and their orgAdmin claim (built)
+   ├─ POST /api/pair, DELETE /api/devices/{uid} → claim a TV by its code, within the account's TV limit; send it back to pairing (built)
    ├─ POST /api/orgs, /api/orgs/{id}/invites → platform admin creates orgs; org admins invite users into their org
    ├─ POST /api/users/{uid}/role         → set custom claims {role, org, sites} within the caller's org, mirror users/{uid},
    │                                        revoke tokens on downgrade
@@ -390,7 +392,7 @@ The TV re-verifies `sha256` either way.
 
 | Area | Features |
 |---|---|
-| Orgs | Platform admin: create and suspend orgs, invite the first org admin, switch into any org for support. Org admin: rename the org, see usage (sites, devices, media bytes). |
+| Orgs | Customers create their own org at sign-up (`POST /api/account`). Platform admin: create and suspend orgs, invite the first org admin, switch into any org for support. Org admin: rename the org, see usage (sites, devices, media bytes). |
 | Sites | List and create (org admin). Edit name, time zone, locale, ticker feeds, chime, maintenance hour and default screen. |
 | Queues | CRUD per site. New queues get **every legacy field** with neutral defaults (TV invariant 6). One-off "backfill `siteId`" tool for existing queues. |
 | Screens | CRUD per site. Template picker showing only templates supported by the box's app version, with golden thumbnails. Zone forms (queue multi-select from the same site, playlist, volume, ticker on/off, clock pattern, `maxVideoHeight`, `safeAreaPercent`). **Schematic live preview** beside the form. |
@@ -431,7 +433,7 @@ Each milestone is one PR. Milestones marked ⇢ unblock TV milestones from the T
 | A2 | **Portal scaffold + auth + deploy.** Vite/React app, Google + email/password sign-in (popup, verified email required), route guard on `role`, `grant-platform-admin` CLI script, Coolify app (static), `admin-portal.yml` (lint, typecheck, Vitest, build, GHCR image, Coolify webhook on `main`), Flutter workflow gets `paths-ignore: admin-portal/**`. | A platform admin sees an empty dashboard at `admin.<domain>`. A user without a role sees "no access". | — |
 | A3 | **Rules v1** (this is #6, or lands with it). Org-aware, claims-based rules from [Rules shape](#rules-shape-input-to-6). Emulator tests for each role (platformAdmin, orgAdmin, manager, operator, device, anonymous-without-device, signed-in-without-role) **and cross-org denial**. `firebase deploy --only firestore:rules` from CI. The **Flutter operator login** change ships in the same release window. | Every allowed and denied path has a test, including "org A can't read or claim into org B". The Flutter operator can still advance numbers with an `operator` account. | ⇢ **M7** (the device-path rules M7 drafts become the real ones) |
 | A4 | **`media-api` skeleton + orgs and users.** The service on Coolify (ID-token check, Admin SDK, health check), `orgs` CRUD, invites, the role and claims endpoint scoped to the caller's org, the `users/{uid}` mirror, token revocation on downgrade. Org switcher for platform admins. | A platform admin creates an org and invites its first org admin. That org admin signs in, sees only their org, and can invite another org admin. | Customer onboarding |
-| A5 | **Devices + pairing.** Claim-by-code dialog (transaction: read code, check `createdAt` age, set `orgId`/`siteId`/`screenId`/`name`, delete the code), fleet table with online status (from `info.heartbeatSec`), identify, rename, move within the org, unassign, replace. | A box running TV M7 shows a code. Claiming it in the portal switches the box within 5 s. Expired and unknown codes give clear errors. A box in org A is invisible to org B. | ⇢ **M7** (replaces the seed script's "claim" step) |
+| A5 | **Devices + pairing.** Claim-by-code dialog (calls `POST /api/pair`, which runs the transaction: read code, check `createdAt` age and the account's TV limit, set `orgId`/`siteId`/`screenId`/`name`, delete the code), fleet table with online status (from `info.heartbeatSec`), identify, rename, move within the org, unassign, replace. | A box running TV M7 shows a code. Claiming it in the portal switches the box within 5 s. Expired and unknown codes give clear errors. A box in org A is invisible to org B. | ⇢ **M7** (replaces the seed script's "claim" step) |
 | A6 | **Sites, queues, screens + preview.** CRUD, template picker filtered by `appVersionCode`, zone forms, schematic live preview, queue backfill tool in the UI. | A screen built in the portal renders on a TV with the same template and queues as the preview. | Real config for TV **M3/M6** testing |
 | A7 | **Media pipeline, step 1.** R2 buckets, `cdn.<domain>`, CORS, lifecycle; presign, complete, worker (ffprobe, mp4box.js, sharp); validate, remux `faststart`; images re-encoded; posters; rejection reasons; media library UI; per-org usage. | A conforming MP4 and a phone JPEG upload and reach `ready` with correct `sha256` (checked against `shasum -a 256` of the CDN object), `codecs`, dimensions and duration. | Real CDN media for TV **M5** |
 | A8 | **Playlists.** Editor with drag-and-drop, durations, size and free-space check, org-wide vs site playlists, atomic publish, `mediaIds` mirror, "used in". | A playlist published in the portal plays on a TV offline after prefetch (with TV M6). | ⇢ TV **M6** end to end |
@@ -463,7 +465,7 @@ Each milestone is one PR. Milestones marked ⇢ unblock TV milestones from the T
 ### Still open
 
 1. **Domain names.** Which domain gives `admin.<domain>` and `cdn.<domain>`?
-2. **Who creates sites?** Can org admins create sites and claim boxes themselves, or does our team onboard each site? The rules allow self-service; limits could go on `orgs/{id}`.
+2. **Who creates sites?** Answered: customers sign up themselves and get one starter site; limits sit on `orgs/{id}` (`maxDevices`). Original question: can org admins create sites and claim boxes themselves, or does our team onboard each site? The rules allow self-service; limits could go on `orgs/{id}`.
 3. **Quotas and billing.** Should orgs have limits (sites, devices, media GB) or usage reports for billing from day one, or later?
 4. **Upload limits.** Maximum file size and video length per upload. Proposed: 4 GB and 10 minutes.
 5. **Data isolation.** Is a shared CDN bucket with unguessable, content-hashed URLs acceptable to customers, or does any customer need its own bucket or domain?

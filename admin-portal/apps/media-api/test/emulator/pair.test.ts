@@ -18,8 +18,8 @@ beforeEach(clearEmulators);
 
 const MINUTE = 60_000;
 
-async function twoAccounts(opts: Parameters<typeof testApp>[0] = {}) {
-  const t = testApp(opts);
+async function twoAccounts() {
+  const t = testApp();
   const a = await signedUp(t.app, await person('a@x.test', { name: 'Account A' }));
   const b = await signedUp(t.app, await person('b@x.test', { name: 'Account B' }));
   return { ...t, a, b };
@@ -72,15 +72,6 @@ describe('POST /api/pair', () => {
     await call(app, 'POST', '/api/pair', { token: a.token, body: { code: 'H8N4RY' } });
     expect((await readDoc('devices/opBox'))?.operatorBox).toBe(true);
     expect((await readDoc('devices/dispBox'))?.operatorBox).toBeUndefined();
-  });
-
-  it('leaves operator boxes unmarked when OPERATOR_BOXES is off', async () => {
-    const { app, clock, a } = await twoAccounts({ operatorBoxes: false });
-    await seedBox(clock, { uid: 'opBox', code: 'K7M3QX', app: 'operator' });
-    expect(
-      (await call(app, 'POST', '/api/pair', { token: a.token, body: { code: 'K7M3QX' } })).status,
-    ).toBe(200);
-    expect((await readDoc('devices/opBox'))?.operatorBox).toBeUndefined();
   });
 
   it('refuses a code over 15 minutes old by its server createdAt, and takes one just under', async () => {
@@ -152,9 +143,10 @@ describe('POST /api/pair', () => {
     ).toBe(200);
   });
 
-  it('refuses while the org is pending approval, and after a platform admin activates it', async () => {
-    const { app, clock, a } = await twoAccounts({ signupApproval: true });
+  it('refuses while the org is suspended, and after it is active again', async () => {
+    const { app, clock, a } = await twoAccounts();
     await seedBox(clock, { uid: 'tvOne', code: 'K7M3QX' });
+    await db.doc(`orgs/${a.orgId}`).update({ status: 'suspended' });
     const r = await call(app, 'POST', '/api/pair', { token: a.token, body: { code: 'K7M3QX' } });
     expect(r.status).toBe(403);
     expect(r.json?.error).toBe('account_not_active');

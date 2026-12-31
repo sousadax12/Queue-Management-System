@@ -214,7 +214,9 @@ service cloud.firestore {
 
     match /devices/{uid} {
       allow get: if request.auth.uid == uid
-        || (isStaff() && d().get('orgId', null) == null)  // unclaimed box, by uid from a code
+        // An unclaimed box is read by platform admins only: org admins reach one through
+        // media-api's POST /api/pair, with the account's limits.
+        || (isPlatform() && d().get('orgId', null) == null)
         || manages(d().get('orgId', null), d().get('siteId', null));
       allow list: if isPlatform()
         || (role() == 'orgAdmin' && d().orgId == myOrg())
@@ -226,12 +228,13 @@ service cloud.firestore {
       allow update: if
         // The box: heartbeat and status.
         (anon() && request.auth.uid == uid && onlyKeys(['status', 'info', 'lastSeenAt']))
-        // Staff: claim, move, rename, identify, unassign.
+        // Staff: move, rename, identify, unassign. Taking an unclaimed box is for platform
+        // admins; everyone else claims through media-api, which enforces the TV limit.
         || (isStaff()
             && onlyKeys(['orgId', 'siteId', 'screenId', 'name', 'identifyUntil',
                          'updatedAt', 'updatedBy'])
-            // from: unclaimed, or a box I manage
-            && (d().get('orgId', null) == null
+            // from: unclaimed (platform admins), or a box I manage
+            && ((d().get('orgId', null) == null && isPlatform())
                 || manages(d().get('orgId', null), d().get('siteId', null)))
             // to: unassigned, or a site (and screen) I manage, in that site's org
             && ((nd().get('orgId', null) == null && nd().get('siteId', null) == null

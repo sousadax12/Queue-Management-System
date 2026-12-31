@@ -6,8 +6,7 @@ import {
   writeTimestampSchema,
 } from './common.js';
 
-/** `pending`: signed up while approval is on; its boxes cannot pair until a platform admin activates it. */
-export const ORG_STATUSES = ['active', 'pending', 'suspended'] as const;
+export const ORG_STATUSES = ['active', 'suspended'] as const;
 
 /** `orgs/{orgId}`: portal-only (C10). The TV never reads it. */
 export const orgSchema = z.strictObject({
