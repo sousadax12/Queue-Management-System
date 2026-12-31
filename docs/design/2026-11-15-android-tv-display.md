@@ -388,6 +388,7 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
   - TVs may `get` their own `devices/{uid}` and update only `status`, `info` and `lastSeenAt`.
   - TVs may read `sites/{s}` and `sites/{s}/screens/*` where `s == get(devices/uid).siteId`.
   - TVs may read `queues` where `resource.data.siteId == s`, and `playlists/*` where `siteId == s`, or where `siteId == null` and the playlist's `orgId` is the box's `orgId`.
+  - A box media-api marked `operatorBox` when it paired (the operator app) may also update `number`, and only `number`, on queues of its own site.
   - TVs never read `media`, `orgs` or `users`.
   - TV scoping stays on rules `get()` of the device doc (portal P5-A), so the TV needs no token refresh. Moving it to a `siteId` claim (C7) is a contingency only, not part of this contract.
   - TV queries must therefore always filter `queues` by `siteId`, which this design does.

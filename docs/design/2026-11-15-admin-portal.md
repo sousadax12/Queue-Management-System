@@ -348,9 +348,12 @@ service cloud.firestore {
       allow update: if edits(d().orgId, d().siteId) && onlyKeys(['name', 'tags', 'updatedAt', 'updatedBy']);
       allow create, delete: if false;        // media-api (Admin SDK) only
     }
+    // Changed (customer sign-up): only platform admins get or claim an unclaimed box by a direct
+    // write. Everyone else claims through media-api (`POST /api/pair`), which enforces the
+    // account's TV limit; a paired operator-app box also carries the server-only `operatorBox`.
     match /devices/{uid} {
       allow get:    if request.auth.uid == uid
-                   || (isStaff() && d().get('orgId', null) == null)                 // unclaimed box, by uid from a code
+                   || (isPlatform() && d().get('orgId', null) == null)              // unclaimed box
                    || manages(d().get('orgId', null), d().get('siteId', null));
       allow list:   if isPlatform() || (role() == 'orgAdmin' && d().orgId == myOrg())
                    || (role() == 'manager' && d().orgId == myOrg() && d().siteId in mySites());
@@ -358,7 +361,7 @@ service cloud.firestore {
                    && !nd().keys().hasAny(['orgId', 'siteId', 'screenId', 'name', 'identifyUntil']);
       allow update: if (request.auth.uid == uid && onlyKeys(['status', 'info', 'lastSeenAt']))
                    || (onlyKeys(['orgId', 'siteId', 'screenId', 'name', 'identifyUntil', 'updatedAt', 'updatedBy'])
-                       && (d().get('orgId', null) == null || manages(d().orgId, d().siteId))          // from: unclaimed or mine
+                       && ((d().get('orgId', null) == null && isPlatform()) || manages(d().orgId, d().siteId))  // from: unclaimed (platform) or mine
                        && ((nd().get('orgId', null) == null && nd().get('siteId', null) == null)      // to: unassigned
                            || manages(nd().orgId, nd().siteId))                                        //  or mine
                        && (d().get('orgId', null) == null || nd().get('orgId', null) == null
