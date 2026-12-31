@@ -1,14 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Alert,
-  Anchor,
-  Button,
-  Divider,
-  Group,
-  PasswordInput,
-  Stack,
-  TextInput,
-} from '@mantine/core';
+import { Alert, Anchor, Button, Divider, PasswordInput, Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -20,20 +11,15 @@ const formSchema = z.object({
   email: z.email('Enter a valid email'),
   password: z.string().min(1, 'Enter your password'),
 });
-const signUpSchema = formSchema.extend({
-  password: z.string().min(8, 'Use at least 8 characters'),
-});
 type FormValues = z.infer<typeof formSchema>;
-type Mode = 'signIn' | 'signUp';
 
 export function SignInPage() {
   const auth = useAuth();
-  const [mode, setMode] = useState<Mode>('signIn');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
   const form = useForm<FormValues>({
-    resolver: zodResolver(mode === 'signUp' ? signUpSchema : formSchema),
+    resolver: zodResolver(formSchema),
     defaultValues: { email: '', password: '' },
   });
 
@@ -48,11 +34,7 @@ export function SignInPage() {
   };
 
   const onSubmit = form.handleSubmit((v) =>
-    run(() =>
-      mode === 'signUp'
-        ? auth.signUpWithPassword(v.email, v.password)
-        : auth.signInWithPassword(v.email, v.password),
-    ),
+    run(() => auth.signInWithPassword(v.email, v.password)),
   );
 
   const onGoogle = async () => {
@@ -73,12 +55,12 @@ export function SignInPage() {
   const { errors, isSubmitting } = form.formState;
   return (
     <AuthCard
-      title={mode === 'signUp' ? 'Create an account' : 'Sign in'}
-      subtitle="Staff access only. An admin grants your role after you sign in."
+      title="Sign in"
+      subtitle="Sign in with Google to add your TVs. New here? Google sets up your account."
     >
-      {error && (
+      {(error ?? auth.redirectError) && (
         <Alert color="red" variant="light">
-          {error}
+          {error ?? auth.redirectError}
         </Alert>
       )}
       {notice && (
@@ -86,10 +68,10 @@ export function SignInPage() {
           {notice}
         </Alert>
       )}
-      <Button variant="default" onClick={() => void onGoogle()} loading={googleBusy}>
+      <Button size="md" onClick={() => void onGoogle()} loading={googleBusy}>
         Continue with Google
       </Button>
-      <Divider label="or with email" labelPosition="center" />
+      <Divider label="Existing staff and operator accounts" labelPosition="center" />
       <form onSubmit={(e) => void onSubmit(e)} noValidate>
         <Stack gap="sm">
           <TextInput
@@ -101,34 +83,18 @@ export function SignInPage() {
           />
           <PasswordInput
             label="Password"
-            autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+            autoComplete="current-password"
             {...form.register('password')}
             error={errors.password?.message}
           />
-          <Button type="submit" loading={isSubmitting}>
-            {mode === 'signUp' ? 'Create account' : 'Sign in'}
+          <Button type="submit" variant="default" loading={isSubmitting}>
+            Sign in with email
           </Button>
         </Stack>
       </form>
-      <Group justify="space-between">
-        <Anchor
-          component="button"
-          type="button"
-          size="sm"
-          onClick={() => {
-            setMode(mode === 'signUp' ? 'signIn' : 'signUp');
-            setError(null);
-            form.clearErrors();
-          }}
-        >
-          {mode === 'signUp' ? 'I have an account' : 'Create an account'}
-        </Anchor>
-        {mode === 'signIn' && (
-          <Anchor component="button" type="button" size="sm" onClick={() => void onReset()}>
-            Forgot password?
-          </Anchor>
-        )}
-      </Group>
+      <Anchor component="button" type="button" size="sm" onClick={() => void onReset()}>
+        Forgot password?
+      </Anchor>
     </AuthCard>
   );
 }

@@ -83,7 +83,7 @@ function renderApp() {
 async function signInThroughUi(email: string, password: string) {
   await userEvent.type(await screen.findByLabelText('Email'), email);
   await userEvent.type(screen.getByLabelText('Password'), password);
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in with email' }));
 }
 
 beforeEach(async () => {

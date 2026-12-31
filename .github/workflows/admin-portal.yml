@@ -61,6 +61,12 @@ jobs:
       - name: Emulator tests
         run: pnpm -r test:emulator
 
+      - name: Install the browser for the portal's end-to-end tests
+        run: pnpm --filter @qms/web exec playwright install --with-deps chromium
+
+      - name: Portal end-to-end tests (Playwright)
+        run: pnpm --filter @qms/web test:e2e
+
       - name: Build web
         run: pnpm --filter @qms/web build
 
@@ -136,7 +142,7 @@ jobs:
         run: |
           auth=()
           if [ -n "$COOLIFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $COOLIFY_TOKEN"); fi
-          curl --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_WEBHOOK"
+          curl -X POST --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_WEBHOOK"
 
   api-image:
     name: Server image
@@ -209,4 +215,4 @@ jobs:
         run: |
           auth=()
           if [ -n "$COOLIFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $COOLIFY_TOKEN"); fi
-          curl --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_API_WEBHOOK"
+          curl -X POST --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_API_WEBHOOK"

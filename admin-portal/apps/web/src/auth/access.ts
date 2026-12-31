@@ -2,7 +2,24 @@ import { type CustomClaims, customClaimsSchema } from '@qms/contract';
 
 /** What a signed-in user may do in the portal, from their ID token claims. */
 export type Access =
-  { kind: 'unverified' } | { kind: 'noRole' } | { kind: 'staff'; claims: CustomClaims };
+  | { kind: 'unverified' }
+  | { kind: 'noRole' }
+  /** A first Google sign-in whose account the server could not set up. */
+  | { kind: 'setupFailed'; message: string }
+  | { kind: 'staff'; claims: CustomClaims };
+
+/**
+ * A verified Google sign-in with no role is a new customer: the server sets up their account.
+ * Email and password sign-ins never are, so staff accounts keep waiting for a granted role.
+ */
+export function needsAccountSetup(claims: Readonly<Record<string, unknown>>): boolean {
+  const firebase = claims.firebase as { sign_in_provider?: unknown } | undefined;
+  return (
+    firebase?.sign_in_provider === 'google.com' &&
+    claims.email_verified === true &&
+    (claims.role === undefined || claims.role === '')
+  );
+}
 
 /**
  * Decide access from decoded ID-token claims. Fails closed: anything malformed is `noRole`.

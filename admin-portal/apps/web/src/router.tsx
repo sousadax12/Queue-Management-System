@@ -6,11 +6,14 @@ import {
   createRouter,
   redirect,
 } from '@tanstack/react-router';
+import type { CustomClaims } from '@qms/contract';
 import { z } from 'zod';
 import type { AuthState } from './auth/context';
-import { PORTAL_ROLES, requireRole, safeRedirect } from './auth/guard';
+import { PORTAL_ROLES, isCustomer, requireRole, safeRedirect } from './auth/guard';
 import { AppLayout } from './pages/AppLayout';
-import { DashboardPage } from './pages/DashboardPage';
+import { HomePage } from './pages/HomePage';
+import { PairConfirmPage } from './pages/PairConfirmPage';
+import { PairPage } from './pages/PairPage';
 import { NoAccessPage } from './pages/NoAccessPage';
 import { SignInPage } from './pages/SignInPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
@@ -71,7 +74,26 @@ const appRoute = createRoute({
 const dashboardRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
-  component: DashboardPage,
+  component: HomePage,
+});
+
+/** Only account admins add TVs; the server refuses everyone else. */
+const requireCustomer = ({ context }: { context: { claims: CustomClaims } }) => {
+  if (!isCustomer(context.claims)) throw redirect({ to: '/' });
+};
+
+const pairRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/pair',
+  beforeLoad: requireCustomer,
+  component: PairPage,
+});
+
+const pairConfirmRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/pair/$code',
+  beforeLoad: requireCustomer,
+  component: PairConfirmPage,
 });
 
 /* eslint-enable @typescript-eslint/only-throw-error */
@@ -80,7 +102,7 @@ export const routeTree = rootRoute.addChildren([
   signInRoute,
   verifyEmailRoute,
   noAccessRoute,
-  appRoute.addChildren([dashboardRoute]),
+  appRoute.addChildren([dashboardRoute, pairRoute, pairConfirmRoute]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

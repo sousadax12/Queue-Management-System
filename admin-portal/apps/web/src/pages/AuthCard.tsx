@@ -17,7 +17,7 @@ export function AuthCard({
         <Stack gap="md">
           <div>
             <Text size="sm" c="dimmed" fw={500}>
-              Queue Management · Admin
+              Queue Management
             </Text>
             <Title order={2}>{title}</Title>
             {subtitle && (

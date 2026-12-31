@@ -3,12 +3,12 @@
 This pnpm workspace holds the web admin portal for the Queue Management System. The design is in
 [`docs/design/2026-11-15-admin-portal.md`](../docs/design/2026-11-15-admin-portal.md).
 
-| Package                                        | What                                                                                                                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/contract`](packages/contract)       | The Firestore contract shared with the Android TV app: zod schemas and TS types, golden fixtures, the seed and claim script, and the queue backfill. |
-| [`apps/web`](apps/web)                         | The portal: Vite + React + TypeScript, TanStack Router, Mantine, Firebase Auth (Google + email/password), role-gated routes.                         |
-| [`packages/rules-tests`](packages/rules-tests) | Emulator tests for the root [`firestore.rules`](../firestore.rules): every role, TV devices, and cross-org denial (A3).                              |
-| [`apps/media-api`](apps/media-api)             | The portal's server: sign-up, TV pairing and unpairing (Node 24, Hono, Firebase Admin SDK). Media handling comes later.                              |
+| Package                                        | What                                                                                                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`packages/contract`](packages/contract)       | The Firestore contract shared with the Android TV app: zod schemas and TS types, golden fixtures, the seed and claim script, and the queue backfill.                           |
+| [`apps/web`](apps/web)                         | The portal: Vite + React + TypeScript, TanStack Router, Mantine, Firebase Auth (Google + email/password), role-gated routes, an installable phone app (PWA) with a QR scanner. |
+| [`packages/rules-tests`](packages/rules-tests) | Emulator tests for the root [`firestore.rules`](../firestore.rules): every role, TV devices, and cross-org denial (A3).                                                        |
+| [`apps/media-api`](apps/media-api)             | The portal's server: sign-up, TV pairing and unpairing (Node 24, Hono, Firebase Admin SDK). Media handling comes later.                                                        |
 
 ## Setup
 
@@ -43,15 +43,24 @@ pnpm check            # all of the above
 
 ## Run the portal
 
-Against the emulators (no Firebase project needed):
+Against the emulators (no Firebase project needed). In one terminal, start the Auth and Firestore
+emulators and Vite on http://localhost:5173, with `/api` pointed at the server below:
 
 ```bash
-pnpm --filter @qms/web dev:emulator   # Auth + Firestore emulators, Vite on http://localhost:5173
+QMS_API_PROXY=http://127.0.0.1:8787 pnpm --filter @qms/web dev:emulator
 ```
 
-Create an account on the sign-in page. The emulator prints the verification "email" in its log:
-open the link, then press **I've verified**. You land on **No access**. Grant yourself the role
-from another terminal, then press **Check again**:
+In a second terminal, once the emulators are running, start the server against them:
+
+```bash
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+  GCLOUD_PROJECT=demo-qms PORT=8787 pnpm --filter @qms/media-api dev
+```
+
+Press **Continue with Google** and pick **Add new account** on the emulator's page: the server sets
+up your account and you land on **Your TVs**. **Add a TV** opens the camera, or lets you type the
+code a TV shows. Staff and operator accounts keep the email form on the sign-in page. Grant a
+staff role from another terminal:
 
 ```bash
 pnpm grant-platform-admin --email you@example.com
@@ -60,7 +69,8 @@ pnpm grant-platform-admin --email you@example.com
 Against a real project, copy [`apps/web/.env.example`](apps/web/.env.example) to
 `apps/web/.env.local`, fill in the web config, and run `pnpm --filter @qms/web dev`. Enable
 **Google** and **Email/Password** sign-in in the Firebase console, and add the portal's domain to
-**Authentication > Settings > Authorized domains**.
+**Authentication > Settings > Authorized domains**. Without the image's proxy (below), set
+`VITE_FIREBASE_AUTH_DOMAIN` to `<project>.firebaseapp.com` in `.env.local`.
 
 ## Deploy
 
@@ -81,6 +91,34 @@ One-time setup:
    `COOLIFY_TOKEN` (a Coolify API token with deploy rights). Without `COOLIFY_WEBHOOK` the deploy
    job skips, so CI stays green.
 
+### The phone app and sign-in domain
+
+The portal is a PWA: it has a manifest, icons and a service worker (`vite-plugin-pwa`) that caches
+the app shell only. Firestore, sign-in and `/api` traffic is never cached. Chrome offers to
+install it, and on an iPhone use Share, then Add to Home Screen. The scanner decodes with
+`barcode-detector`, whose WebAssembly decoder is bundled with the app, so it loads nothing from a
+CDN.
+
+Phones and installed apps sign in with Google by redirect, which only works when the sign-in
+handler lives on the portal's own domain. The image therefore proxies `/__/auth/` to
+`<project>.firebaseapp.com` and serves `/__/firebase/init.json` with the portal's host as
+`authDomain`, from `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_APP_ID`.
+Leave `VITE_FIREBASE_AUTH_DOMAIN` unset so the app uses the portal's host. The image also proxies
+`/api/` to the server when you set `API_UPSTREAM` (for example `http://qms-media-api:8080`, the
+server's address inside Coolify's network). That adds the portal's nginx as a second proxy in front of
+the server, so set the server's `TRUST_PROXY_HOPS` one higher than without it: `2` behind Coolify's proxy
+alone, `3` with a CDN such as Cloudflare in front. Too low and its per-address pairing limit counts every
+customer as one address. Without `API_UPSTREAM` `/api/` answers 503, and you can instead
+route `/api` in Coolify's proxy as described under media-api.
+
+In Google Cloud's OAuth client for the Firebase project, add
+`https://<portal domain>/__/auth/handler` to the authorized redirect URIs.
+
+Test it end to end with `pnpm --filter @qms/web test:e2e`. It starts the emulators and the server,
+serves the production build and drives Chromium with a fake camera that shows the QR code of a
+seeded pairing code. Install the browser once with
+`pnpm --filter @qms/web exec playwright install chromium`.
+
 ## media-api
 
 [`apps/media-api`](apps/media-api) is the server the browser cannot be. It checks the caller's
@@ -99,13 +137,13 @@ contract package (`pairingQrPayload`, `parsePairingQr`).
 
 Settings, all environment variables:
 
-| Variable                   | Default                         | Meaning                                                                                                                                                                          |
-| -------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FIREBASE_PROJECT_ID`      | none (required)                 | Your Firebase project. Without it the server refuses to start, unless `FIRESTORE_EMULATOR_HOST` is set (local runs only).                                                        |
-| `FIREBASE_SERVICE_ACCOUNT` | Application Default Credentials | The service account key as JSON, with the roles Firebase Authentication Admin and Cloud Datastore User. Set it as a secret.                                                      |
-| `PORT`                     | `8080`                          | Port to listen on.                                                                                                                                                               |
-| `TRUST_PROXY_HOPS`         | `1`                             | Reverse proxies in front of the server (Coolify's proxy is one). The client IP for the pairing limit is that many hops from the right of `X-Forwarded-For`. `0` uses the socket. |
-| `CORS_ORIGINS`             | empty                           | Comma-separated portal origins allowed to call `/api` cross-origin. Leave empty when the portal's own address proxies `/api` to this server.                                     |
+| Variable                   | Default                         | Meaning                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FIREBASE_PROJECT_ID`      | none (required)                 | Your Firebase project. Without it the server refuses to start, unless `FIRESTORE_EMULATOR_HOST` is set (local runs only).                                                                                                                                                                                                                       |
+| `FIREBASE_SERVICE_ACCOUNT` | Application Default Credentials | The service account key as JSON, with the roles Firebase Authentication Admin and Cloud Datastore User. Set it as a secret.                                                                                                                                                                                                                     |
+| `PORT`                     | `8080`                          | Port to listen on.                                                                                                                                                                                                                                                                                                                              |
+| `TRUST_PROXY_HOPS`         | `1`                             | Reverse proxies in front of the server (Coolify's proxy is one; a CDN such as Cloudflare in front of it makes two, and the portal's nginx `API_UPSTREAM` route one more). The client IP for the pairing limit is that many hops from the right of `X-Forwarded-For`. `0` uses the socket. Too low counts every customer as the proxy's address. |
+| `CORS_ORIGINS`             | empty                           | Comma-separated portal origins allowed to call `/api` cross-origin. Leave empty when the portal's own address proxies `/api` to this server.                                                                                                                                                                                                    |
 
 The pairing limit (10 tries an hour per account and per IP) lives in the server's memory: run one
 replica, and a restart resets it.

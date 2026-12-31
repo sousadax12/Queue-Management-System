@@ -6,6 +6,10 @@ import { AuthCard } from './AuthCard';
 export function NoAccessPage() {
   const auth = useAuth();
   const user = auth.state.status === 'signedIn' ? auth.state.user : null;
+  const setupFailure =
+    auth.state.status === 'signedIn' && auth.state.access.kind === 'setupFailed'
+      ? auth.state.access.message
+      : null;
   const [checking, setChecking] = useState(false);
   const [stillNone, setStillNone] = useState(false);
 
@@ -20,20 +24,31 @@ export function NoAccessPage() {
   };
 
   return (
-    <AuthCard title="No access" subtitle={user?.email ?? undefined}>
-      <Text size="sm">
-        Your account has no role in the portal yet. Ask an admin to grant you one, and give them
-        your user id:
-      </Text>
-      <Code block>{user?.uid}</Code>
-      {stillNone && (
+    <AuthCard
+      title={setupFailure === null ? 'No access' : 'Account setup failed'}
+      subtitle={user?.email ?? undefined}
+    >
+      {setupFailure === null ? (
+        <>
+          <Text size="sm">
+            Your account has no role in the portal yet. Ask an admin to grant you one, and give them
+            your user id:
+          </Text>
+          <Code block>{user?.uid}</Code>
+        </>
+      ) : (
+        <Alert color="red" variant="light">
+          {setupFailure}
+        </Alert>
+      )}
+      {stillNone && setupFailure === null && (
         <Alert color="yellow" variant="light">
           Still no role on your account.
         </Alert>
       )}
       <Group grow>
         <Button loading={checking} onClick={() => void check()}>
-          Check again
+          {setupFailure === null ? 'Check again' : 'Try again'}
         </Button>
         <Button variant="default" onClick={() => void auth.signOut()}>
           Sign out
