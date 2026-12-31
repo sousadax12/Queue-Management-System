@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work the way the docs or the screen say it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. For a security problem, do not use this form: see the Security tab.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      description: Which part of the project shows the problem?
+      options:
+        - Admin portal (web)
+        - Android TV display app
+        - Operator app (Android)
+        - Flutter app (legacy)
+        - Firestore rules
+        - Build, CI or releases
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you expect to happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem.
+      placeholder: |
+        1. Open the operator app
+        2. Press right
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: For an Android app, the version shown in its About screen or the release tag, such as operator-v2.3.1. For the web portal, the commit or deploy you used.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Device or browser, Android version, and whether you used the emulator or a real box.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste any relevant log output, and attach screenshots by dragging them here. Remove personal data first.
