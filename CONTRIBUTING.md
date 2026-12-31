@@ -95,24 +95,11 @@ workflow.
 
 ## Contributor agreement
 
-Contributions are accepted under a signed agreement. The agreement lets the project owner keep
-offering the project under other licences later, so the project can change its licence without
-asking every contributor again. You keep the copyright to your contribution.
+Contributions are accepted under a signed agreement: the [Contributor License Agreement](CLA.md),
+adapted from the Apache Individual Contributor License Agreement. It lets the project owner offer
+the project under other licence terms later, and you keep the copyright to your contribution.
 
-The agreement text is below. The first time you open a pull request, the CLA Assistant bot comments
-on it. Reply with the sentence it asks for to sign. You sign once, and it covers every later pull
-request.
-
-> **Contributor License Agreement (summary).** By signing, you confirm that:
->
-> 1. You wrote each contribution you submit, or you have the right to submit it.
-> 2. You keep your copyright in your contributions.
-> 3. You grant the project owner, João Sousa, and everyone who receives the project, a perpetual,
->    worldwide, non-exclusive, royalty-free, irrevocable licence to use, reproduce, modify,
->    distribute and sublicense your contributions. The licence includes the right to offer the
->    project under other licence terms, including commercial ones.
-> 4. Your contributions come with no warranty, and you have told the project about any third-party
->    code or licence in them.
-
-The signatures are kept in the `cla-signatures` branch. The bot's workflow is
-[`.github/workflows/cla.yml`](.github/workflows/cla.yml).
+To sign, open a pull request. The CLA Assistant bot comments on it. Reply to that comment with the
+sentence it asks for, `I have read the CLA Document and I hereby sign the CLA`. You sign once, and
+the signature covers every later pull request. Signatures are recorded on the `cla-signatures`
+branch. The bot's workflow is [`.github/workflows/cla.yml`](.github/workflows/cla.yml).

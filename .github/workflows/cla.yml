@@ -1,7 +1,7 @@
 name: CLA
 
 # Checks a contributor's signature on each pull request and records new ones, using the CLA
-# Assistant Lite action. The agreement text is in CONTRIBUTING.md.
+# Assistant Lite action. The agreement text is in CLA.md.
 #
 # pull_request_target runs with the base repository's token, so this workflow never checks out
 # or runs code from the pull request. The action reads the pull request's author and commits only.
@@ -34,8 +34,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: 'signatures/cla.json'
-          path-to-document: 'https://github.com/sousadax12/Queue-Management-System/blob/main/CONTRIBUTING.md#contributor-agreement'
+          path-to-document: 'https://github.com/sousadax12/Queue-Management-System/blob/main/CLA.md'
           branch: 'cla-signatures'
           allowlist: 'dependabot[bot],github-actions[bot],sousadax12'
-          custom-notsigned-prcomment: 'Thanks for your pull request. Before we can merge it, read the contributor agreement in CONTRIBUTING.md and reply to this comment with: I have read the CLA Document and I hereby sign the CLA'
+          custom-notsigned-prcomment: 'Thanks for your pull request. Before we can merge it, read the contributor agreement in CLA.md and reply to this comment with: I have read the CLA Document and I hereby sign the CLA'
           custom-pr-sign-comment: 'I have read the CLA Document and I hereby sign the CLA'
