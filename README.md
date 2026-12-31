@@ -92,7 +92,8 @@ your own key and add its four secrets, as described in
 
 **Deploy secrets (optional).** Without these the matching job passes and deploys nothing:
 
-- `FIREBASE_SERVICE_ACCOUNT`, to deploy the Firestore rules on `main`
+- `FIREBASE_SERVICE_ACCOUNT`, to deploy the Firestore rules on `main`: a service account key as
+  JSON, whose account has the roles Firebase Rules Admin and Service Usage Viewer on the project
 - `COOLIFY_WEBHOOK` and `COOLIFY_TOKEN`, to trigger the admin web deploy on `main`
 
 The app IDs (`pro.joaosousa.*`) are unchanged in this repository. A fork that publishes its own

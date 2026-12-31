@@ -2,9 +2,13 @@ name: Firestore rules
 
 # Tests the root firestore.rules against the emulator (admin-portal/packages/rules-tests) and,
 # on main, deploys them. The deploy only runs when the FIREBASE_SERVICE_ACCOUNT secret is set,
-# so the workflow stays green without it. Add the secret only once the Flutter operator login
-# has shipped and existing queues are backfilled (see the PR for #6): deploying these rules
-# locks out app builds that still sign in anonymously.
+# so the workflow stays green without it.
+#
+# The secret's service account needs two IAM roles on the project, which the Firebase console's
+# default Admin SDK account lacks: Service Usage Viewer, because `firebase deploy` first asks the
+# Service Usage API whether Firestore is enabled, and Firebase Rules Admin, to compile and
+# release the rules. Without either, the deploy fails with a 403. A new grant takes a few
+# minutes to reach those APIs, so a deploy started right after it can still get a 403: re-run it.
 
 # Called by ci.yml, which decides from the changed paths whether it runs.
 on:
