@@ -24,6 +24,8 @@ export function authErrorMessage(err: unknown): string {
       return 'Network error. Check your connection.';
     case 'auth/unauthorized-domain':
       return 'This domain is not authorised for sign-in in Firebase.';
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is not turned on for the site yet.';
     default:
       return 'Something went wrong. Try again.';
   }
