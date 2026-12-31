@@ -26,6 +26,11 @@ export function PairPage() {
   return (
     <Stack maw={480}>
       <Title order={2}>Add a TV</Title>
+      {state.status === 'failed' && (
+        <Alert color="red" variant="light">
+          {state.message}
+        </Alert>
+      )}
       {/* The camera stays on the TV's code, so a refused scan stops the scanner until the person
           presses Scan again; a fresh scanner would send the same code again at once. */}
       {mode === 'scan' && state.status === 'failed' && <Button onClick={reset}>Scan again</Button>}
@@ -107,11 +112,6 @@ export function PairPage() {
             </Button>
           </Stack>
         </form>
-      )}
-      {state.status === 'failed' && (
-        <Alert color="red" variant="light">
-          {state.message}
-        </Alert>
       )}
       <Button component={Link} to="/" variant="subtle">
         Back to your TVs

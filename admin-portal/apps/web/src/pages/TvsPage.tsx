@@ -66,7 +66,7 @@ export function TvsPage({ orgId }: { orgId: string }) {
               <div>
                 <Group gap="xs">
                   <Text fw={600}>{tv.name}</Text>
-                  <Badge color={tv.online ? 'green' : 'gray'} variant="light">
+                  <Badge color={tv.online ? 'green' : 'gray'} variant="light" tt="none">
                     {tv.online ? 'Online' : 'Offline'}
                   </Badge>
                 </Group>

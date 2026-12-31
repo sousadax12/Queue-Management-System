@@ -41,6 +41,7 @@ describe('docker/40-qms-env.sh', () => {
     expect(proxy).toContain('location /__/auth/ {');
     expect(proxy).toContain('set $firebase_handler https://qms-prod.firebaseapp.com;');
     expect(proxy).toContain('proxy_pass $firebase_handler;');
+    expect(proxy).toContain('proxy_ssl_verify on;');
     expect(proxy).toContain('proxy_set_header Host qms-prod.firebaseapp.com;');
     expect(proxy).toContain('location = /__/firebase/init.json {');
     expect(proxy).toContain(

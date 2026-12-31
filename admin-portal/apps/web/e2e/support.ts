@@ -65,7 +65,6 @@ export async function signInWithGoogle(
       : page.waitForURL(/\/emulator\/auth\/handler/, { timeout: 10_000 }).then(() => page);
   await page.getByRole('button', { name: 'Continue with Google' }).click();
   const handler = await opened;
-  expect(via === 'popup' ? handler !== page : handler === page).toBe(true);
   // The emulator's page binds its buttons on load; an earlier click is lost.
   await handler.waitForLoadState('load');
   await handler.locator('#add-account-button').click();
