@@ -106,7 +106,8 @@ handler lives on the portal's own domain. The image therefore proxies `/__/auth/
 Leave `VITE_FIREBASE_AUTH_DOMAIN` unset so the app uses the portal's host. The image also proxies
 `/api/` to the server when you set `API_UPSTREAM` (for example `http://qms-media-api:8080`, the
 server's address inside Coolify's network). That adds the portal's nginx as a second proxy in front of
-the server, so set the server's `TRUST_PROXY_HOPS` to `2`, or its per-address pairing limit counts every
+the server, so set the server's `TRUST_PROXY_HOPS` one higher than without it: `2` behind Coolify's proxy
+alone, `3` with a CDN such as Cloudflare in front. Too low and its per-address pairing limit counts every
 customer as one address. Without `API_UPSTREAM` `/api/` answers 503, and you can instead
 route `/api` in Coolify's proxy as described under media-api.
 
