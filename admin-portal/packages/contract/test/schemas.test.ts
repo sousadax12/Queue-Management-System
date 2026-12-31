@@ -6,6 +6,7 @@ import {
   deviceCreateSchema,
   deviceSchema,
   mediaSchema,
+  orgSchema,
   pairingCodeIdSchema,
   pairingCodeSchema,
   playlistSchema,
@@ -102,6 +103,38 @@ describe('devices', () => {
     const h = clone<{ info: Obj }>(DEVICE);
     delete h.info.heartbeatSec;
     expect(deviceSchema.safeParse(h).success).toBe(false);
+  });
+});
+
+// Customer sign-up and the operator-app boxes.
+describe('sign-up additions', () => {
+  it('an org names its starter site', () => {
+    const org = {
+      name: 'Ana',
+      status: 'active',
+      createdAt: SERVER_TIMESTAMP,
+      starterSiteId: 'site_x',
+      maxDevices: 3,
+    };
+    expect(orgSchema.safeParse(org).success).toBe(true);
+    expect(orgSchema.safeParse({ ...org, status: 'pending' }).success).toBe(false);
+  });
+
+  it('a claimed box may carry operatorBox: true, never false', () => {
+    const d = clone<Obj>(DEVICE);
+    expect(deviceSchema.safeParse({ ...d, operatorBox: true }).success).toBe(true);
+    expect(deviceSchema.safeParse({ ...d, operatorBox: false }).success).toBe(false);
+  });
+
+  it('a TV create cannot carry operatorBox, but may report which app it runs', () => {
+    expect(
+      deviceCreateSchema.safeParse({ ...clone<Obj>(UNCLAIMED), operatorBox: true }).success,
+    ).toBe(false);
+    const d = clone<{ info: Obj }>(UNCLAIMED);
+    d.info.app = 'operator';
+    expect(deviceCreateSchema.safeParse(d).success).toBe(true);
+    d.info.app = 'kiosk';
+    expect(deviceCreateSchema.safeParse(d).success).toBe(false);
   });
 });
 

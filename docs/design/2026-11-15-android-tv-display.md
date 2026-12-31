@@ -337,7 +337,7 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
 - **`info.heartbeatSec`** (int, C5) is the heartbeat interval this box uses, default **600**. The portal shows a box as offline after `2.5 × heartbeatSec` without a new `lastSeenAt`.
 - **Write budget (C5).** The TV writes `status`, `info` and `lastSeenAt` in **one update per heartbeat**, plus one on sync-complete and one on a new error (at most one error write per heartbeat interval). It **never writes per played item**: `status.nowPlaying` and `status.pendingItems` are whatever they were at the last of those writes. That's about 150 writes per box per day.
 
-`pairingCodes/{code}`: the TV creates it; the portal reads it and then deletes it on claim.
+`pairingCodes/{code}`: the TV creates it; media-api reads it with the Admin SDK and deletes it on claim (browsers cannot read it).
 
 ```json
 { "uid": "<device auth uid>", "createdAt": "<serverTimestamp>", "expiresAt": "<server-time estimate + 1 h>" }
@@ -381,13 +381,14 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
 - **Pairing flow and the rules it needs:**
   1. The TV signs in anonymously and creates `devices/{uid}` with only `info`, `status` and `lastSeenAt` (no `orgId`, `siteId`, `screenId`, `name` or `identifyUntil`, which the create rule rejects). When the `lastSeenAt` server timestamp of that create (or of the start-up heartbeat, if the doc already exists) comes back on its `devices/{uid}` listener, the TV records the offset between the server clock and its own.
   2. It generates a random 6-character code from an unambiguous alphabet (no 0/O/1/I) and creates `pairingCodes/{code}` = `{uid, createdAt: serverTimestamp(), expiresAt}` with a plain `set()`. It can't use a transaction, because TVs can't read codes. Rule: create only if the caller is anonymous, `uid` is the caller, `createdAt == request.time` and the keys are exactly those three. A `set()` on an existing code counts as an update, which is denied, so **`PERMISSION_DENIED` on create means "collision": the TV retries with a new code** (C4). The rules don't need `!exists(...)`.
-  3. The admin enters the code in the portal. The portal `get`s `pairingCodes/{code}` (any staff role: get allowed, list denied), treats it as expired if `createdAt` is more than 15 minutes old, then **in one transaction** sets `devices/{uid}.orgId`/`siteId`/`screenId`/`name` and deletes the code. Claiming puts the box into the claimer's org.
+  3. The admin enters the code in the portal. media-api (`POST /api/pair`, Admin SDK) reads `pairingCodes/{code}`; browsers cannot, since customer sign-up made every customer an org admin. It treats the code as expired if `createdAt` is more than 15 minutes old, then **in one transaction** sets `devices/{uid}.orgId`/`siteId`/`screenId`/`name` and deletes the code. Claiming puts the box into the claimer's org.
   4. The TV is listening to `devices/{uid}`, so it switches to the screen within seconds, and deletes its code if it's still there. A `PERMISSION_DENIED` on that delete means the portal already deleted it, so it counts as done.
   5. While unclaimed, the TV shows a new code **before the old one expires**: it rotates every 14 minutes, measured on the monotonic clock (`elapsedRealtime`) from the confirmed create. It leaves rotated-out codes for TTL to remove, which saves a write per rotation.
 - **Rules shape.** The org-aware rules are drafted in the portal design's [Rules shape](2026-11-15-admin-portal.md#rules-shape-input-to-6), and #6 owns the final file and its tests. The device paths it gives the TV:
   - TVs may `get` their own `devices/{uid}` and update only `status`, `info` and `lastSeenAt`.
   - TVs may read `sites/{s}` and `sites/{s}/screens/*` where `s == get(devices/uid).siteId`.
   - TVs may read `queues` where `resource.data.siteId == s`, and `playlists/*` where `siteId == s`, or where `siteId == null` and the playlist's `orgId` is the box's `orgId`.
+  - A box media-api marked `operatorBox` when it paired (the operator app) may also update `number`, and only `number`, on queues of its own site.
   - TVs never read `media`, `orgs` or `users`.
   - TV scoping stays on rules `get()` of the device doc (portal P5-A), so the TV needs no token refresh. Moving it to a `siteId` claim (C7) is a contingency only, not part of this contract.
   - TV queries must therefore always filter `queues` by `siteId`, which this design does.

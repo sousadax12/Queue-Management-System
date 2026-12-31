@@ -8,7 +8,7 @@ This pnpm workspace holds the web admin portal for the Queue Management System. 
 | [`packages/contract`](packages/contract)       | The Firestore contract shared with the Android TV app: zod schemas and TS types, golden fixtures, the seed and claim script, and the queue backfill. |
 | [`apps/web`](apps/web)                         | The portal: Vite + React + TypeScript, TanStack Router, Mantine, Firebase Auth (Google + email/password), role-gated routes.                         |
 | [`packages/rules-tests`](packages/rules-tests) | Emulator tests for the root [`firestore.rules`](../firestore.rules): every role, TV devices, and cross-org denial (A3).                              |
-| `apps/media-api`                               | Later milestone (A4).                                                                                                                                |
+| [`apps/media-api`](apps/media-api)             | The portal's server: sign-up, TV pairing and unpairing (Node 24, Hono, Firebase Admin SDK). Media handling comes later.                              |
 
 ## Setup
 
@@ -81,6 +81,58 @@ One-time setup:
    `COOLIFY_TOKEN` (a Coolify API token with deploy rights). Without `COOLIFY_WEBHOOK` the deploy
    job skips, so CI stays green.
 
+## media-api
+
+[`apps/media-api`](apps/media-api) is the server the browser cannot be. It checks the caller's
+Firebase ID token (verified email only, never an anonymous box) and uses the Admin SDK to do what
+the rules keep from browsers.
+
+| Endpoint                    | Who                  | What                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /healthz`              | anyone               | `ok`, without touching Firebase.                                                                                                                                                                                                                                                                                                                                             |
+| `POST /api/account`         | any verified sign-in | Creates the caller's account: an org (named after them, `maxDevices` 3), a starter site with its default screen and one starter queue, then the `orgAdmin` claim and the `users/{uid}` mirror. Safe to repeat. The client must refresh its ID token afterwards. `409` if the sign-in already has a role.                                                                     |
+| `POST /api/pair` `{code}`   | account admin        | Pairs the box that shows `code` (or the scanned `https://<portal>/pair/<CODE>` link) into the account's starter site, and makes it flash its identity for 60 s. Refuses: codes older than 15 minutes (410), boxes of another account (409), an account at its TV limit or suspended (403), unknown codes (404), and the 11th try within an hour per account or per IP (429). |
+| `DELETE /api/devices/{uid}` | account admin        | Sends a box of the caller's account back to its pairing screen. Another account's box answers 404.                                                                                                                                                                                                                                                                           |
+
+Errors are `{"error": "<code>", "message": "..."}`. The QR payload and its parser live in the
+contract package (`pairingQrPayload`, `parsePairingQr`).
+
+Settings, all environment variables:
+
+| Variable                   | Default                         | Meaning                                                                                                                                                                          |
+| -------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FIREBASE_PROJECT_ID`      | none (required)                 | Your Firebase project. Without it the server refuses to start, unless `FIRESTORE_EMULATOR_HOST` is set (local runs only).                                                        |
+| `FIREBASE_SERVICE_ACCOUNT` | Application Default Credentials | The service account key as JSON, with the roles Firebase Authentication Admin and Cloud Datastore User. Set it as a secret.                                                      |
+| `PORT`                     | `8080`                          | Port to listen on.                                                                                                                                                               |
+| `TRUST_PROXY_HOPS`         | `1`                             | Reverse proxies in front of the server (Coolify's proxy is one). The client IP for the pairing limit is that many hops from the right of `X-Forwarded-For`. `0` uses the socket. |
+| `CORS_ORIGINS`             | empty                           | Comma-separated portal origins allowed to call `/api` cross-origin. Leave empty when the portal's own address proxies `/api` to this server.                                     |
+
+The pairing limit (10 tries an hour per account and per IP) lives in the server's memory: run one
+replica, and a restart resets it.
+
+Run it locally against the emulators, then sign up and pair through the endpoints:
+
+```bash
+pnpm --filter @qms/media-api dev:emulator   # Auth + Firestore emulators and the server on :8080
+pnpm --filter @qms/media-api test:emulator  # the endpoint tests on throwaway emulators
+```
+
+### One-time Coolify setup
+
+CI builds [`apps/media-api/Dockerfile`](apps/media-api/Dockerfile) on every run. On `main` it pushes
+`ghcr.io/<owner>/qms-media-api:latest` (and `:sha-<commit>`), then calls the deploy webhook.
+
+1. In Firebase, create a service account key (Project settings, Service accounts) and keep the JSON.
+2. In Coolify, create an application of type **Docker image** from
+   `ghcr.io/<owner>/qms-media-api:latest`, port 8080, health check `/healthz`. Give it registry
+   credentials for GHCR, or make the package public.
+3. Add the settings above as environment variables. Put `FIREBASE_SERVICE_ACCOUNT` in as a secret.
+4. Make the portal's address reach the server: route `/api` on the portal's domain to this
+   application (a path rule in Coolify's proxy), or give it its own domain and set `CORS_ORIGINS`.
+5. In GitHub, add the repository secret `COOLIFY_API_WEBHOOK` (this application's deploy webhook
+   URL). It uses the same `COOLIFY_TOKEN` as the web deploy. Without `COOLIFY_API_WEBHOOK` the
+   deploy job skips, so CI stays green.
+
 ## Seed the emulator
 
 Start an emulator in one terminal. It keeps running until you stop it:
@@ -118,7 +170,7 @@ The script refuses three things:
 
 ## Claim a box
 
-This runs the same transaction the portal's claim dialog will run (A5):
+This runs the contract's claim transaction, the same one `POST /api/pair` runs in media-api (browsers can no longer read pairing codes, so the portal does not run it itself):
 
 1. read `pairingCodes/{code}`;
 2. reject the code if its server `createdAt` is more than 15 minutes old;

@@ -15,9 +15,9 @@ import { type ScreenDoc, screenSchema } from './schemas/screens.js';
 import { type SiteDoc, siteSchema } from './schemas/sites.js';
 
 /**
- * The claim transaction (TV design "Auth and rules", step 3; portal A5), written once
- * against a tiny port so the seed script (Admin SDK) and the portal (web SDK) run the
- * same logic. All reads happen before any write, as Firestore transactions require.
+ * The claim transaction (TV design "Auth and rules", step 3), written once
+ * against a tiny port so media-api and the seed script (Admin SDK) and the rules tests
+ * (web SDK) run the same logic. All reads happen before any write, as Firestore transactions require.
  * Docs cross the port in the contract's encoded form (`{__ts}`, `{__sentinel}`).
  */
 export interface ClaimTransaction {

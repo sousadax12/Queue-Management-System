@@ -1,0 +1,93 @@
+import { type CustomClaims, SERVER_TIMESTAMP, paths, userSchema } from '@qms/contract';
+import { toFirestore } from '@qms/contract/admin';
+import { z } from 'zod';
+import type { Caller } from './auth.js';
+import type { Deps } from './deps.js';
+import { ApiError } from './errors.js';
+import { buildStarterDocs, starterIds } from './starter.js';
+
+export const accountRequestSchema = z.strictObject({
+  /** IANA zone for the starter site, e.g. `Europe/Lisbon`. */
+  timeZone: z
+    .string()
+    .refine((z) => {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: z });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'not a time zone')
+    .default('UTC'),
+  locale: z.string().min(2).max(35).default('en'),
+});
+
+export interface AccountResult {
+  orgId: string;
+  siteId: string;
+  status: string;
+  created: boolean;
+}
+
+const write = (v: unknown) => toFirestore(v) as Record<string, unknown>;
+
+function accountName(caller: Caller, displayName: string | undefined): string {
+  const named = (caller.token.name as string | undefined) ?? displayName ?? '';
+  const fallback = (caller.token.email ?? '').split('@')[0] ?? '';
+  return (named.trim() || fallback.trim() || 'My account').slice(0, 100);
+}
+
+/**
+ * Sign-up: the caller's org with a starter site, screen and queue, then their claims
+ * and `users/{uid}` mirror. Safe to repeat: the ids come from the uid, the docs are created
+ * only when the org is missing, and the claims are set only when they differ.
+ */
+export async function createAccount(
+  deps: Deps,
+  caller: Caller,
+  input: z.infer<typeof accountRequestSchema>,
+): Promise<AccountResult> {
+  const { auth, db } = deps;
+  const ids = starterIds(caller.uid);
+  const user = await auth.getUser(caller.uid);
+  const current = user.customClaims ?? {};
+  if (current.role !== undefined && !(current.role === 'orgAdmin' && current.org === ids.org)) {
+    throw new ApiError(409, 'already_has_role', 'This sign-in already belongs to another account');
+  }
+
+  const docs = buildStarterDocs({
+    uid: caller.uid,
+    accountName: accountName(caller, user.displayName),
+    timeZone: input.timeZone,
+    locale: input.locale,
+  });
+  const mirror = userSchema.parse({
+    email: caller.token.email,
+    displayName: user.displayName ?? null,
+    role: 'orgAdmin',
+    orgId: ids.org,
+    sites: [],
+    updatedAt: SERVER_TIMESTAMP,
+    updatedBy: caller.uid,
+  });
+
+  const { created, status } = await db.runTransaction(async (t) => {
+    const orgRef = db.doc(paths.org(ids.org));
+    const existing = await t.get(orgRef);
+    if (existing.exists) {
+      return { created: false, status: String(existing.get('status')) };
+    }
+    t.create(orgRef, write(docs.org));
+    t.create(db.doc(paths.site(ids.site)), write(docs.site));
+    t.create(db.doc(paths.screen(ids.site, ids.screen)), write(docs.screen));
+    t.create(db.doc(paths.queue(ids.queue)), write(docs.queue));
+    t.set(db.doc(paths.user(caller.uid)), write(mirror));
+    return { created: true, status: docs.org.status };
+  });
+
+  const claims: CustomClaims = { role: 'orgAdmin', org: ids.org, sites: [] };
+  if (current.role !== claims.role || current.org !== claims.org) {
+    await auth.setCustomUserClaims(caller.uid, { ...current, ...claims });
+  }
+  return { orgId: ids.org, siteId: ids.site, status, created };
+}

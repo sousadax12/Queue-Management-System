@@ -23,6 +23,7 @@ import {
   type RulesEnv,
   SITE_A,
   SITE_B,
+  TV_A,
   createRulesEnv,
 } from './env.js';
 
@@ -204,6 +205,66 @@ describe('TV device', () => {
 
   it('an unclaimed box reads no queue', async () => {
     await assertFails(getDoc(doc(t.db('tvUnclaimed'), `queues/${QUEUE_A}`)));
+  });
+});
+
+// media-api marks a box `operatorBox` when an operator-app
+// box pairs. Only that box may change `number`, and only on its own site's queues.
+describe('paired operator-app box', () => {
+  const SITE_A2 = 'site_porto_norte_Q1';
+  const QUEUE_A2 = 'q_norte_1';
+
+  beforeEach(async () => {
+    await t.admin(async (db) => {
+      await updateDoc(doc(db, `devices/${TV_A}`), { operatorBox: true });
+      await setDoc(doc(db, `queues/${QUEUE_A2}`), { ...newQueue(ORG_A, SITE_A2), updatedAt: null });
+      await setDoc(doc(db, `sites/${SITE_A2}`), { orgId: ORG_A, name: 'Norte' });
+    });
+  });
+
+  it('changes number on a queue of its own site', async () => {
+    await assertSucceeds(advance(t.db('tvA'), QUEUE_A, 43));
+    await assertSucceeds(advance(t.db('tvA'), QUEUE_A, 0));
+    await assertSucceeds(advance(t.db('tvA'), QUEUE_A, 99));
+  });
+
+  it('keeps number an int in 0..99 and changes nothing else', async () => {
+    const db = t.db('tvA');
+    await assertFails(advance(db, QUEUE_A, 100));
+    await assertFails(advance(db, QUEUE_A, -1));
+    await assertFails(advance(db, QUEUE_A, 4.5));
+    await assertFails(updateDoc(doc(db, `queues/${QUEUE_A}`), { name: 'mine' }));
+    await assertFails(updateDoc(doc(db, `queues/${QUEUE_A}`), { number: 5, name: 'mine' }));
+    await assertFails(updateDoc(doc(db, `queues/${QUEUE_A}`), { siteId: SITE_B }));
+  });
+
+  it('cannot create or delete a queue', async () => {
+    const db = t.db('tvA');
+    await assertFails(setDoc(doc(db, 'queues/q_new'), newQueue(ORG_A, SITE_A)));
+    await assertFails(deleteDoc(doc(db, `queues/${QUEUE_A}`)));
+  });
+
+  it("cannot change another site's queue of its own org", async () => {
+    await assertFails(advance(t.db('tvA'), QUEUE_A2, 3));
+  });
+
+  it("cannot change another org's queue (cross-org)", async () => {
+    await assertFails(advance(t.db('tvA'), QUEUE_B, 3));
+  });
+
+  it("another org's box, and an unmarked box of the same site, cannot change numbers", async () => {
+    await assertFails(advance(t.db('tvB'), QUEUE_A, 3));
+    await t.admin(async (db) => {
+      await updateDoc(doc(db, `devices/${TV_A}`), { operatorBox: false });
+    });
+    await assertFails(advance(t.db('tvA'), QUEUE_A, 3));
+  });
+
+  it('a box that was unassigned loses the write', async () => {
+    await t.admin(async (db) => {
+      await updateDoc(doc(db, `devices/${TV_A}`), { orgId: null, siteId: null, screenId: null });
+    });
+    await assertFails(advance(t.db('tvA'), QUEUE_A, 3));
   });
 });
 
