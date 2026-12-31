@@ -142,7 +142,7 @@ jobs:
         run: |
           auth=()
           if [ -n "$COOLIFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $COOLIFY_TOKEN"); fi
-          curl --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_WEBHOOK"
+          curl -X POST --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_WEBHOOK"
 
   api-image:
     name: Server image
@@ -215,4 +215,4 @@ jobs:
         run: |
           auth=()
           if [ -n "$COOLIFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $COOLIFY_TOKEN"); fi
-          curl --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_API_WEBHOOK"
+          curl -X POST --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_API_WEBHOOK"
