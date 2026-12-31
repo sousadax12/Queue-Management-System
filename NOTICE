@@ -1,0 +1,18 @@
+Queue Management System
+Copyright 2024-2026 João Sousa and contributors
+
+This product is licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+The product includes the following third-party material.
+
+Font Awesome Free 7.2.0
+  The Solid icon font (fa_solid_900.otf) and its icon code points, used for the queue icons in
+  android-tv/ui and the Flutter app. The font is licensed under the SIL Open Font License,
+  Version 1.1. The full Font Awesome Free licence text is in
+  android-tv/ui/src/main/assets/licenses/font-awesome-free.txt.
+
+Notification chime
+  assets/sounds/pixiedust.mp3 and android-tv/operator/src/main/res/raw/pixiedust.mp3 are the same
+  file, an MP3 encoding of the "pixiedust" notification sound. The sound is from the Android Open
+  Source Project, Copyright The Android Open Source Project, licensed under the Apache License,
+  Version 2.0.

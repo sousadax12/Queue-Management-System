@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a change or a new capability.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation you are in, not only the feature you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What would the change do for the people using the queue?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - Admin portal (web)
+        - Android TV display app
+        - Operator app (Android)
+        - Flutter app (legacy)
+        - Firestore rules
+        - Build, CI or releases
+        - Something else
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I am willing to open a pull request for this. See CONTRIBUTING.md.
+          required: false
