@@ -84,6 +84,9 @@ Firestore rules and Firebase Authentication decide who can read and write. See [
 **Release feed.** `releasesFeedUrl` in [`android-tv/gradle.properties`](android-tv/gradle.properties)
 is the GitHub Releases API URL the self-updater reads. Point it at your repository.
 
+**Portal address.** `portalUrl` in the same file is the customer portal's address. A box that is not
+paired shows a QR code of `<portalUrl>/pair/<CODE>` and the code. Point it at your own portal.
+
 **Release signing (repository secrets).** The release workflow signs both APKs with one key. Create
 your own key and add its four secrets, as described in
 [`docs/operator/DEPLOY.md`](docs/operator/DEPLOY.md), section 1:

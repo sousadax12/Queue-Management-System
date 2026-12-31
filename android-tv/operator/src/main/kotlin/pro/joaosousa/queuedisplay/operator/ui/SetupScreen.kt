@@ -49,7 +49,8 @@ fun SetupScreen(
     queues: QueueListState,
     onSelect: (queueId: String) -> Unit,
     onRetry: () -> Unit,
-    onSignOut: () -> Unit,
+    /** Null on a box a phone paired: only the portal unpairs it. */
+    onSignOut: (() -> Unit)?,
 ) {
     val signOutFocus = remember { FocusRequester() }
     val firstTileFocus = remember { FocusRequester() }
@@ -64,15 +65,17 @@ fun SetupScreen(
                     modifier = Modifier.padding(end = 8.dp).testTag(TestTags.RETRY),
                 )
             }
-            FlutterIconButton(
-                icon = LogoutIcon,
-                contentDescription = stringResource(R.string.sign_out),
-                onClick = onSignOut,
-                modifier = Modifier
-                    .focusRequester(signOutFocus)
-                    .focusProperties { if (hasTiles) down = firstTileFocus }
-                    .testTag(TestTags.SIGN_OUT),
-            )
+            if (onSignOut != null) {
+                FlutterIconButton(
+                    icon = LogoutIcon,
+                    contentDescription = stringResource(R.string.sign_out),
+                    onClick = onSignOut,
+                    modifier = Modifier
+                        .focusRequester(signOutFocus)
+                        .focusProperties { if (hasTiles) down = firstTileFocus }
+                        .testTag(TestTags.SIGN_OUT),
+                )
+            }
         },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -83,13 +86,13 @@ fun SetupScreen(
                     if (queues.queues.isEmpty()) {
                         QueueListMessage(QueueListMessageKind.Empty)
                     } else {
-                        QueueRow(queues.queues, firstTileFocus, signOutFocus, onSelect)
+                        QueueRow(queues.queues, firstTileFocus, signOutFocus.takeIf { onSignOut != null }, onSelect)
                     }
             }
         }
     }
     LaunchedEffect(hasTiles) {
-        if (hasTiles) firstTileFocus.requestFocus() else signOutFocus.requestFocus()
+        if (hasTiles) firstTileFocus.requestFocus() else if (onSignOut != null) signOutFocus.requestFocus()
     }
 }
 
@@ -97,7 +100,7 @@ fun SetupScreen(
 private fun QueueRow(
     queues: List<Queue>,
     firstTileFocus: FocusRequester,
-    signOutFocus: FocusRequester,
+    signOutFocus: FocusRequester?,
     onSelect: (String) -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag(TestTags.SETUP_ROW)) {
@@ -107,7 +110,7 @@ private fun QueueRow(
                 onSelect = { onSelect(queue.id) },
                 modifier = Modifier
                     .then(if (index == 0) Modifier.focusRequester(firstTileFocus) else Modifier)
-                    .focusProperties { up = signOutFocus },
+                    .focusProperties { if (signOutFocus != null) up = signOutFocus },
             )
         }
         if (TileWidth * queues.size <= maxWidth) {

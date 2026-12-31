@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 import androidx.tv.material3.Surface
+import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
 import pro.joaosousa.queuedisplay.operator.queues.QueueError
 import pro.joaosousa.queuedisplay.operator.queues.QueueListState
 import pro.joaosousa.queuedisplay.tv.domain.model.Queue
@@ -75,7 +76,14 @@ class HomeScreenshotTest {
 
     @Test
     fun login() = captureScreen("login") {
-        LoginScreen(signingIn = false, failure = null, onSubmit = { _, _ -> }, onDismissFailure = {})
+        LoginScreen(
+            signingIn = false,
+            failure = null,
+            onSubmit = { _, _ -> },
+            onDismissFailure = {},
+            pairing = PairingState.ShowingCode("K7M3QX"),
+            portalUrl = "https://qms.sousadax.cloud",
+        )
     }
 
     @Test

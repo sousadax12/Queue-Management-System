@@ -61,6 +61,9 @@ class OperatorActivity : ComponentActivity() {
             onSignOut = viewModel::signOut,
             onAcknowledge = viewModel::acknowledge,
             onRetry = viewModel::start,
+            pairing = viewModel.pairing.collectAsStateWithLifecycle().value,
+            portalUrl = BuildConfig.PORTAL_URL,
+            onRenewPairing = viewModel::renewPairing,
         )
     }
 

@@ -6,6 +6,14 @@
     <string name="ok">OK</string>
 
     <!-- Login: the Flutter login screen's texts (lib/pages/login_page.dart). -->
+    <!-- Pairing: this box can also be paired into a customer's account from a phone. -->
+    <string name="pairing_heading">Or pair this box</string>
+    <string name="pairing_instruction">Scan with your phone, or type this code at %1$s</string>
+    <string name="pairing_starting">Getting a pairing code…</string>
+    <string name="pairing_retrying">Can\'t get a pairing code. Trying again in %1$d s.</string>
+    <string name="pairing_stalled">Nobody paired this box.</string>
+    <string name="pairing_renew">New pairing code</string>
+    <string name="pairing_paired">Paired. Setting up this box…</string>
     <string name="login_title">Operator login</string>
     <string name="login_email">Email</string>
     <string name="login_password">Password</string>

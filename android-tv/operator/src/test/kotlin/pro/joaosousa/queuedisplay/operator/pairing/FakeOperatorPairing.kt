@@ -1,0 +1,47 @@
+package pro.joaosousa.queuedisplay.operator.pairing
+
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.components.SingletonComponent
+import dagger.hilt.testing.TestInstallIn
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import pro.joaosousa.queuedisplay.tv.data.pairing.BoxClaim
+import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
+
+/** A pairing backend the test drives: what the box shows, and the claim on each device doc. */
+class FakeOperatorPairing : OperatorPairing {
+    val shown = MutableStateFlow<PairingState>(PairingState.ShowingCode("K7M3QX"))
+    private val claims = mutableMapOf<String, MutableStateFlow<BoxClaim?>>()
+
+    /** How many times a pairing run was started: it must stop while the form is not on screen. */
+    var runs = 0
+        private set
+    var runningNow = 0
+        private set
+
+    fun claimOf(uid: String): MutableStateFlow<BoxClaim?> = claims.getOrPut(uid) { MutableStateFlow(null) }
+
+    override fun run(renew: Flow<Unit>): Flow<PairingState> = shown
+        .onStart {
+            runs++
+            runningNow++
+        }
+        .onCompletion { runningNow-- }
+
+    override fun claim(uid: String): Flow<BoxClaim?> = claimOf(uid)
+}
+
+@Module
+@TestInstallIn(components = [SingletonComponent::class], replaces = [OperatorPairingModule::class])
+object FakeOperatorPairingModule {
+    @Provides
+    @Singleton
+    fun fake(): FakeOperatorPairing = FakeOperatorPairing()
+
+    @Provides
+    fun pairing(fake: FakeOperatorPairing): OperatorPairing = fake
+}

@@ -2,6 +2,9 @@ package pro.joaosousa.queuedisplay.operator.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +49,7 @@ import pro.joaosousa.queuedisplay.operator.R
 import pro.joaosousa.queuedisplay.operator.session.LoginFailure
 import pro.joaosousa.queuedisplay.operator.session.LoginForm
 import pro.joaosousa.queuedisplay.operator.session.NoAccessReason
+import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
 
 /**
  * Email/password login for a remote (design F3), laid out as Flutter's (`lib/pages/login_page.dart`):
@@ -54,7 +58,8 @@ import pro.joaosousa.queuedisplay.operator.session.NoAccessReason
  * keyboard's Next/Done do the same. The email is trimmed. While signing in, a spinner replaces the
  * form, as in Flutter; unlike Flutter, what was typed is still there after a failure. A failed
  * sign-in shows "Login failed" with the mapped message, and an account without access shows
- * "No operator access" ([noAccess]), both as Flutter's alert dialog over the form.
+ * "No operator access" ([noAccess]), both as Flutter's alert dialog over the form. Beside the form,
+ * [PairingPanel] offers the other way in: pair this box from a phone.
  */
 @Composable
 fun LoginScreen(
@@ -63,6 +68,9 @@ fun LoginScreen(
     onSubmit: (email: String, password: String) -> Unit,
     onDismissFailure: () -> Unit,
     noAccess: NoAccessReason? = null,
+    pairing: PairingState = PairingState.Starting,
+    portalUrl: String = "",
+    onRenewPairing: () -> Unit = {},
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -86,41 +94,45 @@ fun LoginScreen(
         if (signingIn) {
             Box(modifier = Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) { Spinner() }
         } else {
-            Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                LoginField(
-                    label = stringResource(R.string.login_email),
-                    value = email,
-                    onValueChange = { email = it },
-                    error = errors.email?.let { stringResource(R.string.login_missing_email) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { passwordFocus.requestFocus() }),
-                    onEnter = { passwordFocus.requestFocus() },
-                    modifier = Modifier
-                        .focusRequester(emailFocus)
-                        .semantics { contentType = ContentType.EmailAddress + ContentType.Username }
-                        .testTag(TestTags.EMAIL),
-                )
-                LoginField(
-                    label = stringResource(R.string.login_password),
-                    value = password,
-                    onValueChange = { password = it },
-                    error = errors.password?.let { stringResource(R.string.login_missing_password) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    onEnter = { submit() },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier
-                        .focusRequester(passwordFocus)
-                        .semantics { contentType = ContentType.Password }
-                        .testTag(TestTags.PASSWORD),
-                )
-                // Flutter's 16 dp gap, then the 4 dp above its 40 dp button in a 48 dp target.
-                Spacer(Modifier.height(20.dp))
-                FlutterButton(
-                    text = stringResource(R.string.login_submit),
-                    onClick = { submit() },
-                    modifier = Modifier.testTag(TestTags.SUBMIT),
-                )
+            Row(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    LoginField(
+                        label = stringResource(R.string.login_email),
+                        value = email,
+                        onValueChange = { email = it },
+                        error = errors.email?.let { stringResource(R.string.login_missing_email) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { passwordFocus.requestFocus() }),
+                        onEnter = { passwordFocus.requestFocus() },
+                        modifier = Modifier
+                            .focusRequester(emailFocus)
+                            .semantics { contentType = ContentType.EmailAddress + ContentType.Username }
+                            .testTag(TestTags.EMAIL),
+                    )
+                    LoginField(
+                        label = stringResource(R.string.login_password),
+                        value = password,
+                        onValueChange = { password = it },
+                        error = errors.password?.let { stringResource(R.string.login_missing_password) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        onEnter = { submit() },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier
+                            .focusRequester(passwordFocus)
+                            .semantics { contentType = ContentType.Password }
+                            .testTag(TestTags.PASSWORD),
+                    )
+                    // Flutter's 16 dp gap, then the 4 dp above its 40 dp button in a 48 dp target.
+                    Spacer(Modifier.height(20.dp))
+                    FlutterButton(
+                        text = stringResource(R.string.login_submit),
+                        onClick = { submit() },
+                        modifier = Modifier.testTag(TestTags.SUBMIT),
+                    )
+                }
+                Spacer(Modifier.width(24.dp))
+                PairingPanel(pairing, portalUrl, onRenewPairing, modifier = Modifier.width(280.dp).fillMaxHeight())
             }
         }
     }
