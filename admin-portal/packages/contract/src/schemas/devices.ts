@@ -22,6 +22,8 @@ export const deviceInfoSchema = z.looseObject({
   decoders: z.array(z.string()),
   /** `WIDTHxHEIGHT`. */
   maxDisplay: z.string().regex(/^\d+x\d+$/),
+  /** Which Android app the box runs; absent on boxes that predate it. Not trusted for access beyond `operatorBox`'s narrow write. */
+  app: z.enum(['display', 'operator']).optional(),
 });
 
 /** Written by the TV once per heartbeat, on sync-complete and on a new error (C5). Loose. */
@@ -41,6 +43,7 @@ export const PORTAL_ONLY_DEVICE_KEYS = [
   'screenId',
   'name',
   'identifyUntil',
+  'operatorBox',
   'updatedAt',
   'updatedBy',
 ] as const;
@@ -71,6 +74,11 @@ export const deviceSchema = z
     name: z.string().min(1).nullable().optional(),
     /** Portal sets now + 60 s to flash the box's identity overlay. */
     identifyUntil: timestampSchema.nullable().optional(),
+    /**
+     * Set by media-api when a box that reports `info.app: 'operator'` pairs. The rules let such a
+     * box change `number` on its own site's queues, as an operator account can. Never client-written.
+     */
+    operatorBox: z.literal(true).optional(),
     ...optionalAuditFields,
   })
   .superRefine((d, ctx) => {

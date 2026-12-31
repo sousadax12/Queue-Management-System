@@ -137,3 +137,76 @@ jobs:
           auth=()
           if [ -n "$COOLIFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $COOLIFY_TOKEN"); fi
           curl --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_WEBHOOK"
+
+  api-image:
+    name: Server image
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    # Built on every run to catch Dockerfile breakage; pushed to GHCR only from main.
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/qms-media-api
+          tags: |
+            type=sha,format=long
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=pr
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: admin-portal
+          file: admin-portal/apps/media-api/Dockerfile
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=qms-media-api
+          cache-to: type=gha,mode=max,scope=qms-media-api
+
+  deploy-api:
+    name: Deploy server (Coolify)
+    needs: api-image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # As for the web deploy: without COOLIFY_API_WEBHOOK the job passes and deploys nothing.
+    env:
+      COOLIFY_API_WEBHOOK: ${{ secrets.COOLIFY_API_WEBHOOK }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+
+    steps:
+      - name: Skip (COOLIFY_API_WEBHOOK not set)
+        if: env.COOLIFY_API_WEBHOOK == ''
+        run: echo "COOLIFY_API_WEBHOOK is not set; skipping the server deploy."
+        working-directory: .
+
+      - name: Trigger Coolify deploy
+        if: env.COOLIFY_API_WEBHOOK != ''
+        working-directory: .
+        run: |
+          auth=()
+          if [ -n "$COOLIFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $COOLIFY_TOKEN"); fi
+          curl --fail-with-body --silent --show-error --max-time 60 "${auth[@]}" "$COOLIFY_API_WEBHOOK"

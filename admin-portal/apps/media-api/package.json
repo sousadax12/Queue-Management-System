@@ -1,0 +1,31 @@
+{
+  "name": "@qms/media-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The portal's server: account sign-up, TV pairing and unpairing with the Firebase Admin SDK (milestone A4 skeleton).",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "dev:emulator": "firebase --config firebase.json emulators:exec --only auth,firestore --project demo-qms \"tsx src/main.ts\"",
+    "build": "tsc -p tsconfig.json && esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/main.mjs --external:firebase-admin --external:hono --external:@hono/node-server",
+    "start": "node dist/main.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint . && prettier --check .",
+    "test": "vitest run",
+    "test:emulator": "firebase --config firebase.json emulators:exec --only auth,firestore --project demo-qms \"vitest run --config vitest.emulator.config.ts\""
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.0",
+    "firebase-admin": "^14.5.1",
+    "hono": "^4.7.0"
+  },
+  "devDependencies": {
+    "@qms/contract": "workspace:*",
+    "@types/node": "^24.19.2",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0",
+    "zod": "^4.6.7"
+  }
+}

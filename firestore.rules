@@ -79,6 +79,12 @@ service cloud.firestore {
     function isDeviceOf(s) {
       return anon() && s != null && exists(devPath()) && dev().get('siteId', null) == s;
     }
+    // A box media-api marked `operatorBox` when it paired (the operator app, which changes queue
+    // numbers like an operator account). Only the Admin SDK can set the field.
+    function isOperatorBoxOf(o, s) {
+      return isDeviceOf(s) && s != null && o != null && dev().get('orgId', null) == o
+        && dev().get('operatorBox', false) == true;
+    }
     function isDeviceIn(o) {
       return anon() && o != null && exists(devPath()) && dev().get('orgId', null) == o;
     }
@@ -183,7 +189,8 @@ service cloud.firestore {
       allow update: if (manages(d().get('orgId', null), d().get('siteId', null))
                         && validQueue(nd()) && sameOrg() && nd().siteId == d().siteId)
         // The Flutter operator (and the portal's operator console, A11) only move `number`.
-        || (operates(d().get('orgId', null), d().get('siteId', null))
+        || ((operates(d().get('orgId', null), d().get('siteId', null))
+             || isOperatorBoxOf(d().get('orgId', null), d().get('siteId', null)))
             && onlyKeys(['number']) && validQueueNumber(nd().number));
     }
 
@@ -215,7 +222,7 @@ service cloud.firestore {
       // The box creates its own doc, without any assignment field.
       allow create: if anon() && request.auth.uid == uid
         && !nd().keys().hasAny(['orgId', 'siteId', 'screenId', 'name', 'identifyUntil',
-                                'updatedAt', 'updatedBy']);
+                                'operatorBox', 'updatedAt', 'updatedBy']);
       allow update: if
         // The box: heartbeat and status.
         (anon() && request.auth.uid == uid && onlyKeys(['status', 'info', 'lastSeenAt']))
@@ -240,13 +247,14 @@ service cloud.firestore {
 
     // Pairing (TV design step 2, C4). A set() on an existing code is an update, which is
     // denied, so PERMISSION_DENIED on create means "collision, retry with a new code".
+    // Browsers never read a code: sign-up makes every customer an org admin, who could
+    // otherwise guess codes and take a box. media-api (Admin SDK) claims them, POST /api/pair.
     match /pairingCodes/{code} {
       allow create: if anon() && nd().uid == request.auth.uid
         && nd().createdAt == request.time
         && nd().keys().hasOnly(['uid', 'createdAt', 'expiresAt']);
-      allow get: if isStaff();
-      allow delete: if isStaff() || d().uid == request.auth.uid;
-      allow list, update: if false;
+      allow delete: if authed() && d().uid == request.auth.uid;
+      allow get, list, update: if false;
     }
 
     // Mirror of the claims, written by media-api only.

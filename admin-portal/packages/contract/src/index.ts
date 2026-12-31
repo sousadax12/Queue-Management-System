@@ -2,6 +2,7 @@ export * from './encoding.js';
 export * from './collections.js';
 export * from './integrity.js';
 export * from './claim.js';
+export * from './pairing-qr.js';
 export * from './schemas/common.js';
 export * from './schemas/orgs.js';
 export * from './schemas/sites.js';

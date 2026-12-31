@@ -42,7 +42,7 @@ It is the **main writer** of the Firestore contract in the TV design's "Interfac
 | Data model | TV design D5 | `sites/{siteId}` + `sites/{siteId}/screens/{screenId}`; top-level `devices`, `pairingCodes`, `playlists`, `media` (nullable `siteId`); `queues` top-level with a new `siteId`. |
 | Media | TV design D4 and "What the TV app assumes about the CDN" | Public HTTPS URLs at content-addressed paths (`/m/<sha256>.<ext>`), immutable bytes, `Range` + `Content-Length`, correct `Content-Type`, progressive MP4. |
 | Media format | TV design "Video and image format guidance" | Every item needs an H.264 High@4.1 ≤ 1080p, CFR, ≤ 10 Mbps, 2 s closed GOP, `faststart`, 8-bit SDR MP4 with AAC-LC 48 kHz audio (or none). Images are JPEG/WebP/PNG, sRGB, ≤ 3840×2160. |
-| Pairing | TV design D7-A | The TV shows a 6-character code. The admin enters it in the portal, which sets `devices/{uid}.siteId`/`screenId`/`name` and deletes `pairingCodes/{code}` in one transaction. |
+| Pairing | TV design D7-A | The TV shows a 6-character code. The admin enters it in the portal, which sends it to media-api (`POST /api/pair`); that sets `devices/{uid}.orgId`/`siteId`/`screenId`/`name` and deletes `pairingCodes/{code}` in one transaction. (Changed from a browser transaction when customers could sign up.) |
 | Templates | TV design D6 | A fixed enum: `queues_media`, `fullscreen_media`, `media_ticker_clock`, `queues_only`. |
 | Hosting preference | Brief | The user self-hosts on **Coolify**. |
 
@@ -366,9 +366,10 @@ service cloud.firestore {
     match /pairingCodes/{code} {
       allow create: if anon() && nd().uid == request.auth.uid && nd().createdAt == request.time
                     && nd().keys().hasOnly(['uid', 'createdAt', 'expiresAt']);
-      allow get:    if isStaff();
-      allow delete: if isStaff() || d().uid == request.auth.uid;
-      allow list, update: if false;
+      // Changed (customer sign-up): browsers never read a code, because every customer is an
+      // org admin. media-api claims it with the Admin SDK (`POST /api/pair`).
+      allow delete: if authed() && d().uid == request.auth.uid;
+      allow get, list, update: if false;
     }
     match /users/{uid} {                     // mirror of claims, written by media-api only
       allow read:  if request.auth.uid == uid || orgAdmin(d().get('orgId', null));
