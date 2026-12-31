@@ -1,4 +1,4 @@
-/** Task: the portal is a PWA that Chrome reports installable, and its worker caches the app shell only. */
+/** The portal is a PWA that Chrome reports installable, and its worker caches the app shell only. */
 import { type Page, chromium, expect, test } from '@playwright/test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

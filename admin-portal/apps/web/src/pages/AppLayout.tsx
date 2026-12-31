@@ -1,6 +1,7 @@
 import { AppShell, Badge, Button, Group, NavLink, Text } from '@mantine/core';
 import { Link, Outlet, getRouteApi } from '@tanstack/react-router';
 import { ROLE_LABELS, useAuth } from '../auth/context';
+import { isCustomer } from '../auth/guard';
 
 const appRoute = getRouteApi('/app');
 
@@ -12,11 +13,16 @@ export function AppLayout() {
   const { claims } = appRoute.useRouteContext();
   const auth = useAuth();
   const email = auth.state.status === 'signedIn' ? auth.state.user.email : null;
-  const customer = claims.org !== null;
+  const customer = isCustomer(claims);
 
   const links = (
     <>
-      <NavLink component={Link} to="/" label="Your TVs" activeOptions={{ exact: true }} />
+      <NavLink
+        component={Link}
+        to="/"
+        label={customer ? 'Your TVs' : 'Dashboard'}
+        activeOptions={{ exact: true }}
+      />
       {customer && <NavLink component={Link} to="/pair" label="Add a TV" />}
     </>
   );

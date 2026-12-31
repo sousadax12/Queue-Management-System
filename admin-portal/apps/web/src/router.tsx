@@ -6,9 +6,10 @@ import {
   createRouter,
   redirect,
 } from '@tanstack/react-router';
+import type { CustomClaims } from '@qms/contract';
 import { z } from 'zod';
 import type { AuthState } from './auth/context';
-import { PORTAL_ROLES, requireRole, safeRedirect } from './auth/guard';
+import { PORTAL_ROLES, isCustomer, requireRole, safeRedirect } from './auth/guard';
 import { AppLayout } from './pages/AppLayout';
 import { HomePage } from './pages/HomePage';
 import { PairConfirmPage } from './pages/PairConfirmPage';
@@ -76,22 +77,22 @@ const dashboardRoute = createRoute({
   component: HomePage,
 });
 
-/** Accounts without an org (platform admins) have no TVs of their own to add. */
-const requireOrg = ({ context }: { context: { claims: { org: string | null } } }) => {
-  if (context.claims.org === null) throw redirect({ to: '/' });
+/** Only account admins add TVs; the server refuses everyone else. */
+const requireCustomer = ({ context }: { context: { claims: CustomClaims } }) => {
+  if (!isCustomer(context.claims)) throw redirect({ to: '/' });
 };
 
 const pairRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pair',
-  beforeLoad: requireOrg,
+  beforeLoad: requireCustomer,
   component: PairPage,
 });
 
 const pairConfirmRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pair/$code',
-  beforeLoad: requireOrg,
+  beforeLoad: requireCustomer,
   component: PairConfirmPage,
 });
 

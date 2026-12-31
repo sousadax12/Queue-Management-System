@@ -1,4 +1,4 @@
-/** Task: popup sign-in on desktop; redirect on phones and installed apps. */
+/** Popup sign-in on desktop; redirect on phones and installed apps. */
 import { describe, expect, it } from 'vitest';
 import { prefersRedirectSignIn } from '../src/auth/platform';
 

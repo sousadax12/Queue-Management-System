@@ -1,4 +1,4 @@
-/** Task: a camera refusal lands on typing the code. */
+/** A camera refusal lands on typing the code. */
 import { expect, test } from '@playwright/test';
 import { deviceOrg, seedBox, signInWithGoogle } from './support';
 

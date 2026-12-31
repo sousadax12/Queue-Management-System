@@ -38,21 +38,34 @@ export async function deviceOrg(uid: string): Promise<string | null> {
   return (snap.get('orgId') as string | null | undefined) ?? null;
 }
 
+/** The name Firestore holds for the account of a signed-up customer. */
+export async function accountNameOf(email: string): Promise<string> {
+  const org = (await claimsOf(email))?.org as string;
+  const snap = await admin.db.doc(`orgs/${org}`).get();
+  return snap.get('name') as string;
+}
+
 export async function claimsOf(email: string): Promise<Record<string, unknown> | undefined> {
   const user = await admin.auth.getUserByEmail(email);
   return user.customClaims;
 }
 
-/** Signs in with the Auth emulator's Google page, as a new Google account. Works for a popup and a redirect. */
-export async function signInWithGoogle(page: Page): Promise<string> {
+/**
+ * Signs in with the Auth emulator's Google page, as a new Google account: in a popup (desktop) or
+ * by taking over the page (phones). Fails when the portal uses the other one.
+ */
+export async function signInWithGoogle(
+  page: Page,
+  via: 'popup' | 'redirect' = 'popup',
+): Promise<string> {
   const email = `e2e-${randomUUID().slice(0, 8)}@example.com`;
-  const button = page.getByRole('button', { name: 'Continue with Google' });
-  const popupOrNavigation = Promise.race([
-    page.waitForEvent('popup').then((p) => p),
-    page.waitForURL(/\/emulator\/auth\/handler/).then(() => page),
-  ]);
-  await button.click();
-  const handler = await popupOrNavigation;
+  const opened =
+    via === 'popup'
+      ? page.waitForEvent('popup', { timeout: 10_000 })
+      : page.waitForURL(/\/emulator\/auth\/handler/, { timeout: 10_000 }).then(() => page);
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  const handler = await opened;
+  expect(via === 'popup' ? handler !== page : handler === page).toBe(true);
   // The emulator's page binds its buttons on load; an earlier click is lost.
   await handler.waitForLoadState('load');
   await handler.locator('#add-account-button').click();

@@ -43,14 +43,20 @@ pnpm check            # all of the above
 
 ## Run the portal
 
-Against the emulators (no Firebase project needed):
+Against the emulators (no Firebase project needed). In one terminal, start the Auth and Firestore
+emulators and Vite on http://localhost:5173, with `/api` pointed at the server below:
 
 ```bash
-pnpm --filter @qms/web dev:emulator   # Auth + Firestore emulators, Vite on http://localhost:5173
+QMS_API_PROXY=http://127.0.0.1:8787 pnpm --filter @qms/web dev:emulator
 ```
 
-Start the server in another terminal and point the portal at it
-(`QMS_API_PROXY=http://127.0.0.1:8080 pnpm --filter @qms/web dev:emulator` proxies `/api` to it).
+In a second terminal, once the emulators are running, start the server against them:
+
+```bash
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+  GCLOUD_PROJECT=demo-qms PORT=8787 pnpm --filter @qms/media-api dev
+```
+
 Press **Continue with Google** and pick **Add new account** on the emulator's page: the server sets
 up your account and you land on **Your TVs**. **Add a TV** opens the camera, or lets you type the
 code a TV shows. Staff and operator accounts keep the email form on the sign-in page. Grant a
@@ -99,7 +105,9 @@ handler lives on the portal's own domain. The image therefore proxies `/__/auth/
 `authDomain`, from `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_APP_ID`.
 Leave `VITE_FIREBASE_AUTH_DOMAIN` unset so the app uses the portal's host. The image also proxies
 `/api/` to the server when you set `API_UPSTREAM` (for example `http://qms-media-api:8080`, the
-server's address inside Coolify's network); without it `/api/` answers 503, and you can instead
+server's address inside Coolify's network). That adds the portal's nginx as a second proxy in front of
+the server, so set the server's `TRUST_PROXY_HOPS` to `2`, or its per-address pairing limit counts every
+customer as one address. Without `API_UPSTREAM` `/api/` answers 503, and you can instead
 route `/api` in Coolify's proxy as described under media-api.
 
 In Google Cloud's OAuth client for the Firebase project, add

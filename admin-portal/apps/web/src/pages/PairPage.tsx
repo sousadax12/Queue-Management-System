@@ -26,7 +26,10 @@ export function PairPage() {
   return (
     <Stack maw={480}>
       <Title order={2}>Add a TV</Title>
-      {mode === 'scan' && state.status !== 'pairing' && (
+      {/* The camera stays on the TV's code, so a refused scan stops the scanner until the person
+          presses Scan again; a fresh scanner would send the same code again at once. */}
+      {mode === 'scan' && state.status === 'failed' && <Button onClick={reset}>Scan again</Button>}
+      {mode === 'scan' && state.status === 'idle' && (
         <>
           <Text size="sm" c="dimmed">
             Point the camera at the code on the TV.
@@ -42,10 +45,12 @@ export function PairPage() {
               setMode('type');
             }}
           />
-          <Button variant="default" onClick={showTyping}>
-            Type it instead
-          </Button>
         </>
+      )}
+      {mode === 'scan' && state.status !== 'pairing' && (
+        <Button variant="default" onClick={showTyping}>
+          Type it instead
+        </Button>
       )}
       {state.status === 'pairing' && (
         <Alert variant="light" color="blue" icon={<Loader size="xs" />}>

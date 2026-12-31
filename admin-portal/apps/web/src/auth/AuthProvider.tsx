@@ -94,8 +94,22 @@ export function AuthProvider({
                 });
                 return;
               }
-              // Fires onIdTokenChanged again, now with the new role in the token.
-              await user.getIdToken(true);
+              try {
+                // Fires onIdTokenChanged again, now with the new role in the token.
+                await user.getIdToken(true);
+              } catch {
+                // Setup itself worked (it is safe to repeat), so Check again may run it again.
+                setupTried.current.delete(user.uid);
+                if (gen !== generation.current) return;
+                setState({
+                  status: 'signedIn',
+                  user: who,
+                  access: {
+                    kind: 'setupFailed',
+                    message: 'Your account is ready, but signing in again failed. Try again.',
+                  },
+                });
+              }
               return;
             }
             setState({ status: 'signedIn', user: who, access: resolveAccess(token.claims) });

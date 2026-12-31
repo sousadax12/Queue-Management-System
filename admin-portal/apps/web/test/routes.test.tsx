@@ -67,6 +67,30 @@ describe('route guard', () => {
     expect(acts.refresh).toHaveBeenCalled();
   });
 
+  it('keeps a site manager on the dashboard, and off the pages that add TVs', async () => {
+    const manager = signedIn({
+      kind: 'staff',
+      claims: { role: 'manager', org: 'org_a', sites: ['site_1'] },
+    });
+    const { router } = renderAt('/pair', manager);
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it("says why a new customer's account could not be set up, and offers to try again", async () => {
+    const { acts } = renderAt(
+      '/',
+      signedIn({ kind: 'setupFailed', message: 'This account has 3 TVs already.' }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Account setup failed' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('This account has 3 TVs already.')).toBeInTheDocument();
+    expect(screen.queryByText(/Ask an admin/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(acts.refresh).toHaveBeenCalled();
+  });
+
   it('asks a password user to verify their email first', async () => {
     const { router } = renderAt('/', signedIn({ kind: 'unverified' }));
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();

@@ -1,6 +1,6 @@
 /**
- * Task: Your TVs shows each box's name, online state and last seen. The contract says a box
- * reports every heartbeatSec and is offline after 2.5 missed beats (deviceInfoSchema).
+ * Your TVs shows each box's name, online state and last seen. The contract says a box reports
+ * every heartbeatSec and is offline after 2.5 missed beats (deviceInfoSchema).
  */
 import { Timestamp } from 'firebase/firestore';
 import { describe, expect, it } from 'vitest';

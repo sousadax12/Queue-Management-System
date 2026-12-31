@@ -17,7 +17,8 @@ export function usePairing() {
 
   const pair = async (text: string) => {
     if (inFlight.current) return;
-    const code = parsePairingQr(text);
+    // The TV shows its code split 3+3, so a typed code may hold a space.
+    const code = parsePairingQr(text.replace(/\s+/g, ''));
     if (code === null) {
       setState({
         status: 'failed',

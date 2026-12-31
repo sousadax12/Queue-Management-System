@@ -1,7 +1,7 @@
 /**
- * The captain's ask: a customer signs in with Google and adds a TV by pointing the portal's camera
- * at the QR code on it. Plus the task's other routes: typing a code, the phone's own camera link,
- * the TV list and Remove, and the camera staying on one route.
+ * A customer signs in with Google and adds a TV by pointing the portal's camera at the QR code on
+ * it, or by typing its code. Also covers the TV list with Remove, a refused scan, and the camera
+ * staying on one route.
  */
 import { expect, test } from '@playwright/test';
 import { SEEDED_SCAN_CODE } from '../playwright.config';
@@ -29,6 +29,23 @@ test('scanning the QR code of a TV with the camera adds it to the account', asyn
   const row = page.getByTestId('tv-row');
   await expect(row).toHaveCount(1);
   await expect(row.getByText('Online')).toBeVisible();
+});
+
+test('a refused scan says why once and does not send the same code again', async ({ page }) => {
+  // No box shows the code on the camera, so the server answers 404 for it.
+  await page.goto('/');
+  await signInWithGoogle(page);
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/pair')) sent.push(r.postData() ?? '');
+  });
+  await page.goto('/pair');
+  await expect(page.getByText('No TV is showing that code')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Scan again' })).toBeVisible();
+  // The camera is still on the code; a scanner left running would have sent it again by now.
+  await page.waitForTimeout(3000);
+  expect(sent).toHaveLength(1);
+  await expect(page.getByText('Too many tries')).toHaveCount(0);
 });
 
 test('the camera stops when the person leaves the scan page', async ({ page }) => {
@@ -70,7 +87,10 @@ test('typing a code adds the TV, and a code no TV shows gets a plain message', a
   await page.getByRole('button', { name: 'Add this TV' }).click();
   await expect(page.getByText('No TV is showing that code')).toBeVisible();
 
-  await page.getByLabel('TV code').fill(box.code.toLowerCase());
+  // The TV shows its code as 3+3.
+  await page
+    .getByLabel('TV code')
+    .fill(`${box.code.slice(0, 3)} ${box.code.slice(3)}`.toLowerCase());
   await page.getByRole('button', { name: 'Add this TV' }).click();
   await expect(page.getByRole('heading', { name: 'TV added' })).toBeVisible();
   expect(await deviceOrg(box.uid)).not.toBeNull();

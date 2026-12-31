@@ -45,11 +45,6 @@ export function TvsPage({ orgId }: { orgId: string }) {
           Add a TV
         </Button>
       </Group>
-      {error && (
-        <Alert color="red" variant="light">
-          {error}
-        </Alert>
-      )}
       {tvs.status === 'loading' && <Loader size="sm" aria-label="Loading your TVs" />}
       {tvs.status === 'error' && (
         <Alert color="red" variant="light">
@@ -83,6 +78,7 @@ export function TvsPage({ orgId }: { orgId: string }) {
                 variant="default"
                 size="xs"
                 onClick={() => {
+                  setError(null);
                   setRemoving(tv);
                 }}
               >
@@ -102,6 +98,11 @@ export function TvsPage({ orgId }: { orgId: string }) {
           <Text size="sm">
             {removing?.name} goes back to its pairing screen. You can add it again with a new code.
           </Text>
+          {error && (
+            <Alert color="red" variant="light">
+              {error}
+            </Alert>
+          )}
           <Group justify="flex-end">
             <Button
               variant="default"
