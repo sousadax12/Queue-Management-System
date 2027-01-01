@@ -26,9 +26,8 @@ every box.
   the shop's boxes, so until it is reset it is an admin credential; it is reset once every box
   is paired.
 - **Guards:** `--dry-run`; `--production` for `santos-1b6f6`; a missing org or site, or a site of
-  another org, is refused. An account that admins another org needs `--leave-org`, which also
-  sends that org's TVs back to pairing like `DELETE /api/devices/:uid`.
-- **Order of writes:** TVs, screen, site, org, then claims and mirror, so a failure leaves the
+  another org, is refused, and so is an account that already works for another org.
+- **Order of writes:** screen, site, org, then claims and mirror, so a failure leaves the
   account as it was and the error lists what was written.
 - **Pairing is the documented way a box joins an account:** DEPLOY.md step 8, the operator
   accounts guide and the android-tv README; the shared operator account stays for boxes that

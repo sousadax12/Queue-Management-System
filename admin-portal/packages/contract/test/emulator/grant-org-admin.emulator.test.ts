@@ -18,7 +18,6 @@ const SITE_A = 'site_porto_3fKq';
 const ORG_B = 'org_clinica_K9xP';
 const SITE_B = 'site_lisboa_Wd2e';
 const DEVICE_A = 'tvPortoLeft01uidAAAAAAAAAA';
-const DEVICE_B = 'tvLisboa01uidBBBBBBBBBBBBB';
 const OWNER = 'owner@example.com';
 
 const run = (...extra: string[]) =>
@@ -244,57 +243,21 @@ describe('grant-org-admin (emulator)', () => {
     });
   });
 
-  describe('an account that admins another org', () => {
-    const other = async () => {
-      const uid = await createOwner({ role: 'orgAdmin', org: ORG_A, sites: [] });
-      await db.doc(`devices/${DEVICE_A}`).update({ operatorBox: true, accountName: 'Lojas' });
-      return uid;
-    };
-
-    it('is refused without --leave-org, and its TVs stay paired', async () => {
-      const uid = await other();
+  describe('an account of another org', () => {
+    it.each(['orgAdmin', 'operator'])('is refused as %s, and nothing is written', async (role) => {
+      const uid = await createOwner({
+        role,
+        org: ORG_A,
+        sites: role === 'orgAdmin' ? [] : [SITE_A],
+      });
+      await db.doc(`devices/${DEVICE_A}`).update({ operatorBox: true });
+      const deviceBefore = await get(`devices/${DEVICE_A}`);
       const r = await run();
       expect(r.code).toBe(1);
-      expect(r.stderr).toContain('--leave-org');
-      expect((await auth.getUser(uid)).customClaims).toMatchObject({ org: ORG_A });
-      expect((await get(`devices/${DEVICE_A}`))?.orgId).toBe(ORG_A);
-    });
-
-    it("with --leave-org moves it and sends only the old org's TVs back to pairing", async () => {
-      const uid = await other();
-      await db.doc(`sites/${SITE_A}/screens/scr_${DEVICE_A}`).set({ orgId: ORG_A });
-      const deviceBBefore = await get(`devices/${DEVICE_B}`);
-      const r = await run('--leave-org');
-      expect(r.stderr).toBe('');
-      expect(r.code).toBe(0);
-      expect((await auth.getUser(uid)).customClaims).toEqual({
-        role: 'orgAdmin',
-        org: ORG_B,
-        sites: [],
-      });
-
-      // The same unassigned state DELETE /api/devices/:uid leaves, screen of the box removed.
-      expect(await get(`devices/${DEVICE_A}`)).toMatchObject({
-        orgId: null,
-        siteId: null,
-        screenId: null,
-        name: null,
-        identifyUntil: null,
-        updatedBy: 'script:grant-org-admin',
-      });
-      expect(await get(`devices/${DEVICE_A}`)).not.toHaveProperty('operatorBox');
-      expect(await get(`devices/${DEVICE_A}`)).not.toHaveProperty('accountName');
-      expect(await get(`sites/${SITE_A}/screens/scr_${DEVICE_A}`)).toBeUndefined();
-      expect(await get(`devices/${DEVICE_B}`)).toEqual(deviceBBefore);
-      expect((await get(`orgs/${ORG_A}`))?.name).toBe('Lojas Exemplo');
-    });
-
-    it('--dry-run with --leave-org lists the TVs and leaves them paired', async () => {
-      await other();
-      const r = await run('--leave-org', '--dry-run');
-      expect(r.code).toBe(0);
-      expect(r.stdout).toContain(`send 1 TV(s) of org ${ORG_A} back to pairing`);
-      expect((await get(`devices/${DEVICE_A}`))?.orgId).toBe(ORG_A);
+      expect(r.stderr).toContain('role_conflict');
+      expect((await auth.getUser(uid)).customClaims).toMatchObject({ role, org: ORG_A });
+      expect(await get(`devices/${DEVICE_A}`)).toEqual(deviceBefore);
+      expect(await get(`orgs/${ORG_B}`)).not.toHaveProperty('starterSiteId');
     });
   });
 

@@ -1,5 +1,5 @@
 import type { Auth, UserRecord } from 'firebase-admin/auth';
-import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import type { Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { paths } from '../collections.js';
 import { SERVER_TIMESTAMP } from '../encoding.js';
@@ -18,11 +18,6 @@ export interface GrantOrgAdminInput {
   site: string;
   /** Set on the org only when given; otherwise the org's limit stays as it is (none, if unset). */
   maxDevices?: number | undefined;
-  /**
-   * Let an account that already works for another org move to this one. When it admins that
-   * org, that org's TVs go back to their pairing screen, as `DELETE /api/devices/:uid` does.
-   */
-  leaveOrg?: boolean | undefined;
   dryRun?: boolean | undefined;
   /** `updatedBy` on what the script writes. */
   by: string;
@@ -36,8 +31,6 @@ export interface GrantOrgAdminResult {
   claims: CustomClaims;
   /** Each change made, or (on a dry run) that would be made, in the order it is written. */
   steps: string[];
-  /** The org's TVs sent back to pairing (their device uids). */
-  unpairedDevices: string[];
   dryRun: boolean;
 }
 
@@ -113,21 +106,12 @@ export async function grantOrgAdmin(
       `${email} is platformAdmin; this script never demotes it`,
     );
   }
-  const leaving = previousOrg !== null && previousOrg !== org;
-  if (leaving && !input.leaveOrg) {
+  if (previousOrg !== null && previousOrg !== org) {
     throw new GrantError(
       'role_conflict',
-      `${email} is ${previousRole ?? 'a member'} of org ${previousOrg}; moving it to ${org} needs --leave-org` +
-        (previousRole === 'orgAdmin'
-          ? ` (which also sends the TVs of ${previousOrg} back to pairing)`
-          : ''),
+      `${email} is ${previousRole ?? 'a member'} of org ${previousOrg}; this script never moves an account to another org`,
     );
   }
-
-  const devicesToUnpair =
-    leaving && previousRole === 'orgAdmin'
-      ? (await db.collection('devices').where('orgId', '==', previousOrg).get()).docs
-      : [];
 
   const audit = { updatedAt: SERVER_TIMESTAMP, updatedBy: input.by };
   const orgPatch: Record<string, unknown> = {};
@@ -174,11 +158,6 @@ export async function grantOrgAdmin(
   });
 
   const steps: string[] = [];
-  if (devicesToUnpair.length > 0) {
-    steps.push(
-      `send ${devicesToUnpair.length} TV(s) of org ${String(previousOrg)} back to pairing`,
-    );
-  }
   if (needsScreen) {
     steps.push(`create queues_only screen sites/${site}/screens/${screenId}`);
     steps.push(`set defaultScreenId of site ${site} to ${screenId}`);
@@ -196,34 +175,12 @@ export async function grantOrgAdmin(
     previousRole,
     previousOrg,
     claims,
-    unpairedDevices: devicesToUnpair.map((d) => d.id),
     dryRun,
   };
   if (dryRun) return { ...result, steps };
 
   const done: string[] = [];
   try {
-    const unpairedAt = toFirestore(audit) as object;
-    for (const device of devicesToUnpair) {
-      const batch = db.batch();
-      const deviceSite: unknown = device.get('siteId');
-      if (typeof deviceSite === 'string' && deviceSite !== '') {
-        batch.delete(db.doc(paths.screen(deviceSite, `scr_${device.id}`)));
-      }
-      batch.update(device.ref, {
-        orgId: null,
-        siteId: null,
-        screenId: null,
-        name: null,
-        identifyUntil: null,
-        accountName: FieldValue.delete(),
-        operatorBox: FieldValue.delete(),
-        ...unpairedAt,
-      });
-      await batch.commit();
-    }
-    if (devicesToUnpair.length > 0) done.push(steps[0] ?? '');
-
     if (needsScreen) {
       const screen = screenSchema.parse({
         orgId: org,

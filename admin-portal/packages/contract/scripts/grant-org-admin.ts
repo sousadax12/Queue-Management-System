@@ -22,13 +22,11 @@ import {
 
 const USAGE = `Usage:
   grant-org-admin --email <email> --org <orgId> --site <siteId>
-                  [--max-devices <n>] [--leave-org] [--dry-run]
+                  [--max-devices <n>] [--dry-run]
                   [--project <id> [--production]] [--by <who>]
 
   --site         the site new boxes pair into; must belong to --org
   --max-devices  set the org's TV limit; an existing limit is left as it is when omitted
-  --leave-org    allow an account that already works for another org; when it admins that
-                 org, the org's TVs go back to their pairing screen
   --dry-run      validate and report, write nothing`;
 
 async function main(): Promise<number> {
@@ -38,7 +36,6 @@ async function main(): Promise<number> {
       org: { type: 'string' },
       site: { type: 'string' },
       'max-devices': { type: 'string' },
-      'leave-org': { type: 'boolean', default: false },
       'dry-run': { type: 'boolean', default: false },
       project: { type: 'string' },
       production: { type: 'boolean', default: false },
@@ -76,7 +73,6 @@ async function main(): Promise<number> {
       org: values.org,
       site: values.site,
       maxDevices,
-      leaveOrg: values['leave-org'],
       dryRun: values['dry-run'],
       by: values.by,
     });

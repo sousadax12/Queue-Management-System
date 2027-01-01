@@ -133,20 +133,17 @@ still refuse. It is safe to run twice.
 | `--org <orgId>`     | Required. Must exist.                                            |
 | `--site <siteId>`   | Required. Must belong to `--org`; new boxes pair into it.        |
 | `--max-devices <n>` | Set the org's TV limit. Omitted: the limit is left as it is.     |
-| `--leave-org`       | Allow an account that already works for another org; see below.  |
 | `--dry-run`         | Check everything, print the steps, write nothing.                |
 | `--project <id>`    | A real project. Without it the CLI targets the emulators.        |
 | `--production`      | Also required for the production project (`santos-1b6f6`).       |
 | `--by <who>`        | `updatedBy` on what it writes. Default `script:grant-org-admin`. |
 
-It refuses a missing account, org or site, a site of another org, and a platform admin. An
-account that already works for **another org** needs `--leave-org`. When that account admins the
-other org, the flag also sends every TV of that org back to its pairing screen, as
-`DELETE /api/devices/:uid` does for one TV (the box's own screen is removed too), because those
-TVs would otherwise stay in an org nobody administers. The dry run lists them.
+It refuses a missing account, org or site, a site of another org, a platform admin, and an
+account that already works for another org (it never moves an account between orgs; change that
+by hand in the Firebase console).
 
-Everything is checked before anything is written. The writes run in this order: the TVs, the
-screen, the site, the org, then the claims and the mirror. If one fails, the error lists what
+Everything is checked before anything is written. The writes run in this order: the screen, the
+site, the org, then the claims and the mirror. If one fails, the error lists what
 was already written; run it again to finish. The new admin picks up the role when they sign out
 and in again. Then pair each box as above.
 
@@ -155,7 +152,7 @@ and in again. Then pair each box as above.
 - `admin-portal/packages/contract/test/emulator/grant-operator.emulator.test.ts`: the CLI and
   its checks, on the Auth and Firestore emulators.
 - `admin-portal/packages/contract/test/emulator/grant-org-admin.emulator.test.ts`:
-  `grant-org-admin`: each write, each refusal, the dry run, `--leave-org` and a failure partway.
+  `grant-org-admin`: each write, each refusal, the dry run and a failure partway.
 - `admin-portal/packages/rules-tests/test/operator-account.test.ts`: an account the CLI creates
   signs in through the web SDK and runs the operator queue query against the real
   `firestore.rules`. It can advance its own site's queues and is denied another site's or
