@@ -56,6 +56,11 @@ test('an admin invites a manager, who sees the same TVs and queues until removed
 
   // A first sign-in with Google on the link offers the invitation, and Accept switches to it.
   await chooseGoogleAccount(other, manager);
+  await expect(other.getByRole('button', { name: 'Accept' })).toBeVisible();
+  // Signing in elsewhere in the portal lists the waiting invitation instead of an account of their own.
+  await other.goto('/');
+  await expect(other.getByRole('heading', { name: 'You have been invited' })).toBeVisible();
+  await other.goto(link);
   await other.getByRole('button', { name: 'Accept' }).click();
   await expect(other.getByRole('heading', { name: 'Your TVs' })).toBeVisible();
   await expect(other.getByTestId('tv-row')).toHaveCount(1);
@@ -188,6 +193,11 @@ test('an invited address sets a password on the link, and another address is ref
   await expect(other.getByText(/We sent a verification link/)).toBeVisible();
   await verifyEmail(invited);
   await other.getByRole('button', { name: "I've verified" }).click();
+  await expect(other.getByRole('button', { name: 'Accept' })).toBeVisible();
+  // A verified password sign-in with no role is offered the invitation too.
+  await other.goto('/');
+  await expect(other.getByRole('heading', { name: 'You have been invited' })).toBeVisible();
+  await other.goto(link);
   await other.getByRole('button', { name: 'Accept' }).click();
   await expect(other.getByRole('heading', { name: 'Your TVs' })).toBeVisible();
   await expect(other.getByTestId('tv-row')).toHaveCount(1);

@@ -20,7 +20,7 @@ TVs and queues on establishments and people on establishments.
 - **People are new.** A membership, `members/{orgId}_{uid}`, is a person's role in an account. An
   invite, `invites/{id}`, asks an email to take one.
 - **Two roles to invite.** Admin is today's `orgAdmin`: TVs, queues, renaming and people. Manager is
-  the existing `manager` role for the establishment: TVs, queues and renaming, without people.
+  the existing `manager` role for the establishment: TVs and queues, without renaming or people.
   Operators stay box sign-ins and only come from the backfill and the grant scripts. The inviter picks
   Admin or Manager for each invite.
 - **Claims keep their shape.** `{role, org, sites}` describe the membership in use, so the TV apps and
@@ -88,8 +88,9 @@ A first sign-in with a waiting invite gets no account of its own: `POST /api/acc
   account, rename (admins), leave. Switching is `POST /api/me/active` then a token refresh, so the
   claims, and with them every listener, follow. Leaving signs the person out, because the server
   revoked their sessions.
-- **Renaming writes the site and, for an admin, the account's name together.** Each account has one
-  establishment until part 3, and the switcher and the invite page show the account's name.
+- **Only admins rename the establishment,** and the rename writes the site and the account's name
+  together. Each account has one establishment until part 3, and the switcher and the invite page
+  show the account's name, so every name stays in agreement.
 - **`/invite/{id}` is open to anyone with the link.** It names who invites, the establishment and the
   role, then offers Google or a password for the invited address (Firebase sends the verification
   email, which returns to the link). Accept switches to the establishment; a wrong address gets the

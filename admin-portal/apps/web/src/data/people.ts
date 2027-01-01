@@ -2,6 +2,7 @@ import type { Timestamp } from 'firebase/firestore';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import type { InviteRole, MemberRole } from '../api';
+import { ROLE_LABELS } from '../auth/context';
 import { useDb } from './context';
 
 export interface MemberRow {
@@ -93,11 +94,8 @@ export function usePendingInvites(orgId: string): Live<InviteRow> {
   return state;
 }
 
-export const ROLE_NAMES: Record<MemberRole, string> = {
-  orgAdmin: 'Admin',
-  manager: 'Manager',
-  operator: 'Box sign-in',
-};
+/** The names the portal gives the roles, with the box sign-ins People lists apart. */
+export const ROLE_NAMES: Record<MemberRole, string> = { ...ROLE_LABELS, operator: 'Box sign-in' };
 
 export function inviteLink(origin: string, id: string): string {
   return `${origin}/invite/${id}`;

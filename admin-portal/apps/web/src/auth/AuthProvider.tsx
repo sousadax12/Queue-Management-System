@@ -12,11 +12,17 @@ import {
   signOut,
 } from 'firebase/auth';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, createApi } from '../api';
-import { needsAccountSetup, resolveAccess } from './access';
+import { type Api, ApiError, createApi } from '../api';
+import { type Access, needsAccountSetup, resolveAccess } from './access';
 import { type AuthActions, AuthContext, type AuthState } from './context';
 import { authErrorMessage } from './errors';
 import { browserPrefersRedirectSignIn } from './platform';
+
+/** The invited state when invitations wait for this sign-in, else null. */
+async function invitedAccess(api: Api): Promise<Access | null> {
+  const me = await api.me().catch(() => null);
+  return me && me.invites.length > 0 ? { kind: 'invited', invites: me.invites } : null;
+}
 
 /**
  * Firebase Auth behind the portal's AuthContext. Google signs in by popup on desktop and by
@@ -100,14 +106,10 @@ export function AuthProvider({
                   return;
                 }
                 if (err instanceof ApiError && err.code === 'pending_invite') {
-                  const me = await api.me().catch(() => null);
+                  const invited = await invitedAccess(api);
                   if (gen !== generation.current) return;
-                  if (me && me.invites.length > 0) {
-                    setState({
-                      status: 'signedIn',
-                      user: who,
-                      access: { kind: 'invited', invites: me.invites },
-                    });
+                  if (invited) {
+                    setState({ status: 'signedIn', user: who, access: invited });
                     return;
                   }
                 }
@@ -143,14 +145,10 @@ export function AuthProvider({
             const access = resolveAccess(token.claims);
             if (access.kind === 'noRole' && token.claims.email_verified === true) {
               // A verified person with no role may hold invitations, whichever way they signed in.
-              const me = await api.me().catch(() => null);
+              const invited = await invitedAccess(api);
               if (gen !== generation.current) return;
-              if (me && me.invites.length > 0) {
-                setState({
-                  status: 'signedIn',
-                  user: who,
-                  access: { kind: 'invited', invites: me.invites },
-                });
+              if (invited) {
+                setState({ status: 'signedIn', user: who, access: invited });
                 return;
               }
             }

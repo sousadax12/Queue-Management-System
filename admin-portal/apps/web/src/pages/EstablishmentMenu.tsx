@@ -74,7 +74,7 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
     setBusy(true);
     setError(null);
     try {
-      await renameEstablishment(db, { orgId: claims.org, siteId, uid, admin }, draft.trim());
+      await renameEstablishment(db, { orgId: claims.org, siteId, uid }, draft.trim());
       setDialog(null);
     } catch {
       setError('Could not rename. Try again.');

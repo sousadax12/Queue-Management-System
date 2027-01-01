@@ -25,18 +25,17 @@ export function useEstablishmentName(siteId: string | null): string | null {
 }
 
 /**
- * Renames the establishment. Each account has one for now, and the switcher and the invite page
- * show the account's name, so an admin's rename moves both in one write; a manager's rules reach
- * the site only.
+ * Renames the establishment: admins only. Each account has one for now, and the switcher and the
+ * invite page show the account's name, so the rename moves both in one write.
  */
 export async function renameEstablishment(
   db: Firestore,
-  who: { orgId: string; siteId: string; uid: string; admin: boolean },
+  who: { orgId: string; siteId: string; uid: string },
   name: string,
 ): Promise<void> {
   const audit = { updatedAt: serverTimestamp(), updatedBy: who.uid };
   const batch = writeBatch(db);
   batch.update(doc(db, 'sites', who.siteId), { name, ...audit });
-  if (who.admin) batch.update(doc(db, 'orgs', who.orgId), { name, ...audit });
+  batch.update(doc(db, 'orgs', who.orgId), { name, ...audit });
   await batch.commit();
 }
