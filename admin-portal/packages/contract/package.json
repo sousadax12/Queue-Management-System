@@ -18,7 +18,8 @@
     "backfill:queues": "tsx scripts/backfill-queues.ts",
     "audit:pre-cutover": "tsx scripts/pre-cutover-audit.ts",
     "grant-platform-admin": "tsx scripts/grant-platform-admin.ts",
-    "grant-operator": "tsx scripts/grant-operator.ts"
+    "grant-operator": "tsx scripts/grant-operator.ts",
+    "grant-org-admin": "tsx scripts/grant-org-admin.ts"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

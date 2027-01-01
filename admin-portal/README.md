@@ -303,9 +303,11 @@ FIREBASE_SERVICE_ACCOUNT="$(cat ~/keys/sa.json)" \
 
 ## Create operator accounts
 
-`grant-operator` creates the email/password accounts the operator app signs in with: verified
+A box normally joins an account by pairing in the portal; `grant-operator` creates the
+email/password accounts for boxes that cannot pair, which sign in with: verified
 email, claims `{role: 'operator' | 'manager', org, sites}`, and the `users/{uid}` mirror. Backfill
-the site's queues first. Details, options and the one-account-per-site default are in
+the site's queues first. Details and options, and `pnpm grant-org-admin` (makes an existing account the admin of a
+hand-made org so its boxes can pair), are in
 [`docs/operator-accounts.md`](../docs/operator-accounts.md).
 
 ```bash

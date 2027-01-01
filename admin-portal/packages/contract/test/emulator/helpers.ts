@@ -38,7 +38,8 @@ export async function runScript(
     | 'backfill-queues.ts'
     | 'pre-cutover-audit.ts'
     | 'grant-platform-admin.ts'
-    | 'grant-operator.ts',
+    | 'grant-operator.ts'
+    | 'grant-org-admin.ts',
   args: string[],
   opts: { stdin?: string; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ code: number; stdout: string; stderr: string }> {
