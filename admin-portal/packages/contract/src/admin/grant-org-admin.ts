@@ -115,7 +115,14 @@ export async function grantOrgAdmin(
 
   const audit = { updatedAt: SERVER_TIMESTAMP, updatedBy: input.by };
   const orgPatch: Record<string, unknown> = {};
-  if (orgSnap.get('starterSiteId') == null) orgPatch.starterSiteId = site;
+  const starterSite = orgSnap.get('starterSiteId') as string | null | undefined;
+  if (starterSite == null) orgPatch.starterSiteId = site;
+  else if (starterSite !== site) {
+    throw new GrantError(
+      'site_wrong_org',
+      `org ${org} pairs new boxes into site ${starterSite}, not ${site}; pairing would never use ${site}`,
+    );
+  }
   if (maxDevices !== undefined) orgPatch.maxDevices = maxDevices;
   const screenId = starterScreenId(site);
   const needsScreen = siteSnap.get('defaultScreenId') == null;

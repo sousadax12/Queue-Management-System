@@ -75,7 +75,7 @@ describe('grant-org-admin (emulator)', () => {
 
   it('keeps an existing starter site and default screen, and sets maxDevices only when given', async () => {
     await createOwner({ role: 'operator', org: ORG_A, sites: [SITE_A] });
-    await db.doc(`orgs/${ORG_A}`).update({ starterSiteId: 'site_other' });
+    await db.doc(`orgs/${ORG_A}`).update({ starterSiteId: SITE_A });
     const screensBefore = (await db.collection(`sites/${SITE_A}/screens`).get()).size;
     const r = await runScript('grant-org-admin.ts', [
       '--email',
@@ -89,7 +89,7 @@ describe('grant-org-admin (emulator)', () => {
     ]);
     expect(r.code).toBe(0);
     const org = await get(`orgs/${ORG_A}`);
-    expect(org?.starterSiteId).toBe('site_other');
+    expect(org?.starterSiteId).toBe(SITE_A);
     expect(org?.maxDevices).toBe(7);
     expect((await get(`sites/${SITE_A}`))?.defaultScreenId).toBe('scr_lobby_left_Q2mz');
     expect((await db.collection(`sites/${SITE_A}/screens`).get()).size).toBe(screensBefore);
@@ -211,6 +211,17 @@ describe('grant-org-admin (emulator)', () => {
       expect(r.stderr).toContain('bad_doc');
       expect(r.stderr).toContain(`sites/${SITE_B}`);
       await nothingWritten(uid);
+    });
+
+    it("a site that is not the org's starter site, which pairing would never use", async () => {
+      const uid = await createOwner({ role: 'operator', org: ORG_B, sites: [SITE_B] });
+      await db.doc(`orgs/${ORG_B}`).update({ starterSiteId: 'site_other' });
+      const r = await run();
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain('site_other');
+      expect((await auth.getUser(uid)).customClaims).toMatchObject({ role: 'operator' });
+      expect((await get(`sites/${SITE_B}`))?.defaultScreenId).toBeNull();
+      expect((await get(`orgs/${ORG_B}`))?.starterSiteId).toBe('site_other');
     });
 
     it('an account that does not exist', async () => {

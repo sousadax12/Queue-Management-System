@@ -119,7 +119,7 @@ pnpm grant-org-admin --email owner@example.com --org <orgId> --site <siteId> --p
 ```
 
 It sets the claims `{role: orgAdmin, org, sites: []}` (other claims kept) and the `users/{uid}`
-mirror; sets the org's `starterSiteId` to the site when the org has none; and, when the site has
+mirror; sets the org's `starterSiteId` to the site when the org has none (an org whose starter site is another site is refused, since pairing would never use `--site`); and, when the site has
 no `defaultScreenId`, creates a `queues_only` screen like the sign-up starter screen and points
 the site at it. It changes `maxDevices` only when you pass `--max-devices <n>` (an org without one has no limit),
 and it never touches queues or other accounts. Like `grant-operator`, it marks the account's
