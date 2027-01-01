@@ -27,14 +27,28 @@ const isYoutube = (url: URL) => {
   return host === 'youtube.com' || host.endsWith('.youtube.com');
 };
 
+const isYoutuBe = (url: URL) => {
+  const host = url.hostname.toLowerCase();
+  return host === 'youtu.be' || host.endsWith('.youtu.be');
+};
+
+/** Not `URL.canParse`: the portal's build targets browsers that lack it. */
+function parseUrl(raw: string): URL | null {
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Shorts, embed and live links carry the id in the path, which TVs already out there do not
  * read: they get the `watch?v=` link they do. Any other link comes back trimmed and unchanged.
  */
 export function rewriteVideoLink(raw: string): string {
   const trimmed = raw.trim();
-  if (!URL.canParse(trimmed)) return trimmed;
-  const url = new URL(trimmed);
+  const url = parseUrl(trimmed);
+  if (!url) return trimmed;
   const id = isYoutube(url) ? WRAPPED_ID.exec(url.pathname)?.[1] : undefined;
   // `embed/videoseries` is an embedded playlist and happens to be 11 characters long.
   if (!id || id === 'videoseries' || !YOUTUBE_ID.test(id)) return trimmed;
@@ -52,12 +66,14 @@ export type VideoCheck =
 export function checkVideoLink(raw: string): VideoCheck {
   const url = rewriteVideoLink(raw);
   if (url === '') return { ok: true, url, kind: 'none' };
-  if (URL.canParse(url)) {
-    const parsed = new URL(url);
-    // A mix with a video of its own classifies as that video; the TV would play it alone.
-    if (isYoutube(parsed) && parsed.searchParams.get('list')?.startsWith('RD')) {
-      return { ok: false, reason: MIX_REFUSAL };
-    }
+  const parsed = parseUrl(url);
+  // A mix with a video of its own classifies as that video; the TV would play it alone.
+  if (
+    parsed &&
+    (isYoutube(parsed) || isYoutuBe(parsed)) &&
+    parsed.searchParams.get('list')?.startsWith('RD')
+  ) {
+    return { ok: false, reason: MIX_REFUSAL };
   }
   const cls = classifyVideoUrl(url);
   switch (cls) {

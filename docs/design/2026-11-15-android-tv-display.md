@@ -594,7 +594,7 @@ Each milestone is one PR. Once M2 lands, M3–M4 and M5 can run in parallel. The
    - Does the portal transcode to the baseline H.264 rendition, or reject non-conforming files? Owned by #2. Its accepted design rejects first, then transcodes out-of-spec video before the pilot.
    - Can the URLs be public and content-addressed, or must they be **signed**? Signed URLs need a URL-minting function, and the TV needs a resolver. Owned by #2. Its accepted design uses public, content-addressed URLs, so no resolver is needed.
 4. **Firestore plan and cost.** Every queue change costs one read per TV listening to it. With N sites × M boxes, is Spark enough, or do we move to Blaze? **Answered: stay on Spark.** The TV follows C5 (600 s heartbeat, no per-item status writes). Reads still grow with queue changes × boxes per site, plus the rules' `get()` of the device doc. If those reads become material, C7 (TV scoping by claim) is the contingency.
-5. **YouTube.** Do current screens use YouTube URLs? Is it OK to drop it (no offline playback, caching not allowed)?
+5. **YouTube.** Do current screens use YouTube URLs? Is it OK to drop it (no offline playback, caching not allowed)? **Answered: keep YouTube**, played on repeat with no offline playback and no caching, and video files with a cache; see [queue videos](2027-01-01-queue-videos.md).
 6. **Chime.** Every queue on the screen or only some? A sound per queue? Spoken announcements (TTS) later?
 7. **Ticker and clock.** Is one feed per site OK, with `rtp.pt` as the default? Static text messages too? Should the clock show the date (Flutter formats one but hides it)?
 8. **Portrait screens.** Are any displays mounted vertically? That would need root rotation and portrait templates.

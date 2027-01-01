@@ -177,19 +177,18 @@ function Queues({ orgId }: { orgId: string }) {
                 <Glyph codePoint={q.icon} />
               </div>
               <div style={{ minWidth: 0 }}>
-                <Text fw={600} truncate>
-                  {q.name}
-                </Text>
+                <Group gap="xs" wrap="nowrap">
+                  <Text fw={600} truncate>
+                    {q.name}
+                  </Text>
+                  {q.videoURL.trim() !== '' && (
+                    <span role="img" aria-label="Has a video" title="Has a video">
+                      <Glyph codePoint={0xf03d} />
+                    </span>
+                  )}
+                </Group>
                 <Text size="sm" c="dimmed">
                   {q.sound ? 'Sound on' : 'Sound off'}
-                  {q.videoURL.trim() !== '' && (
-                    <>
-                      {' · '}
-                      <span role="img" aria-label="Has a video" title="Has a video">
-                        <Glyph codePoint={0xf03d} />
-                      </span>
-                    </>
-                  )}
                 </Text>
               </div>
             </Group>
@@ -516,36 +515,6 @@ function QueueModal({
               />
             )}
           />
-          <div>
-            <Text size="sm" fw={500} mb={4}>
-              Video
-            </Text>
-            <TextInput
-              aria-label="Video link"
-              placeholder="https://www.youtube.com/watch?v=..."
-              description={videoLabel ?? 'Leave empty for no video.'}
-              error={errors.videoURL?.message}
-              {...form.register('videoURL')}
-            />
-            <Controller
-              control={form.control}
-              name="videoSound"
-              render={({ field }) => (
-                <Switch
-                  mt="xs"
-                  label="Video sound"
-                  description="Off by default. Video files play their sound when on. YouTube plays muted on operator TVs."
-                  checked={field.value}
-                  onChange={(e) => {
-                    field.onChange(e.currentTarget.checked);
-                  }}
-                />
-              )}
-            />
-            <Text size="xs" c="dimmed" mt="xs">
-              Use videos you own or may show in public. YouTube needs the internet and can show ads.
-            </Text>
-          </div>
           <QueueTile
             name={name.trim()}
             icon={icon}
@@ -567,6 +536,39 @@ function QueueModal({
               </Button>
             </Group>
           )}
+          <div>
+            <Text size="sm" fw={500} mb={4}>
+              Video
+            </Text>
+            <TextInput
+              aria-label="Video link"
+              placeholder="https://www.youtube.com/watch?v=..."
+              description={videoLabel ?? 'Leave empty for no video.'}
+              inputWrapperOrder={['label', 'input', 'description', 'error']}
+              error={errors.videoURL?.message}
+              {...form.register('videoURL')}
+            />
+            {videoURL.trim() !== '' && (
+              <Controller
+                control={form.control}
+                name="videoSound"
+                render={({ field }) => (
+                  <Switch
+                    mt="xs"
+                    label="Video sound"
+                    description="Video files play their sound when on. YouTube plays muted on operator TVs."
+                    checked={field.value}
+                    onChange={(e) => {
+                      field.onChange(e.currentTarget.checked);
+                    }}
+                  />
+                )}
+              />
+            )}
+            <Text size="xs" c="dimmed" mt="xs">
+              Use videos you own or may show in public. YouTube needs the internet and can show ads.
+            </Text>
+          </div>
           {error && (
             <Alert color="red" variant="light">
               {error}

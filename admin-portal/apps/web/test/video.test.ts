@@ -1,5 +1,5 @@
 /**
- * The queue form's Video link accepts what TVs play (QUMS-52 piece 1): the contract's
+ * The queue form's Video link accepts what TVs play (issue #80): the contract's
  * classifyVideoUrl decides, and Shorts, embed and live links are rewritten for TVs already out.
  */
 import { describe, expect, it } from 'vitest';
@@ -53,6 +53,7 @@ describe('checkVideoLink', () => {
     ['http://cdn.example.com/loop.mp4', 'http://'],
     ['https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ', 'mix'],
     [`${WATCH}&list=RDdQw4w9WgXcQ`, 'mix'],
+    ['https://youtu.be/dQw4w9WgXcQ?list=RDdQw4w9WgXcQ', 'mix'],
     ['loop.mp4', 'not a web link'],
     ['https://www.youtube.com/watch?v=short', 'no video or playlist id'],
     ['https://youtu.be/', 'no video or playlist id'],
