@@ -2,6 +2,13 @@ package pro.joaosousa.queuedisplay.operator.ui
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -86,16 +93,40 @@ class HomeScreenshotTest {
         )
     }
 
+    // A box stalls while its form already holds focus, so compose on Starting and let the button take focus.
     @Test
-    fun loginStalledPairing() = captureScreen("login_stalled") {
-        LoginScreen(
-            signingIn = false,
-            failure = null,
-            onSubmit = { _, _ -> },
-            onDismissFailure = {},
-            pairing = PairingState.Stalled,
-            portalUrl = "https://qms.sousadax.cloud",
-        )
+    fun loginStalledPairing1920() = captureStalledLogin("1920x1080")
+
+    @Test
+    fun loginStalledPairing1280() = captureStalledLogin("1280x720")
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun captureStalledLogin(size: String) {
+        RuntimeEnvironment.setQualifiers(SIZES.getValue(size))
+        val pairing = mutableStateOf<PairingState>(PairingState.Starting)
+        composeRule.setContent {
+            // A remote's keys put the box in keyboard mode, the only mode where a button takes focus.
+            val inputMode = LocalInputModeManager.current
+            SideEffect { inputMode.requestInputMode(InputMode.Keyboard) }
+            OperatorTheme {
+                Surface(modifier = Modifier.fillMaxSize(), shape = RectangleShape) {
+                    LoginScreen(
+                        signingIn = false,
+                        failure = null,
+                        onSubmit = { _, _ -> },
+                        onDismissFailure = {},
+                        pairing = pairing.value,
+                        portalUrl = "https://qms.sousadax.cloud",
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { pairing.value = PairingState.Stalled }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(TestTags.PAIRING_RENEW).assertIsFocused()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/login_stalled_$size.png")
     }
 
     @Test
@@ -133,7 +164,7 @@ class HomeScreenshotTest {
     fun tickerHidden() = capture("ticker_hidden", listOf(BALCAO, CONSULTAS), emptyList())
 
     private companion object {
-        val SIZES = listOf(
+        val SIZES = mapOf(
             "1920x1080" to "w960dp-h540dp-land-xhdpi",
             "1280x720" to "w1280dp-h720dp-land-mdpi",
         )
