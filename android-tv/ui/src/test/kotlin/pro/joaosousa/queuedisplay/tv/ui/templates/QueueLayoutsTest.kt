@@ -2,6 +2,7 @@ package pro.joaosousa.queuedisplay.tv.ui.templates
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -16,20 +17,26 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
 import pro.joaosousa.queuedisplay.tv.domain.model.Queue
 import pro.joaosousa.queuedisplay.tv.domain.model.QueuesZone
 import pro.joaosousa.queuedisplay.tv.domain.model.TemplateId
 import pro.joaosousa.queuedisplay.tv.ui.theme.QueueDisplayTheme
 import pro.joaosousa.queuedisplay.tv.ui.zones.ZoneTags
 
-/** What each queue layout shows, from the approved QUMS-35 plan (piece 2) and QUMS-31 (every queue on a display TV). */
+/** What each queue layout shows: every queue of the site on a default-screen TV, and the approved layouts plan. */
+// Native graphics measure real glyphs; the default mode gives every text a 1 dp width.
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class QueueLayoutsTest {
 
     @get:Rule
@@ -41,10 +48,11 @@ class QueueLayoutsTest {
         featured: String? = null,
         safeArea: Int = 0,
         ids: List<String>? = null,
+        qualifiers: String = "w1280dp-h720dp-land-mdpi",
     ) {
         val content = TemplateContent(queues, QueuesZone(ids, chime = true, featuredQueueId = featured), safeArea)
         if (shown.value == null) {
-            RuntimeEnvironment.setQualifiers("w1280dp-h720dp-land-mdpi")
+            RuntimeEnvironment.setQualifiers(qualifiers)
             composeRule.setContent {
                 QueueDisplayTheme { shown.value?.let { (t, c) -> ScreenTemplates.forId(t).content(c, Modifier) } }
             }
@@ -172,5 +180,58 @@ class QueueLayoutsTest {
             show(it.id, emptyList())
             composeRule.onAllNodesWithTag(ZoneTags.NO_QUEUES).assertCountEquals(1)
         }
+    }
+
+    // "Atendimento geral" wraps to two lines in a 1080p TV's (960x540 dp) single queue, and cut the number in half.
+    private val wrappingName = "Atendimento geral"
+    private val tv1080p = "w960dp-h540dp-land-xhdpi"
+
+    private fun layoutOf(node: SemanticsNodeInteraction): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single()
+    }
+
+    // A number squeezed by a full tile is laid out in a box shorter than its glyphs: it overflows.
+    private fun assertNumberWhole(number: String, within: SemanticsNodeInteraction) {
+        assertTrue("the number $number is cut", !layoutOf(within).hasVisualOverflow)
+    }
+
+    private fun assertNumberInsideSpotlight(number: Int) = assertNumberWhole(
+        number.toString(),
+        composeRule.onNode(hasText(number.toString()) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))),
+    )
+
+    @Test
+    fun `a name that wraps to two lines leaves the number whole inside the single queue`() {
+        show(TemplateId.SINGLE_QUEUE, SampleQueues.numbered(1).map { it.copy(name = wrappingName, number = 12) }, qualifiers = tv1080p)
+        assertNumberInsideSpotlight(12)
+    }
+
+    @Test
+    fun `a wrapping name leaves the number whole in the featured spotlights and the grid`() {
+        val queues = SampleQueues.numbered(4).mapIndexed { i, q -> if (i == 0) q.copy(name = wrappingName, number = 12) else q }
+        listOf(TemplateId.FEATURED_TOP, TemplateId.FEATURED_SIDE).forEach {
+            show(it, queues, featured = "n_01", qualifiers = tv1080p)
+            assertNumberInsideSpotlight(12)
+        }
+        show(TemplateId.QUEUES_ONLY, queues, qualifiers = tv1080p)
+        assertNumberWhole("12", composeRule.onNodeWithText("12"))
+    }
+
+    @Test
+    fun `board columns start at the same top with an odd count, and names start in one line`() {
+        val icons = listOf(0xf007, 0xf0f8, 0xf0f1)
+        show(TemplateId.QUEUES_BOARD, SampleQueues.numbered(9).mapIndexed { i, q -> q.copy(icon = icons[i % 3]) })
+        fun bounds(n: Int) = composeRule.onNodeWithText(name(n)).getUnclippedBoundsInRoot()
+        assertEquals(bounds(1).top, bounds(6).top)
+        assertEquals(bounds(1).left, bounds(2).left)
+        assertEquals(bounds(1).left, bounds(3).left)
+    }
+
+    @Test
+    fun `a long name on a board row shrinks and wraps whole instead of ending in an ellipsis`() {
+        show(TemplateId.FEATURED_SIDE, SampleQueues.numbered(3).mapIndexed { i, q -> if (i == 2) q.copy(name = "Urgência e cuidados continuados") else q })
+        assertTrue("the name is cut", !layoutOf(composeRule.onNodeWithText("Urgência e cuidados continuados")).hasVisualOverflow)
     }
 }

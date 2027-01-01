@@ -35,6 +35,7 @@ import pro.joaosousa.queuedisplay.tv.domain.model.Queue
 import pro.joaosousa.queuedisplay.tv.domain.model.pages
 import pro.joaosousa.queuedisplay.tv.ui.zones.QueueIcon
 import pro.joaosousa.queuedisplay.tv.ui.zones.QueueTile
+import pro.joaosousa.queuedisplay.tv.ui.zones.WholeWordsAutoSize
 import pro.joaosousa.queuedisplay.tv.ui.zones.ZoneTags
 
 /** How long a page of queues stays before the next one turns in. */
@@ -51,9 +52,10 @@ private const val BOARD_SINGLE_COLUMN_MAX = 6
 /** The share of the width (beside) or height (above) the spotlight queue takes. */
 private const val SPOTLIGHT_SHARE = 0.64f
 
-// The size a QueueTile has at scale 1, in dp: a tile is scaled to fit its cell from it.
+// The size a QueueTile has at scale 1, in dp, with a name that wraps to two lines: a tile is scaled to
+// fit its cell from it, so a wrapped name never pushes the number out of the tile.
 private const val TILE_WIDTH = 280f
-private const val TILE_HEIGHT = 180f
+private const val TILE_HEIGHT = 240f
 
 /** Every queue as an equal tile, 24 to a page. */
 @Composable
@@ -87,10 +89,13 @@ internal fun QueueBoard(content: TemplateContent, modifier: Modifier = Modifier)
         val rowHeight = minOf((height - gap * (rows - 1)) / rows, (height - gap * (BOARD_SINGLE_COLUMN_MAX - 1)) / BOARD_SINGLE_COLUMN_MAX)
         val columnWidth = (width - gap * (columns - 1)) / columns
         Paged(queues, BOARD_PAGE_SIZE) { page ->
-            Row(Modifier.fillMaxSize(), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
-                page.chunked(rows).forEach { column ->
-                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                        column.forEach { BoardRow(it, columnWidth, rowHeight) }
+            // Columns start at the same top, so an odd count leaves the last slot of the right one empty.
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Top) {
+                    page.chunked(rows).forEach { column ->
+                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                            column.forEach { BoardRow(it, columnWidth, rowHeight) }
+                        }
                     }
                 }
             }
@@ -212,17 +217,22 @@ private fun Tile(queue: Queue, width: Dp, height: Dp, modifier: Modifier = Modif
 @Composable
 private fun BoardRow(queue: Queue, width: Dp, height: Dp) {
     val foreground = Color(queue.foregroundColor.toInt())
+    val nameSize = remember(height) { boardNameSize(height) }
     Row(
-        modifier = Modifier.size(width, height).background(Color(queue.backgroundColor.toInt())).padding(horizontal = height * 0.4f),
-        horizontalArrangement = Arrangement.spacedBy(height * 0.3f),
+        modifier = Modifier.size(width, height).background(Color(queue.backgroundColor.toInt())).padding(horizontal = height * 0.3f),
+        horizontalArrangement = Arrangement.spacedBy(height * 0.2f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QueueIcon(codePoint = queue.icon, color = foreground, size = (height.value * 0.5f).sp)
+        // A slot of one width for every icon, so the names start in a line.
+        Box(Modifier.size(height * 0.6f), Alignment.Center) {
+            QueueIcon(codePoint = queue.icon, color = foreground, size = (height.value * 0.5f).sp)
+        }
         BasicText(
             text = queue.name,
-            style = TextStyle(color = foreground, fontSize = (height.value * 0.42f).sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
+            style = TextStyle(color = foreground, fontWeight = FontWeight.Bold),
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            autoSize = nameSize,
             modifier = Modifier.weight(1f),
         )
         BasicText(
@@ -231,6 +241,14 @@ private fun BoardRow(queue: Queue, width: Dp, height: Dp) {
         )
     }
 }
+
+/** A row's name, as a tile's: the largest size on one line, else wrapping between whole words, down to two lines in the row. */
+private fun boardNameSize(height: Dp) = WholeWordsAutoSize(
+    min = (height.value * 0.22f).sp,
+    oneLineMin = (height.value * 0.3f).sp,
+    max = (height.value * 0.42f).sp,
+    step = (height.value / 60f).coerceAtLeast(0.25f).sp,
+)
 
 internal data class GridShape(val columns: Int, val rows: Int)
 

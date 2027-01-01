@@ -83,7 +83,8 @@ export function checkReferences(docs: Readonly<Record<string, unknown>>): string
   for (const [id, { siteId, doc }] of screens) {
     const where = `sites/${siteId}/screens/${id}`;
     siteInOrg(where, siteId, doc.orgId);
-    for (const q of doc.zones.queues?.queueIds ?? []) {
+    const featured = doc.zones.queues?.featuredQueueId;
+    for (const q of [...(doc.zones.queues?.queueIds ?? []), ...(featured ? [featured] : [])]) {
       if (queues.get(q)?.siteId !== siteId)
         problems.push(`${where}: queue ${q} is not in site ${siteId}`);
     }

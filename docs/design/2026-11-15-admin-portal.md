@@ -43,7 +43,7 @@ It is the **main writer** of the Firestore contract in the TV design's "Interfac
 | Media | TV design D4 and "What the TV app assumes about the CDN" | Public HTTPS URLs at content-addressed paths (`/m/<sha256>.<ext>`), immutable bytes, `Range` + `Content-Length`, correct `Content-Type`, progressive MP4. |
 | Media format | TV design "Video and image format guidance" | Every item needs an H.264 High@4.1 ≤ 1080p, CFR, ≤ 10 Mbps, 2 s closed GOP, `faststart`, 8-bit SDR MP4 with AAC-LC 48 kHz audio (or none). Images are JPEG/WebP/PNG, sRGB, ≤ 3840×2160. |
 | Pairing | TV design D7-A | The TV shows a 6-character code. The admin enters it in the portal, which sends it to media-api (`POST /api/pair`); that sets `devices/{uid}.orgId`/`siteId`/`screenId`/`name` and deletes `pairingCodes/{code}` in one transaction. (Changed from a browser transaction when customers could sign up.) |
-| Templates | TV design D6 | A fixed enum: `queues_media`, `fullscreen_media`, `media_ticker_clock`, `queues_only`. |
+| Templates | TV design D6 | A fixed enum: `queues_only`, `queues_board`, `featured_side`, `featured_top`, `single_queue` (drawn by the TV app today), and `queues_media`, `fullscreen_media`, `media_ticker_clock` (listed in `templates.json` once drawn). |
 | Hosting preference | Brief | The user self-hosts on **Coolify**. |
 
 ### What exists today

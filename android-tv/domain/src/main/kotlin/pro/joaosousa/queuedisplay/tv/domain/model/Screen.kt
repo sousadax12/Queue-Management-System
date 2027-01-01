@@ -25,7 +25,7 @@ data class ScreenZones(
 
 data class QueuesZone(
     /**
-     * Queues of the same site, in display order. **Null means every queue of the site**,
+     * Queues of the same site to show; the layouts draw them by name, whatever the list's order. **Null means every queue of the site**,
      * ordered by name (TV invariant 7). It is never replaced by an empty list.
      */
     val queueIds: List<String>?,

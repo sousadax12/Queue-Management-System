@@ -51,6 +51,21 @@ describe('golden fixtures', () => {
     expect(checkReferences(all)).toEqual([]);
   });
 
+  it('reports a featured queue of another site', () => {
+    const path = 'sites/site_lisboa_Wd2e/screens/scr_side_Gk7d';
+    const screen = all[path] as ScreenDoc;
+    const moved = {
+      ...all,
+      [path]: {
+        ...screen,
+        zones: { queues: { ...screen.zones.queues, featuredQueueId: 'q_balcao_a_P4tc' } },
+      },
+    };
+    expect(checkReferences(moved)).toEqual([
+      `${path}: queue q_balcao_a_P4tc is not in site site_lisboa_Wd2e`,
+    ]);
+  });
+
   it('covers what the seed promises: 2 orgs, each with a site, 2 screens, 2 queues and a playlist', () => {
     const orgs = byCollection('orgs').map(([p]) => parseDocPath(p).id);
     expect(orgs).toHaveLength(2);
@@ -96,19 +111,9 @@ describe('golden fixtures', () => {
     }
   });
 
-  it('covers every template, and a featured queue of the screen site', () => {
-    const screens = byCollection('screens');
-    const used = new Set(screens.map(([, d]) => (d as ScreenDoc).template));
+  it('covers every template', () => {
+    const used = new Set(byCollection('screens').map(([, d]) => (d as ScreenDoc).template));
     for (const t of loadTemplates()) expect(used, t.id).toContain(t.id);
-    for (const [path, doc] of screens) {
-      const id = (doc as ScreenDoc).zones.queues?.featuredQueueId;
-      if (id === undefined) continue;
-      const siteId = path.split('/')[1];
-      expect(
-        (byCollection('queues').find(([p]) => p === `queues/${id}`)?.[1] as QueueDoc).siteId,
-        path,
-      ).toBe(siteId);
-    }
   });
 
   it('has Long colours (above Int.MAX) and both int and double numbers', () => {

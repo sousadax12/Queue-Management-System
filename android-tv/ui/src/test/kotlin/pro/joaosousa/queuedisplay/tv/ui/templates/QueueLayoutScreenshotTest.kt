@@ -14,7 +14,7 @@ import pro.joaosousa.queuedisplay.tv.domain.model.QueuesZone
 import pro.joaosousa.queuedisplay.tv.domain.model.TemplateId
 import pro.joaosousa.queuedisplay.tv.ui.theme.QueueDisplayTheme
 
-/** A golden of each queue layout on the two TV sizes, with 1, 4 and 12 queues and one past a page (approved QUMS-35 plan). */
+/** A golden of each queue layout on the two TV sizes, with 1, 4 and 12 queues and one past a page (approved layouts plan). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class QueueLayoutScreenshotTest {
@@ -44,6 +44,10 @@ class QueueLayoutScreenshotTest {
 
     @Test
     fun board() = capture(TemplateId.QUEUES_BOARD, listOf(1, 4, 12, 25))
+
+    // An odd count past six leaves the right column one row short; both columns start at the same top.
+    @Test
+    fun boardOddCount() = capture(TemplateId.QUEUES_BOARD, listOf(9))
 
     @Test
     fun featuredBeside() = capture(TemplateId.FEATURED_SIDE, listOf(1, 4, 12, 25))

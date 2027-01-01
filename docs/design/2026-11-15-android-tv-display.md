@@ -354,7 +354,7 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
 2. **Media metadata in playlist items is a snapshot.** Since renditions are immutable, the portal never needs to fan out changes from `media/{id}` into playlists, except when it **adds** a rendition (it finds the playlists through `mediaIds`, C2). Each item needs at least one rendition with `height ≤ 1080` in the H.264 baseline format.
 3. **Required item fields:** `type` (`video` | `image`), `renditions[]` (non-empty; each with `url`, `sha256`, `sizeBytes`, `mimeType`, `width`, `height`, and `codecs` for video), `durationSec` (required for images; for videos, `null` = play to the end), `durationMs` for videos (used for cache planning and progress). Items with unknown `type` are skipped.
 4. **Playlists are written atomically** (one doc write). The TV switches to a new version only after every item is cached, and keeps playing the old version until then.
-5. **`template` values come from the app's enum** (`queues_only`, `queues_board`, `featured_side`, `featured_top`, `single_queue`, and the media templates `queues_media`, `fullscreen_media`, `media_ticker_clock`). An unknown value, and a template the app does not draw yet, falls back to `queues_only` and reports an error (changed from `queues_media` in [2027-01-01-queue-layouts-and-icons.md](2027-01-01-queue-layouts-and-icons.md)). The portal only offers templates that the box supports, using **`android-tv/contract/templates.json`** (C6), which the app publishes in the repo:
+5. **`template` values come from the app's enum** (`queues_only`, `queues_board`, `featured_side`, `featured_top`, `single_queue`, and the media templates `queues_media`, `fullscreen_media`, `media_ticker_clock`). A missing or unknown value falls back to `queues_only`, reports an error and sets `Screen.templateFallback` (changed from `queues_media` in [2027-01-01-queue-layouts-and-icons.md](2027-01-01-queue-layouts-and-icons.md)). A known template the app does not draw yet (the media ones) is drawn as `queues_only` by the registry, with no report. The portal only offers templates that the box supports, using **`android-tv/contract/templates.json`** (C6), which the app publishes in the repo:
 
    ```json
    [{ "id": "queues_only", "minVersionCode": 1013, "zones": ["queues"] }, …]
@@ -416,10 +416,13 @@ None of C1–C10 breaks an assumption this design relies on, and every TV read p
 
 ### Template architecture
 
+*As built for the queue layouts (see [2027-01-01-queue-layouts-and-icons.md](2027-01-01-queue-layouts-and-icons.md)): `:ui` has a `ScreenTemplates` registry of `ScreenTemplate(id, content)`, each drawing a `TemplateContent` (the site's queues, the screen's queues zone and its safe area); `forId` falls back to `queues_only` for a template it does not draw. A layout holds one piece of state, the page it shows. The slot-based design below is what the media templates will use.*
+
 ```kotlin
 // :domain
 enum class TemplateId(val wire: String) { QUEUES_MEDIA("queues_media"), FULLSCREEN_MEDIA("fullscreen_media"),
-    MEDIA_TICKER_CLOCK("media_ticker_clock"), QUEUES_ONLY("queues_only") }
+    MEDIA_TICKER_CLOCK("media_ticker_clock"), QUEUES_ONLY("queues_only"), QUEUES_BOARD("queues_board"),
+    FEATURED_SIDE("featured_side"), FEATURED_TOP("featured_top"), SINGLE_QUEUE("single_queue") }
 
 data class ScreenConfig(val template: TemplateId, val queues: QueueZoneConfig?, val media: MediaZoneConfig?,
                         val ticker: TickerZoneConfig?, val clock: ClockZoneConfig?, val safeAreaPercent: Int)
@@ -453,18 +456,14 @@ object QueuesMediaTemplate : ScreenTemplate {
 }
 ```
 
-- **Templates only place slots.** They hold no state and do no I/O, so a new template is about 20 lines plus a registry entry plus a screenshot test.
+- **Templates only place slots.** They hold no state beyond what page they show and do no I/O, so a new template is about 20 lines plus a registry entry plus a screenshot test.
 - **Zones own their behaviour.** Each zone gets a state holder fed by repositories:
   - `QueueZone`: tiles plus the chime detector.
   - `MediaZone`: the playlist scheduler, ExoPlayer and Coil.
   - `TickerZone`: RSS fetch and cache plus `basicMarquee`.
   - `ClockZone`: ticks aligned to the minute, using the site's `timeZone`/`locale`.
 - **Zone config merges site defaults with screen overrides.** Ticker feeds and the chime come from the site unless the screen overrides them.
-- **Initial templates:**
-  1. `queues_media`: parity with today's `/home`. This is the default.
-  2. `fullscreen_media`.
-  3. `media_ticker_clock`: the ticker is a bar under the media.
-  4. `queues_only`: a grid of large tiles.
+- **Templates.** Drawn today: `queues_only` (the default, a grid of large tiles), `queues_board`, `featured_side`, `featured_top`, `single_queue`. Planned with media: `queues_media` (parity with today's `/home`), `fullscreen_media`, `media_ticker_clock` (the ticker is a bar under the media).
 - **Queue tiles** draw the Font Awesome Solid code point with the bundled Font Awesome Free 6.x Solid font that matches `font_awesome_flutter` 10.9.1 (`pubspec.lock`). ARGB colours arrive as `Long`, and `Color(value.toInt())` keeps the bit pattern. `foregroundColor` is optional and defaults to white.
 - **Sizing.** A 1080p TV runs at 960×540 dp (xhdpi), and some boxes report 720p at tvdpi. Templates use weights, and text scales with the zone height. `safeAreaPercent` handles TVs that overscan.
 
