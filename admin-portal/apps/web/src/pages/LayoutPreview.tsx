@@ -54,7 +54,36 @@ function Row({ q }: { q: QueueRow }) {
   );
 }
 
-const PER_PAGE = { queues_only: 24, queues_board: 24, featured_side: 8, featured_top: 6 } as const;
+const PER_PAGE = {
+  queues_only: 24,
+  queues_board: 24,
+  featured_side: 8,
+  featured_top: 6,
+  queues_video: 12,
+  video_strip: 6,
+} as const;
+
+/** Stands for the video area, which the TV fills with the spotlight queue's own video. */
+function VideoArea() {
+  return (
+    <div
+      data-testid="layout-preview-video"
+      style={{
+        background: '#343A40',
+        color: '#fff',
+        borderRadius: 4,
+        display: 'grid',
+        placeItems: 'center',
+        fontSize: 10,
+        fontWeight: 700,
+        minWidth: 0,
+        minHeight: 0,
+      }}
+    >
+      ▶ Video
+    </div>
+  );
+}
 
 /**
  * A 16:9 sketch of a layout with the account's own queues, in the TVs' order. It shows the first
@@ -109,7 +138,47 @@ export function LayoutPreview({
     );
   }
 
+  if (template === 'queues_video') {
+    return (
+      <div data-testid="layout-preview" style={{ ...frame, gridTemplateColumns: '1fr 3fr' }}>
+        <div style={{ display: 'grid', gap: 3, alignContent: 'center' }}>
+          {queues.slice(0, PER_PAGE.queues_video).map((q) => (
+            <Row key={q.id} q={q} />
+          ))}
+        </div>
+        <VideoArea />
+      </div>
+    );
+  }
+  if (template === 'video_strip') {
+    const shown = queues.slice(0, PER_PAGE.video_strip);
+    return (
+      <div data-testid="layout-preview" style={{ ...frame, gridTemplateRows: '78fr 22fr' }}>
+        <VideoArea />
+        <div
+          style={{
+            display: 'grid',
+            gap: 3,
+            gridTemplateColumns: `repeat(${Math.max(shown.length, 1)}, 1fr)`,
+          }}
+        >
+          {shown.map((q) => (
+            <Tile key={q.id} q={q} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   if (!spotlight) return <div data-testid="layout-preview" style={frame} />;
+  if (template === 'featured_video') {
+    return (
+      <div data-testid="layout-preview" style={{ ...frame, gridTemplateColumns: '36fr 64fr' }}>
+        <Tile q={spotlight} big />
+        <VideoArea />
+      </div>
+    );
+  }
   if (template === 'single_queue' || others.length === 0) {
     return (
       <div data-testid="layout-preview" style={frame}>

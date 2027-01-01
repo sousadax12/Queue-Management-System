@@ -1,0 +1,74 @@
+/**
+ * Source: queue videos plan (piece 3), a TV whose app draws the video layouts is offered them, and the
+ * Layout window says which queue's video plays.
+ */
+import { expect, test } from '@playwright/test';
+import { deviceData, screenOf, seedBox, signInWithGoogle, starterSiteOf } from './support';
+
+const PLAYLIST = 'https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG';
+
+test('Queues and video says which queue plays, with a link or without one, and saves the spotlight', async ({
+  page,
+}) => {
+  const box = await seedBox(undefined, 1014);
+  await page.goto('/pair/' + box.code);
+  const email = await signInWithGoogle(page);
+  const siteId = await starterSiteOf(email);
+  await page.getByRole('button', { name: 'Add this TV' }).click();
+  await expect(page.getByRole('heading', { name: 'TV added' })).toBeVisible();
+
+  await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
+  await page.getByRole('button', { name: 'Add a queue' }).click();
+  await page.getByLabel('Name').fill('Pharmacy');
+  await page.getByLabel('Video link').fill(PLAYLIST);
+  await page.getByRole('button', { name: 'Add queue' }).click();
+  await expect(page.getByTestId('queue-row')).toHaveCount(2);
+
+  await page.locator('nav').getByRole('link', { name: 'Your TVs' }).click();
+  const row = page.getByTestId('tv-row');
+  await row.getByRole('button', { name: /^Layout of/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Queues and video' }).click();
+  await expect(dialog.getByTestId('layout-preview-video')).toHaveCount(3);
+
+  // Queue 1 has no link: the window says so and points at Queues.
+  await dialog.getByLabel('Spotlight queue').click();
+  await page.getByRole('option', { name: 'Queue 1' }).click();
+  const note = dialog.getByTestId('layout-video-note');
+  await expect(note).toContainText('Queue 1 has no video link');
+  await expect(note.getByRole('link', { name: 'Set it on Queues' })).toBeVisible();
+
+  // Pharmacy has a playlist.
+  await dialog.getByLabel('Spotlight queue').click();
+  await page.getByRole('option', { name: 'Pharmacy' }).click();
+  await expect(note).toContainText(
+    "Pharmacy's video plays: YouTube playlist, in order, then again",
+  );
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row.getByTestId('tv-layout')).toHaveText('Layout: Queues and video');
+
+  const screen = await screenOf(siteId, `scr_${box.uid}`);
+  expect(screen).toMatchObject({
+    template: 'queues_video',
+    zones: { queues: { chime: true, featuredQueueId: expect.any(String) } },
+  });
+  expect((await deviceData(box.uid)).screenId).toBe(`scr_${box.uid}`);
+});
+
+test('a TV on an app before the video layouts is not offered them', async ({ page }) => {
+  const box = await seedBox(undefined, 1013);
+  await page.goto('/pair/' + box.code);
+  await signInWithGoogle(page);
+  await page.getByRole('button', { name: 'Add this TV' }).click();
+  await expect(page.getByRole('heading', { name: 'TV added' })).toBeVisible();
+
+  await page.locator('nav').getByRole('link', { name: 'Your TVs' }).click();
+  await page
+    .getByTestId('tv-row')
+    .getByRole('button', { name: /^Layout of/ })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Featured beside' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Queues and video' })).toHaveCount(0);
+});

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted (2027-01-01). Pieces 1 and 2 built; pieces 3 and 4 not yet.** The owner asked for videos on the
+**Accepted (2027-01-01). Pieces 1, 2 and 3 built; piece 4 not yet.** The owner asked for videos on the
 queue screens: YouTube playlists, or videos that repeat. The epic is
 [#79](https://github.com/sousadax12/Queue-Management-System/issues/79). The work is split into
 pieces because piece 1 helps operator TVs with no app release, while the portal may offer a video
@@ -45,7 +45,7 @@ Read on 2027-01-01 (Portugal version of the terms):
 ## The video layouts
 
 Piece 2 draws these on display TVs (`minVersionCode` 1014 in `android-tv/contract/templates.json`,
-the release that draws them; the portal offers none of them until piece 3).
+the release that draws them; the portal offers them to TVs that report that version, piece 3).
 
 | Template | Drawing |
 | --- | --- |
@@ -105,8 +105,16 @@ no field to pick a mode, so they are not built.
 2. **tv-video-layouts** (`feat(android-tv)`, independent review): the three layouts above, the
    file cache and the YouTube sound switch. Built. Goldens at 1920x1080 and 1280x720 with 1, 4 and 12
    queues, unit tests of the queue choice, a MockWebServer test of the cache and the registry tests.
-3. **layout-video-picker** (`feat(admin-portal)`, independent review): the Layout window offers the
-   video layouts to TVs whose app draws them and says which queue's video plays.
+3. **layout-video-picker** (`feat(admin-portal)`, independent review): built. The Layout window
+   (`LayoutModal`, `data/layouts.ts`) offers the three video layouts to TVs whose
+   `info.appVersionCode` reaches their `minVersionCode` (1014); a test holds the portal's list equal to
+   `android-tv/contract/templates.json`. Each is sketched with the account's real queues and a video
+   placeholder. The spotlight select shows for them, and under it the window says which queue's video
+   plays (the spotlight queue, else the first by name) with its kind, or that the queue has no link,
+   with a link to Queues to set it. Save writes the TV's screen as before (`template`,
+   `zones.queues.featuredQueueId`); there is no new screen field. Unit tests (offered list by app
+   version) and Playwright on the emulators (a spotlight queue with a playlist, one with none, and a
+   TV on 1013 not offered the video layouts).
 4. **upload-plan** (#83): a read-only plan for uploading own video files.
 
 ## Out of scope
