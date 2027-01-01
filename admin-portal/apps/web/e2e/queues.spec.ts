@@ -58,7 +58,7 @@ test('a customer lists, adds, edits, resets and deletes queues, and a TV reads t
 
   await row.getByRole('button', { name: 'Edit Pharmacy' }).click();
   await page.getByLabel('Name').fill('Chemist');
-  await page.getByRole('switch', { name: 'Sound' }).click({ force: true });
+  await page.getByRole('switch', { name: 'Sound', exact: true }).click({ force: true });
   await page.getByRole('button', { name: 'Save' }).click();
   const edited = page.getByTestId('queue-row').filter({ hasText: 'Chemist' });
   await expect(edited).toContainText('Sound off');
@@ -99,4 +99,75 @@ test('a customer searches all icons, picks the tooth and the queue doc holds 0xf
 
   const read = await queuesReadByTv(siteId, orgId);
   expect(read.find((q) => q.name === 'Dentist')?.icon).toBe(62921);
+});
+
+test('a customer sets a playlist, a file and a Shorts link, refuses http, clears it, and a TV reads each', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const email = await signInWithGoogle(page);
+  const siteId = await starterSiteOf(email);
+  const orgId = (await claimsOf(email))?.org as string;
+  const videoOf = async () => {
+    const q = (await queuesReadByTv(siteId, orgId)).find((x) => x.name === 'Lobby');
+    return { videoURL: q?.videoURL, videoVolume: q?.videoVolume };
+  };
+
+  await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
+  await page.getByRole('button', { name: 'Add a queue' }).click();
+  await page.getByLabel('Name').fill('Lobby');
+  await page
+    .getByLabel('Video link')
+    .fill('https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf');
+  await expect(page.getByText('YouTube playlist, in order, then again')).toBeVisible();
+  await page.getByRole('button', { name: 'Add queue' }).click();
+  const row = page.getByTestId('queue-row').filter({ hasText: 'Lobby' });
+  await expect(row.getByRole('img', { name: 'Has a video' })).toBeVisible();
+  expect(await videoOf()).toEqual({
+    videoURL: 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf',
+    videoVolume: 0,
+  });
+
+  // A file link with sound on.
+  await row.getByRole('button', { name: 'Edit Lobby' }).click();
+  await page.getByLabel('Video link').fill('https://cdn.example.com/loop.mp4');
+  await expect(page.getByText('Video file, on repeat')).toBeVisible();
+  await page.getByRole('switch', { name: 'Video sound' }).click({ force: true });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await videoOf()).toEqual({
+    videoURL: 'https://cdn.example.com/loop.mp4',
+    videoVolume: 1,
+  });
+
+  // Links TVs would not play are refused with their reason, and nothing is written.
+  await row.getByRole('button', { name: 'Edit Lobby' }).click();
+  const link = page.getByLabel('Video link');
+  await link.fill('http://cdn.example.com/loop.mp4');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('TVs block http:// links')).toBeVisible();
+  await link.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('YouTube mix')).toBeVisible();
+  await link.fill('loop.mp4');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('not a web link')).toBeVisible();
+  await link.fill('https://www.youtube.com/watch?v=short');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('no video or playlist id')).toBeVisible();
+  expect((await videoOf()).videoURL).toBe('https://cdn.example.com/loop.mp4');
+
+  // A Shorts link is saved as a watch link.
+  await link.fill('https://www.youtube.com/shorts/dQw4w9WgXcQ');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await videoOf()).videoURL).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+
+  // Clearing the link writes an empty videoURL and the glyph goes.
+  await row.getByRole('button', { name: 'Edit Lobby' }).click();
+  await page.getByLabel('Video link').fill('');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row.getByRole('img', { name: 'Has a video' })).toHaveCount(0);
+  expect((await videoOf()).videoURL).toBe('');
 });

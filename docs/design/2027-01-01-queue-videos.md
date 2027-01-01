@@ -1,0 +1,92 @@
+# Design: a video per queue, on repeat or as a YouTube playlist
+
+## Status
+
+**Accepted (2027-01-01). Piece 1 built; pieces 2 to 4 not yet.** The owner asked for videos on the
+queue screens: YouTube playlists, or videos that repeat. The epic is
+[#79](https://github.com/sousadax12/Queue-Management-System/issues/79). The plan has separate
+pieces because piece 1 helps operator TVs with no app release, while the portal may offer a video
+layout only after a TV release draws it.
+
+## Context
+
+- Every queue doc already has `videoURL` and `videoVolume`, kept from the Flutter app, and
+  `firestore.rules` (`validQueue`) already accept both. No rule or contract change is needed.
+- The operator TV at a counter plays the selected queue's link on repeat (`LegacyVideoZone` in the
+  shared `:ui` module). Display TVs draw no video.
+- Until now only a hand edit in Firestore could set a link: the Queues page had no video field.
+- Video stays on the queue, as asked ("por fila"). The 2026-11-15 display design planned
+  per-screen playlists instead; that plan is not built and this replaces it for now.
+
+## Choices
+
+| Question | Choice |
+| --- | --- |
+| Which queue's video a display TV plays | The TV's spotlight queue (`zones.queues.featuredQueueId`) |
+| Layouts with video | `queues_video` (queues in a column on the left quarter, video on the rest), `featured_video` (spotlight large on the left, its video on the right) and `video_strip` (video across the top, a numbers strip below; offered, not recommended) |
+| YouTube sound | A Video sound switch on each queue, off by default, for YouTube too |
+| Uploads of own video files | Plan them now, beside these pieces, on their own plan card |
+| Review | Each of the first three pieces gets a careful review |
+
+## What YouTube allows
+
+Read on 2027-01-01 (Portugal version of the terms):
+
+- The Terms of Service allow the embeddable player but forbid publicly screening videos. A waiting
+  room is a public place, so the form tells the customer to use videos they own or may show in
+  public.
+- The API Developer Policies forbid caching and offline playback, so YouTube is never cached.
+- Required Minimum Functionality allows one autoplaying player per screen, nothing drawn over it,
+  at least 200x200 px, and a `Referer` header (the app already sends one).
+- The WebView already plays without a tap, so sound is feasible; it needs a check on a box.
+- YouTube goes black offline and retries from 10 s up to 5 min. Direct files stream with no disk
+  cache today.
+
+## The video layouts
+
+| Template | Drawing |
+| --- | --- |
+| `queues_video` | Every queue in a column on the left quarter, the video on the rest |
+| `featured_video` | The spotlight queue large on the left, its own video on the right |
+| `video_strip` | The video large across the top, the queue numbers in a strip below (up to 6 before pages turn) |
+
+Each has one video area using `LegacyVideoZone` and nothing drawn over it. A spotlight queue with
+no link shows its number large instead. Video files get a Media3 cache keyed by URL (up to 1 GB),
+so they play offline after one full play. YouTube is unmuted when the queue's switch is on.
+
+## Contract
+
+- `videoURL` (`''` = no video) and `videoVolume` (1 or 0) of `queues/{id}`, unchanged.
+- The portal accepts exactly what TVs play. It classifies a link with the contract's
+  `classifyVideoUrl` (`admin-portal/packages/contract/src/audit/queues.ts`), kept in step with
+  android-tv `LegacyVideo.kt`, which the web app reaches through the new `@qms/contract/video`
+  export.
+- Accepted: a YouTube video ("YouTube video, on repeat"), a YouTube playlist ("YouTube playlist,
+  in order, then again") and a direct file, MP4, HLS or DASH ("Video file, on repeat"). A direct
+  link with another extension is accepted too, as the TV tries it as a file.
+- Refused, each with its reason: `http://` links (release builds block cleartext), YouTube mixes
+  (`list=RD...`, which YouTube makes for each viewer), malformed links and YouTube links with no
+  id. A link saved earlier and left untouched never blocks another edit.
+- Before saving, `youtube.com/shorts/ID`, `/embed/ID` and `/live/ID` become
+  `https://www.youtube.com/watch?v=ID` (a `list` parameter is kept), so TVs already out there
+  play them.
+- The Video sound switch writes `videoVolume` 1 or 0. Today a TV plays YouTube muted whatever the
+  switch says, and only piece 2 unmutes it, so the switch's help says so.
+- Only changed fields are written. An operator TV plays a new link within seconds, with no app
+  update.
+
+## Pieces
+
+1. **queue-video** (`feat(admin-portal)`): the epic, this document and the form. Built: a Video
+   link and Video sound switch on the add and edit form, a rights and ads hint, a video glyph on a
+   list row. Unit tests (labels, rewrite, form mapping) and Playwright on the emulators (set a
+   playlist, set a file link, clear it, refuse `http://`).
+2. **tv-video-layouts** (`feat(android-tv)`, careful review): the three layouts above.
+3. **layout-video-picker** (`feat(admin-portal)`, careful review): the Layout window offers the
+   video layouts to TVs whose app draws them and says which queue's video plays.
+4. **upload-plan**: a read-only plan for uploading own video files.
+
+## Out of scope
+
+Uploading files (piece 4 plans it), per-screen playlists, video on a schedule, a video with
+sound from YouTube before piece 2, caching YouTube, a Portuguese UI.

@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./admin": "./src/admin/index.ts",
-    "./fixtures": "./src/fixtures.ts"
+    "./fixtures": "./src/fixtures.ts",
+    "./video": "./src/audit/queues.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

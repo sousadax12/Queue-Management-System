@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useDb } from './context';
+import { rewriteVideoLink } from './video';
 
 /** Font Awesome 7 Free Solid icons a customer can pick; all are in the TVs' bundled font. */
 export const QUEUE_ICONS = [
@@ -63,6 +64,9 @@ export interface QueueForm {
   backgroundColor: string;
   foregroundColor: string;
   sound: boolean;
+  /** A link TVs play on repeat; empty = no video. */
+  videoURL: string;
+  videoSound: boolean;
 }
 
 export interface QueueRow {
@@ -73,6 +77,8 @@ export interface QueueRow {
   foregroundColor: number;
   sound: boolean;
   number: number;
+  videoURL: string;
+  videoSound: boolean;
 }
 
 /** Unsigned ARGB as the contract stores it (Flutter's `Color.value`), opaque. */
@@ -105,6 +111,8 @@ export function formFields(form: QueueForm) {
     backgroundColor: hexToArgb(form.backgroundColor),
     foregroundColor: hexToArgb(form.foregroundColor),
     soundVolume: form.sound ? 1 : 0,
+    videoURL: rewriteVideoLink(form.videoURL),
+    videoVolume: form.videoSound ? 1 : 0,
   };
 }
 
@@ -115,6 +123,8 @@ export function formOf(row: QueueRow): QueueForm {
     backgroundColor: argbToHex(row.backgroundColor),
     foregroundColor: argbToHex(row.foregroundColor),
     sound: row.sound,
+    videoURL: row.videoURL,
+    videoSound: row.videoSound,
   };
 }
 
@@ -124,6 +134,8 @@ export const NEW_QUEUE_FORM: QueueForm = {
   backgroundColor: argbToHex(QUEUE_DEFAULTS.backgroundColor),
   foregroundColor: argbToHex(QUEUE_DEFAULTS.foregroundColor),
   sound: true,
+  videoURL: '',
+  videoSound: false,
 };
 
 export function toQueueRow(id: string, data: Record<string, unknown>): QueueRow {
@@ -136,6 +148,8 @@ export function toQueueRow(id: string, data: Record<string, unknown>): QueueRow 
     foregroundColor: num(data.foregroundColor, QUEUE_DEFAULTS.foregroundColor),
     sound: num(data.soundVolume, 1) !== 0,
     number: num(data.number, 0),
+    videoURL: typeof data.videoURL === 'string' ? data.videoURL : '',
+    videoSound: num(data.videoVolume, 0) !== 0,
   };
 }
 

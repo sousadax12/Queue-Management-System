@@ -27,6 +27,8 @@ describe('formFields', () => {
       backgroundColor: 4281162655,
       foregroundColor: 4294967295,
       soundVolume: 0,
+      videoURL: '',
+      videoVolume: 0,
     });
   });
 
@@ -35,13 +37,33 @@ describe('formFields', () => {
       orgId: 'org_1',
       siteId: 'site_1',
       number: 0,
-      videoURL: '',
-      videoVolume: 0,
       velocity: 60,
       ...formFields({ ...NEW_QUEUE_FORM, name: 'Desk', foregroundColor: '#FFFFFF' }),
     };
     expect(queueSchema.safeParse(doc).success).toBe(true);
     expect(doc.foregroundColor).toBeGreaterThan(0x7fffffff);
+  });
+});
+
+describe('the video fields', () => {
+  it('writes a shorts link as a watch link and the sound switch as videoVolume 1', () => {
+    const fields = formFields({
+      ...NEW_QUEUE_FORM,
+      name: 'Desk',
+      videoURL: ' https://www.youtube.com/shorts/dQw4w9WgXcQ ',
+      videoSound: true,
+    });
+    expect(fields.videoURL).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(fields.videoVolume).toBe(1);
+    expect(
+      queueSchema.safeParse({ orgId: 'o', siteId: 's', number: 0, velocity: 60, ...fields })
+        .success,
+    ).toBe(true);
+  });
+
+  it('reads a queue saved by hand back into the form', () => {
+    const r = toQueueRow('q1', { name: 'A', videoURL: 'https://x.test/a.mp4', videoVolume: 1 });
+    expect(formOf(r)).toMatchObject({ videoURL: 'https://x.test/a.mp4', videoSound: true });
   });
 });
 
@@ -64,6 +86,8 @@ describe('a queue read back', () => {
       backgroundColor: '#2D5B9F',
       foregroundColor: '#FFFFFF',
       sound: false,
+      videoURL: '',
+      videoSound: false,
     });
   });
 
