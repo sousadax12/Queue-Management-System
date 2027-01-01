@@ -1,6 +1,7 @@
 package pro.joaosousa.queuedisplay.operator.queues
 
 import kotlinx.coroutines.flow.Flow
+import pro.joaosousa.queuedisplay.operator.firebase.Identity
 
 /** One `queues/{id}` document as the listener delivers it: the id and `getData()`. */
 data class QueueDoc(val id: String, val data: Map<String, Any?>)
@@ -29,14 +30,14 @@ interface QueueSource {
 
     /**
      * Live `queues` docs matching `orgId == orgFilter` (when not null) and `siteId in siteFilter`
-     * (when not null). Includes this device's pending writes, so a local write shows at once,
-     * also offline. Fails with [QueueSourceException].
+     * (when not null), read as [identity]. Includes this device's pending writes made as the same
+     * identity, so a local write shows at once, also offline. Fails with [QueueSourceException].
      */
-    fun observe(orgFilter: String?, siteFilter: List<String>?): Flow<List<QueueDoc>>
+    fun observe(identity: Identity, orgFilter: String?, siteFilter: List<String>?): Flow<List<QueueDoc>>
 
     /**
-     * A plain `update({number})`: applied to the local cache at once and synced when the network
-     * allows (offline, last writer wins). [onFailure] runs only if the server rejects it.
+     * A plain `update({number})` as [identity]: applied to the local cache at once and synced when the
+     * network allows (offline, last writer wins). [onFailure] runs only if the server rejects it.
      */
-    fun updateNumber(queueId: String, number: Long, onFailure: (QueueError) -> Unit)
+    fun updateNumber(identity: Identity, queueId: String, number: Long, onFailure: (QueueError) -> Unit)
 }

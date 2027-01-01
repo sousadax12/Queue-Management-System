@@ -36,25 +36,53 @@ class OperatorSessionTest {
     }
 
     @Test
-    fun `an anonymous box nobody paired starts at the login form and keeps its identity`() = runTest {
-        auth.restore("anon", claims = emptyMap(), anonymous = true)
+    fun `a box nobody paired starts at the login form`() = runTest {
+        pairing.box = "uid-box"
 
         session.start()
 
         assertEquals(SessionState.SignedOut(), session.state.value)
-        assertEquals(0, auth.signOuts)
         assertEquals(emptyList<Boolean>(), auth.claimRequests)
     }
 
     @Test
-    fun `an anonymous box a phone paired starts as an operator of its site`() = runTest {
-        auth.restore("anon", claims = emptyMap(), anonymous = true)
-        pairing.claimOf("uid-anon").value = BoxClaim(ORG, SITE)
+    fun `a box a phone paired starts as an operator of its site`() = runTest {
+        pairing.box = "uid-box"
+        pairing.claimOf("uid-box").value = BoxClaim(ORG, SITE)
 
         session.start()
 
-        assertEquals(SessionState.Ready(operatorScope, email = null, boxUid = "uid-anon"), session.state.value)
+        assertEquals(SessionState.Ready(operatorScope, email = null, boxUid = "uid-box"), session.state.value)
         assertEquals(emptyList<Boolean>(), auth.claimRequests)
+    }
+
+    // The box identity and the login are apart, so a previous run can leave both.
+    @Test
+    fun `an email session left by a previous run comes before the box's pairing`() = runTest {
+        auth.restore("op@example.com", operatorClaims())
+        pairing.box = "uid-box"
+        pairing.claimOf("uid-box").value = BoxClaim(ORG, "site_porto_Qx7a")
+
+        session.start()
+
+        assertEquals(SessionState.Ready(operatorScope, "op@example.com"), session.state.value)
+    }
+
+    // Falling through to the login form would start a pairing run, which signs in a new box identity
+    // and leaves the old one's pairing behind.
+    @Test
+    fun `a box identity that can't be restored yet is a start failure that can be retried`() = runTest {
+        pairing.restoreFailure = IllegalStateException("A network error occurred")
+
+        session.start()
+
+        assertEquals(SessionState.StartFailed("A network error occurred"), session.state.value)
+
+        pairing.restoreFailure = null
+        pairing.box = "uid-box"
+        pairing.claimOf("uid-box").value = BoxClaim(ORG, SITE)
+        session.start()
+        assertEquals(SessionState.Ready(operatorScope, email = null, boxUid = "uid-box"), session.state.value)
     }
 
     @Test
@@ -243,18 +271,6 @@ class OperatorSessionTest {
 
         session.acknowledge()
         assertEquals(SessionState.SignedOut(), session.state.value)
-    }
-
-    @Test
-    fun `a wrong password keeps the identity of a box that is pairing`() = runTest {
-        auth.restore("anon", claims = emptyMap(), anonymous = true)
-        auth.accounts["op@example.com"] = FakeOperatorAuth.Account("secret", operatorClaims())
-
-        session.signIn("op@example.com", "wrong")
-
-        assertEquals(SessionState.SignedOut(LoginFailure.Known.WrongCredentials), session.state.value)
-        assertEquals(0, auth.signOuts)
-        assertEquals("uid-anon", auth.user?.uid)
     }
 
     @Test

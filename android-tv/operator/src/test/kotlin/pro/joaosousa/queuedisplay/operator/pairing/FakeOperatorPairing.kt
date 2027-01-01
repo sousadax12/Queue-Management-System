@@ -12,10 +12,16 @@ import kotlinx.coroutines.flow.onStart
 import pro.joaosousa.queuedisplay.tv.data.pairing.BoxClaim
 import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
 
-/** A pairing backend the test drives: what the box shows, and the claim on each device doc. */
+/** A pairing backend the test drives: the box identity, what the box shows, and the claim on each device doc. */
 class FakeOperatorPairing : OperatorPairing {
     val shown = MutableStateFlow<PairingState>(PairingState.ShowingCode("K7M3QX"))
     private val claims = mutableMapOf<String, MutableStateFlow<BoxClaim?>>()
+
+    /** The uid [restore] finds, as a previous run left it. */
+    var box: String? = null
+
+    /** Thrown by [restore] instead of answering. */
+    var restoreFailure: Exception? = null
 
     /** How many times a pairing run was started: it must stop while the form is not on screen. */
     var runs = 0
@@ -24,6 +30,11 @@ class FakeOperatorPairing : OperatorPairing {
         private set
 
     fun claimOf(uid: String): MutableStateFlow<BoxClaim?> = claims.getOrPut(uid) { MutableStateFlow(null) }
+
+    override suspend fun restore(): String? {
+        restoreFailure?.let { throw it }
+        return box
+    }
 
     override fun run(renew: Flow<Unit>): Flow<PairingState> = shown
         .onStart {

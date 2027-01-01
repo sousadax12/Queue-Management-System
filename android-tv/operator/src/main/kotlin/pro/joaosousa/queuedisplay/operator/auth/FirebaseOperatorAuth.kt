@@ -11,9 +11,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.tasks.await
 
 /**
- * [OperatorAuth] over the Firebase Auth SDK. This operator login never signs in anonymously. The same
- * `FirebaseAuth` also holds the box's anonymous pairing identity (`pairing/`), which the session treats as
- * no login unless a phone has paired the box.
+ * [OperatorAuth] over the Firebase Auth SDK. This operator login never signs in anonymously. The box's
+ * anonymous pairing identity (`pairing/`) has a `FirebaseApp` of its own, so nothing here touches it.
  */
 class FirebaseOperatorAuth @Inject constructor(
     private val auth: FirebaseAuth,
@@ -33,7 +32,7 @@ class FirebaseOperatorAuth @Inject constructor(
 
     override fun signOut() = auth.signOut()
 
-    private fun FirebaseUser.toAuthUser() = AuthUser(uid = uid, email = email, isAnonymous = isAnonymous)
+    private fun FirebaseUser.toAuthUser() = AuthUser(uid = uid, email = email)
 
     private suspend fun <T> mapped(block: suspend () -> T): T = try {
         block()

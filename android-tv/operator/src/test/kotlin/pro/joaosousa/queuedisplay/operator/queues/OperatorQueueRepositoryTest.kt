@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pro.joaosousa.queuedisplay.operator.firebase.Identity
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.ANALISES
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.BALCAO_A
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.BALCAO_B
@@ -34,7 +35,7 @@ class OperatorQueueRepositoryTest {
     private val operatorB = OperatorScope(StaffRole.Operator, ORG_B, listOf(SITE_B))
 
     private suspend fun queuesOf(scope: OperatorScope): List<Queue> {
-        val states = repository.observe(scope).take(2).toList()
+        val states = repository.observe(scope, Identity.Login).take(2).toList()
         assertEquals(QueueListState.Loading, states[0])
         return (states[1] as QueueListState.Data).queues
     }
@@ -138,7 +139,7 @@ class OperatorQueueRepositoryTest {
     fun `a permission denial is an error, never an empty list`() = runTest {
         source.readFailure = QueueError.PermissionDenied
 
-        val states = repository.observe(operatorA).take(2).toList()
+        val states = repository.observe(operatorA, Identity.Login).take(2).toList()
 
         assertEquals(listOf(QueueListState.Loading, QueueListState.Failed(QueueError.PermissionDenied)), states)
     }
@@ -146,7 +147,7 @@ class OperatorQueueRepositoryTest {
     @Test
     fun `the list follows changes made elsewhere`() = runTest {
         val states = mutableListOf<QueueListState>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.observe(operatorA).toList(states) }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.observe(operatorA, Identity.Login).toList(states) }
 
         source.setField(BALCAO_A, "number", 50L)
 
@@ -156,7 +157,7 @@ class OperatorQueueRepositoryTest {
 
     @Test
     fun `setNumber is a plain update of number as a Long`() {
-        repository.setNumber(BALCAO_A, 0)
+        repository.setNumber(Identity.Login, BALCAO_A, 0)
 
         assertEquals(listOf(BALCAO_A to 0L), source.writes)
         assertEquals(0L, source.number(BALCAO_A))
@@ -167,7 +168,7 @@ class OperatorQueueRepositoryTest {
         source.writeFailure = QueueError.PermissionDenied
         val failures = mutableListOf<QueueError>()
 
-        repository.setNumber(CONSULTAS, 1) { failures += it }
+        repository.setNumber(Identity.Login, CONSULTAS, 1) { failures += it }
 
         assertEquals(listOf<QueueError>(QueueError.PermissionDenied), failures)
     }

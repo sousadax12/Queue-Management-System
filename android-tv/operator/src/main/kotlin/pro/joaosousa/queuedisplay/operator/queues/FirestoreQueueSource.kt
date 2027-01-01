@@ -7,17 +7,25 @@ import javax.inject.Inject
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import pro.joaosousa.queuedisplay.operator.firebase.BoxIdentity
+import pro.joaosousa.queuedisplay.operator.firebase.Identity
 import pro.joaosousa.queuedisplay.tv.data.mapping.Collections
 
-/** [QueueSource] over the Firestore SDK, with its default offline persistence. */
+/** [QueueSource] over the Firestore SDK, with its default offline persistence (one cache per identity). */
 class FirestoreQueueSource @Inject constructor(
-    private val db: FirebaseFirestore,
+    private val login: FirebaseFirestore,
+    @BoxIdentity private val box: FirebaseFirestore,
 ) : QueueSource {
 
-    override fun observe(orgFilter: String?, siteFilter: List<String>?): Flow<List<QueueDoc>> = callbackFlow {
+    private fun db(identity: Identity): FirebaseFirestore = when (identity) {
+        Identity.Login -> login
+        Identity.Box -> box
+    }
+
+    override fun observe(identity: Identity, orgFilter: String?, siteFilter: List<String>?): Flow<List<QueueDoc>> = callbackFlow {
         // The query of `queuesQuery` in lib/auth/operator_scope.dart: equality and `in` filters
         // and no orderBy, so single-field indexes serve it (the caller sorts).
-        var query: Query = db.collection(Collections.QUEUES)
+        var query: Query = db(identity).collection(Collections.QUEUES)
         if (orgFilter != null) query = query.whereEqualTo(ORG_ID, orgFilter)
         if (siteFilter != null) query = query.whereIn(SITE_ID, siteFilter)
         val registration = query.addSnapshotListener { snapshot, error ->
@@ -29,11 +37,11 @@ class FirestoreQueueSource @Inject constructor(
         awaitClose { registration.remove() }
     }
 
-    override fun updateNumber(queueId: String, number: Long, onFailure: (QueueError) -> Unit) {
+    override fun updateNumber(identity: Identity, queueId: String, number: Long, onFailure: (QueueError) -> Unit) {
         // Not a transaction: a transaction needs the server, and the owner wants offline presses
         // (design Q6). The returned task completes only once the server has the write, which
         // never happens while offline, so nothing waits on it.
-        db.document(Collections.queue(queueId))
+        db(identity).document(Collections.queue(queueId))
             .update(mapOf(NUMBER to number))
             .addOnFailureListener { e -> onFailure(errorOf(e)) }
     }

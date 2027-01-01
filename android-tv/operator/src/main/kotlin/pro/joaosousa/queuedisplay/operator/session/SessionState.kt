@@ -1,5 +1,6 @@
 package pro.joaosousa.queuedisplay.operator.session
 
+import pro.joaosousa.queuedisplay.operator.firebase.Identity
 import pro.joaosousa.queuedisplay.tv.domain.operator.OperatorScope
 
 /** Where the operator's session is. The UI renders one screen per state. */
@@ -22,6 +23,9 @@ sealed interface SessionState {
      */
     data class Ready(val scope: OperatorScope, val email: String?, val boxUid: String? = null) : SessionState {
         val paired: Boolean get() = boxUid != null
+
+        /** Whom the queue reads and writes go out as: the rules let a paired box's own uid write them. */
+        val identity: Identity get() = if (paired) Identity.Box else Identity.Login
     }
 
     /** Restoring a session failed (for example no network to refresh an expired token). */
