@@ -34,7 +34,7 @@ internal fun PairingPanel(
     modifier: Modifier = Modifier,
 ) {
     val renewFocus = remember { FocusRequester() }
-    // Nobody is at the form after 2 h unpaired, and the remote has no path from the form to this button.
+    // Nobody is at the form after 2 h unpaired, so the button takes focus for whoever comes back.
     LaunchedEffect(state == PairingState.Stalled) {
         if (state == PairingState.Stalled) renewFocus.requestFocus()
     }
