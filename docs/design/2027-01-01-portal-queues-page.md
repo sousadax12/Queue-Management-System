@@ -40,15 +40,15 @@ One **Queues** page at `/queues`, for customers (org admins) only, between **You
 
 ## Choices
 
-| Choice   | Picked                                                                                                    | Why                                                    |
-| -------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Icons    | 24 Font Awesome 7 Free Solid glyphs, bundled with the portal (no CDN); a queue with another icon keeps it | Same code points the TVs' bundled font draws           |
-| Colours  | 8 swatches plus a custom colour; text colour is white or black by contrast unless overridden              | Readable on a TV from a distance with no design effort |
-| Names    | 1 to 40 characters, unique within the account, ignoring case                                              | Operators pick by name on the TV                       |
-| Sites    | One site per account, no site picker                                                                      | Sign-up makes one; more sites are out of scope         |
-| Limits   | No per-account queue limit                                                                                | Rules cannot count; the 3-TV limit bounds reads        |
-| Form     | One modal for add and edit, full screen on phones, with a preview of the operator TV's tile               | Same form on both                                      |
-| Language | English only                                                                                              | Matches the rest of the portal                         |
+| Choice   | Picked                                                                                                                                                                                                                                               | Why                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Icons    | All 1,422 Font Awesome 7 Free Solid glyphs, bundled with the portal (no CDN): today's 24 as Suggested, then category chips and a search over names and English search terms, loaded when the picker opens; a queue with an icon not offered keeps it | A test checks every offered code point is in the TVs' bundled font |
+| Colours  | 8 swatches plus a custom colour; text colour is white or black by contrast unless overridden                                                                                                                                                         | Readable on a TV from a distance with no design effort             |
+| Names    | 1 to 40 characters, unique within the account, ignoring case                                                                                                                                                                                         | Operators pick by name on the TV                                   |
+| Sites    | One site per account, no site picker                                                                                                                                                                                                                 | Sign-up makes one; more sites are out of scope                     |
+| Limits   | No per-account queue limit                                                                                                                                                                                                                           | Rules cannot count; the 3-TV limit bounds reads                    |
+| Form     | One modal for add and edit, full screen on phones, with a preview of the operator TV's tile                                                                                                                                                          | Same form on both                                                  |
+| Language | English only                                                                                                                                                                                                                                         | Matches the rest of the portal                                     |
 
 ## Pieces
 
