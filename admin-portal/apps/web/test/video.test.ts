@@ -37,6 +37,7 @@ describe('checkVideoLink', () => {
     [`${WATCH}&list=PL123`, 'youtube-playlist'],
     ['https://cdn.example.com/loop.mp4', 'file'],
     ['https://cdn.example.com/live/index.m3u8', 'file'],
+    ['https://vimeo.com/76979871', 'link'],
   ])('%j is %s', (raw, kind) => {
     expect(checkVideoLink(raw)).toMatchObject({ ok: true, kind });
   });
@@ -46,6 +47,7 @@ describe('checkVideoLink', () => {
       youtube: 'YouTube video, on repeat',
       'youtube-playlist': 'YouTube playlist, in order, then again',
       file: 'Video file, on repeat',
+      link: 'A link TVs try as a video file. Check it plays on a TV.',
     });
   });
 

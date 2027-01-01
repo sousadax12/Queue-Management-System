@@ -65,7 +65,8 @@ so they play offline after one full play. YouTube will be unmuted when the queue
   export.
 - Accepted: a YouTube video ("YouTube video, on repeat"), a YouTube playlist ("YouTube playlist,
   in order, then again") and a direct file, MP4, HLS or DASH ("Video file, on repeat"). A direct
-  link with another extension is accepted too, as the TV tries it as a file.
+  link with another extension is accepted too, with its own line, "A link TVs try as a video file.
+  Check it plays on a TV.", because the TV stays black unless such a link serves a raw video.
 - Refused, each with its reason: `http://` links (release builds block cleartext), YouTube mixes
   (`list=RD...`, which YouTube makes for each viewer), malformed links and YouTube links with no
   id. A link saved earlier and left untouched never blocks another edit.

@@ -1,12 +1,14 @@
 import { type VideoClass, classifyVideoUrl } from '@qms/contract/video';
 
 /** What a TV plays for a link that `checkVideoLink` accepts. */
-export type PlayableClass = 'youtube' | 'youtube-playlist' | 'file';
+export type PlayableClass = 'youtube' | 'youtube-playlist' | 'file' | 'link';
 
 export const VIDEO_LABELS: Record<PlayableClass, string> = {
   youtube: 'YouTube video, on repeat',
   'youtube-playlist': 'YouTube playlist, in order, then again',
   file: 'Video file, on repeat',
+  // Not .mp4, .m3u8 or .mpd: the TV hands it to its player and shows black unless that is a raw video.
+  link: 'A link TVs try as a video file. Check it plays on a TV.',
 };
 
 const REFUSALS: Partial<Record<VideoClass, string>> = {
@@ -84,8 +86,9 @@ export function checkVideoLink(raw: string): VideoCheck {
       return { ok: true, url, kind: cls };
     case 'mp4':
     case 'hls-dash':
-    case 'other':
       return { ok: true, url, kind: 'file' };
+    case 'other':
+      return { ok: true, url, kind: 'link' };
     default:
       return { ok: false, reason: REFUSALS[cls] ?? MIX_REFUSAL };
   }
