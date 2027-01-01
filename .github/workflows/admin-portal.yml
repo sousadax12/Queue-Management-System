@@ -107,6 +107,18 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=pr
 
+      - name: Build for the public-path check
+        uses: docker/build-push-action@v7
+        with:
+          context: admin-portal
+          file: admin-portal/apps/web/Dockerfile
+          load: true
+          tags: qms-admin-web:check
+          cache-from: type=gha,scope=qms-admin-web
+
+      - name: Check the short download addresses and the indexing headers
+        run: apps/web/docker/check-image.sh qms-admin-web:check
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:

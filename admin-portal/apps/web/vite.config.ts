@@ -24,7 +24,15 @@ export default defineConfig(({ mode }) => {
           globIgnores: ['env.js'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/__\//, /^\/api\//, /^\/healthz$/, /^\/env\.js$/],
+          // /tv and /operator are nginx redirects to the APKs, not client routes.
+          navigateFallbackDenylist: [
+            /^\/__\//,
+            /^\/api\//,
+            /^\/healthz$/,
+            /^\/env\.js$/,
+            /^\/tv$/,
+            /^\/operator$/,
+          ],
           cleanupOutdatedCaches: true,
           runtimeCaching: [],
         },

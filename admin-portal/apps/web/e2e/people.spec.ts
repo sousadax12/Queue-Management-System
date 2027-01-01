@@ -93,7 +93,10 @@ test('an admin invites a manager, who sees the same TVs and queues until removed
   await expect.poll(async () => (await claimsOf(manager))?.role).toBeFalsy();
   await other.reload();
   await expect(
-    other.getByRole('heading', { name: /^(Sign in|No access)$/ }).or(other.getByText('No TVs yet')),
+    other
+      .getByRole('heading', { name: /^(Sign in|No access)$/ })
+      .or(other.getByRole('link', { name: 'Criar conta' }))
+      .or(other.getByText('No TVs yet')),
   ).toBeVisible();
   await expect(other.getByTestId('tv-row')).toHaveCount(0);
   await expect(other.getByText('Queue 1', { exact: true })).toHaveCount(0);
@@ -157,7 +160,7 @@ test('a person in two accounts switches between them, and the last admin cannot 
   await other.getByTestId('establishment').click();
   await other.getByRole('menuitem', { name: 'Leave this establishment' }).click();
   await other.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
-  await expect(other.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(other.getByRole('link', { name: 'Criar conta' })).toBeVisible();
 
   await page.reload();
   await page.getByTestId('establishment').click();

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted (2027-01-01). Piece 1 built; piece 2 not yet.** The owner asked for a public page that
+**Accepted (2027-01-01). Both pieces built.** The owner asked for a public page that
 explains what the application is, how it is used and where to download the TV app, with a login
 button that leads to the admin portal to register. The epic is
 [#90](https://github.com/sousadax12/Queue-Management-System/issues/90). The work is two pieces,
@@ -47,7 +47,8 @@ because the short TV address works only once a release carries a file with a fix
    manifests name the versioned files, and neither the self-updater (it takes the file named in the
    manifest) nor `scripts/adb-install-latest.sh` (it builds the versioned name) reads the copies.
    Checked by a `workflow_dispatch` run that publishes nothing and shows both copies in `dist`.
-2. **public-page** (`feat(admin-portal)`, [#92](https://github.com/sousadax12/Queue-Management-System/issues/92)):
+2. **public-page** (`feat(admin-portal)`, [#92](https://github.com/sousadax12/Queue-Management-System/issues/92)),
+   built:
    a signed-out visitor at `/` sees design 1 and a signed-in one lands on Your TVs with no flash;
    Entrar and Criar conta open `/sign-in`. nginx sends `/tv` and `/operator` with a 302 to the
    latest files, `/` is indexable and every other path sends `X-Robots-Tag: noindex`. Version and
@@ -55,6 +56,26 @@ because the short TV address works only once a release carries a file with a fix
    theme with no web fonts, analytics or cookies. Unit tests for signed-out and signed-in `/`, a
    check of the `/tv` redirect, screenshots at 1280 and 390 px. Before merging, check that the fixed
    file exists on the latest release.
+
+## How piece 2 works
+
+- `AppRouterView` draws `LandingPage` instead of the router when the visitor is signed out and the
+  path is `/`. Nothing is drawn until the sign-in state is known (the loader), so a signed-in
+  visitor never sees the page, and the router's guards do not run for the page, so they cannot
+  send the visitor on to `/sign-in`. Entrar and Criar conta push `/sign-in`.
+- `docker/nginx.conf`: `location = /tv` and `= /operator` answer a 302 to the latest release's
+  fixed-name files; `location = /` serves the page without `X-Robots-Tag`; every other location
+  sends `X-Robots-Tag: noindex`. The `noindex` meta tag is gone from `index.html` for the same
+  reason. The service worker's navigation fallback skips `/tv` and `/operator`.
+- `docker/check-image.sh` checks a built image for all of it and runs in CI's image job.
+- Download buttons read `releases/latest` from GitHub's API in the browser and fall back to the
+  numbers in `src/landing/release.ts`, which are updated by hand with a release.
+- The page has no web fonts, third-party scripts, analytics or cookies; the only outside request
+  is that API call.
+- The install steps use the menu names of an Android 14 TV emulator: Settings, Apps, Security &
+  Restrictions, Unknown sources (a list of apps with an allow switch) and Settings, Apps, Special
+  app access, Display over other apps. Both can be set from the TV's own Settings, so the
+  self-updater's two permissions are an optional last step on the page.
 
 ## Out of scope
 
