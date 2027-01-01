@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -227,14 +228,17 @@ private fun BoardRow(queue: Queue, width: Dp, height: Dp) {
         Box(Modifier.size(height * 0.6f), Alignment.Center) {
             QueueIcon(codePoint = queue.icon, color = foreground, size = (height.value * 0.5f).sp)
         }
-        BasicText(
-            text = queue.name,
-            style = TextStyle(color = foreground, fontWeight = FontWeight.Bold),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            autoSize = nameSize,
-            modifier = Modifier.weight(1f),
-        )
+        // A new text node per height, as in QueueTile: a name already on screen keeps its old size otherwise.
+        key(height) {
+            BasicText(
+                text = queue.name,
+                style = TextStyle(color = foreground, fontWeight = FontWeight.Bold),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = nameSize,
+                modifier = Modifier.weight(1f),
+            )
+        }
         BasicText(
             text = queue.number.toString(),
             style = TextStyle(color = foreground, fontSize = (height.value * 0.62f).sp, fontWeight = FontWeight.Bold),

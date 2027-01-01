@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.unit.dp
@@ -201,6 +203,29 @@ class QueueLayoutsTest {
         number.toString(),
         composeRule.onNode(hasText(number.toString()) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))),
     )
+
+    // Owner's ask: a name never splits inside a word in a small grid tile; a word too long for the
+    // tile at the smallest size ends in an ellipsis instead.
+    @Test
+    fun `a word too long for a small grid tile ends in an ellipsis instead of splitting`() {
+        val long = SampleQueues.numbered(1).single().copy(name = "Anatomopatologicamente")
+        show(TemplateId.QUEUES_ONLY, listOf(long) + SampleQueues.numbered(29).map { it.copy(id = "x" + it.id) }, qualifiers = tv1080p)
+        val layout = layoutOf(composeRule.onNodeWithText("Anatomopatologicamente"))
+        assertEquals("split over lines", 1, layout.lineCount)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/queues_only_30_queues_long_word_1920x1080.png")
+    }
+
+    // Review finding: tiles on screen before queues were added kept the name size of their earlier, larger cell.
+    @Test
+    fun `tiles already on screen resize their names and keep their numbers whole when the site grows from 2 to 30 queues`() {
+        fun queues(count: Int) = SampleQueues.numbered(count).mapIndexed { i, q -> if (i < 2) q.copy(number = 99 - 22 * i) else q }
+        show(TemplateId.QUEUES_ONLY, queues(2), qualifiers = tv1080p)
+        show(TemplateId.QUEUES_ONLY, queues(30), qualifiers = tv1080p)
+        fun nameSize(n: Int) = layoutOf(composeRule.onNodeWithText(name(n))).layoutInput.style.fontSize
+        assertEquals(nameSize(3), nameSize(1))
+        assertEquals(nameSize(3), nameSize(2))
+        listOf("99", "77").forEach { assertNumberWhole(it, composeRule.onNodeWithText(it)) }
+    }
 
     @Test
     fun `a name that wraps to two lines leaves the number whole inside the single queue`() {

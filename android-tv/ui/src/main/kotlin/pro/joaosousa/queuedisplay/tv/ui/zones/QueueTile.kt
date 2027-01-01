@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +33,8 @@ import pro.joaosousa.queuedisplay.tv.domain.model.Queue
  * Flutter `QueueWidget` (`lib/widgets/queue_widget.dart`): name 45 sp bold, number 70 sp bold.
  * Flutter mapped the icon but never drew it (design F12); here it sits before the name (design
  * Q7). On a narrow column the name shrinks to stay on one line (down to 36 sp), then to wrap only
- * between words (down to 28 sp); it takes at most two lines, then ends in an ellipsis.
+ * between words (down to 28 sp); it takes at most two lines, then ends in an ellipsis. A one-word name
+ * never wraps: at 28 sp it ends in an ellipsis.
  *
  * Shared by the operator's setup and home screens and the TV's queue layouts.
  *
@@ -60,14 +62,19 @@ fun QueueTile(queue: Queue, modifier: Modifier = Modifier, textStyle: TextStyle 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             QueueIcon(codePoint = queue.icon, color = foreground, size = ICON_SIZE * scale)
-            BasicText(
-                text = queue.name,
-                style = textStyle.merge(TextStyle(color = foreground, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = nameSize,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            // A new text node per scale: a name already on screen does not resize by itself when its cell
+            // shrinks, and kept the size it had in its earlier, larger cell.
+            key(scale) {
+                BasicText(
+                    text = queue.name,
+                    style = textStyle.merge(TextStyle(color = foreground, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)),
+                    // A single word has no break between words, so it stays on one line and ends in an ellipsis.
+                    maxLines = if (queue.name.any(Char::isWhitespace)) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = nameSize,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
         }
         Spacer(Modifier.height((10 * scale).dp))
         Text(
