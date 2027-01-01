@@ -11,6 +11,12 @@ Font Awesome Free 7.2.0
   Version 1.1. The full Font Awesome Free licence text is in
   android-tv/ui/src/main/assets/licenses/font-awesome-free.txt.
 
+Font Awesome Free 7.3.1
+  The Solid web font (fa-solid-900.woff2) and its stylesheet, from the @fortawesome/fontawesome-free
+  npm package, bundled with the admin portal to draw the queue icons. The font is licensed under the
+  SIL Open Font License, Version 1.1; the icons under CC BY 4.0. The full licence text is in the
+  package's LICENSE.txt.
+
 Notification chime
   assets/sounds/pixiedust.mp3 and android-tv/operator/src/main/res/raw/pixiedust.mp3 are the same
   file, an MP3 encoding of the "pixiedust" notification sound. The sound is from the Android Open

@@ -23,6 +23,7 @@ export function AppLayout() {
         label={customer ? 'Your TVs' : 'Dashboard'}
         activeOptions={{ exact: true }}
       />
+      {customer && <NavLink component={Link} to="/queues" label="Queues" />}
       {customer && <NavLink component={Link} to="/pair" label="Add a TV" />}
     </>
   );

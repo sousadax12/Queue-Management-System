@@ -58,7 +58,8 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:909
 ```
 
 Press **Continue with Google** and pick **Add new account** on the emulator's page: the server sets
-up your account and you land on **Your TVs**. **Add a TV** opens the camera, or lets you type the
+up your account and you land on **Your TVs**. **Queues** lists, adds, edits, resets and
+deletes the queues your TVs show. **Add a TV** opens the camera, or lets you type the
 code a TV shows. Staff and operator accounts keep the email form on the sign-in page. Grant a
 staff role from another terminal:
 

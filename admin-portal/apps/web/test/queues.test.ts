@@ -1,0 +1,99 @@
+/**
+ * The Queues page writes the contract's queue doc (QUMS-30): colours as unsigned ARGB, the
+ * TVs' order for the list, and names unique within the account.
+ */
+import { queueSchema } from '@qms/contract';
+import { describe, expect, it } from 'vitest';
+import {
+  NEW_QUEUE_FORM,
+  type QueueRow,
+  contrastText,
+  formFields,
+  formOf,
+  nameTaken,
+  sortQueues,
+  toQueueRow,
+} from '../src/data/queues';
+
+const row = (id: string, name: string): QueueRow =>
+  toQueueRow(id, { name, icon: 0xf007, backgroundColor: 4281162655, number: 3, soundVolume: 0 });
+
+describe('formFields', () => {
+  it('writes the default blue as unsigned ARGB and a trimmed name', () => {
+    const fields = formFields({ ...NEW_QUEUE_FORM, name: '  Pharmacy ', sound: false });
+    expect(fields).toEqual({
+      name: 'Pharmacy',
+      icon: 0xf007,
+      backgroundColor: 4281162655,
+      foregroundColor: 4294967295,
+      soundVolume: 0,
+    });
+  });
+
+  it('makes a doc the contract accepts, with a colour above Int.MAX as a Long', () => {
+    const doc = {
+      orgId: 'org_1',
+      siteId: 'site_1',
+      number: 0,
+      videoURL: '',
+      videoVolume: 0,
+      velocity: 60,
+      ...formFields({ ...NEW_QUEUE_FORM, name: 'Desk', foregroundColor: '#FFFFFF' }),
+    };
+    expect(queueSchema.safeParse(doc).success).toBe(true);
+    expect(doc.foregroundColor).toBeGreaterThan(0x7fffffff);
+  });
+});
+
+describe('contrastText', () => {
+  it.each([
+    ['#2D5B9F', '#FFFFFF'],
+    ['#343A40', '#FFFFFF'],
+    ['#FAB005', '#000000'],
+    ['#FFFFFF', '#000000'],
+  ])('%s takes %s text', (background, text) => {
+    expect(contrastText(background)).toBe(text);
+  });
+});
+
+describe('a queue read back', () => {
+  it('fills the form with the colours it was saved with', () => {
+    expect(formOf(row('q1', 'Desk'))).toEqual({
+      name: 'Desk',
+      icon: 0xf007,
+      backgroundColor: '#2D5B9F',
+      foregroundColor: '#FFFFFF',
+      sound: false,
+    });
+  });
+
+  it('keeps a legacy queue without a text colour on white', () => {
+    expect(toQueueRow('q1', { name: 'Old' }).foregroundColor).toBe(0xffffffff);
+  });
+});
+
+describe('sortQueues', () => {
+  it('orders like the TVs: plain string order, then id', () => {
+    const sorted = sortQueues([
+      row('b', 'queue 2'),
+      row('a', 'Zed'),
+      row('d', 'Ärzte'),
+      row('c', 'Zed'),
+    ]);
+    expect(sorted.map((q) => `${q.name}/${q.id}`)).toEqual([
+      'Zed/a',
+      'Zed/c',
+      'queue 2/b',
+      'Ärzte/d',
+    ]);
+  });
+});
+
+describe('nameTaken', () => {
+  const rows = [row('q1', 'Queue 1'), row('q2', 'Pharmacy')];
+  it('ignores case and spaces, but not the queue being edited', () => {
+    expect(nameTaken(' pharmacy ', rows)).toBe(true);
+    expect(nameTaken('Pharmacy', rows, 'q2')).toBe(false);
+    expect(nameTaken('Lab', rows)).toBe(false);
+  });
+});

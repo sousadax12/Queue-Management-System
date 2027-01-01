@@ -16,6 +16,7 @@
     "test:e2e": "firebase --config ../../../firebase.json emulators:exec --only auth,firestore --project demo-qms \"playwright test\""
   },
   "dependencies": {
+    "@fortawesome/fontawesome-free": "^7.3.1",
     "@hookform/resolvers": "^7.0.6",
     "@mantine/core": "^9.8.0",
     "@mantine/hooks": "^9.8.0",

@@ -14,6 +14,7 @@ import { AppLayout } from './pages/AppLayout';
 import { HomePage } from './pages/HomePage';
 import { PairConfirmPage } from './pages/PairConfirmPage';
 import { PairPage } from './pages/PairPage';
+import { QueuesPage } from './pages/QueuesPage';
 import { NoAccessPage } from './pages/NoAccessPage';
 import { SignInPage } from './pages/SignInPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
@@ -77,7 +78,7 @@ const dashboardRoute = createRoute({
   component: HomePage,
 });
 
-/** Only account admins add TVs; the server refuses everyone else. */
+/** Customers only: the server refuses anyone else a TV, and Queues is theirs by choice, though the rules would also let a site manager write queues. */
 const requireCustomer = ({ context }: { context: { claims: CustomClaims } }) => {
   if (!isCustomer(context.claims)) throw redirect({ to: '/' });
 };
@@ -96,13 +97,20 @@ const pairConfirmRoute = createRoute({
   component: PairConfirmPage,
 });
 
+const queuesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/queues',
+  beforeLoad: requireCustomer,
+  component: QueuesPage,
+});
+
 /* eslint-enable @typescript-eslint/only-throw-error */
 
 export const routeTree = rootRoute.addChildren([
   signInRoute,
   verifyEmailRoute,
   noAccessRoute,
-  appRoute.addChildren([dashboardRoute, pairRoute, pairConfirmRoute]),
+  appRoute.addChildren([dashboardRoute, queuesRoute, pairRoute, pairConfirmRoute]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {
