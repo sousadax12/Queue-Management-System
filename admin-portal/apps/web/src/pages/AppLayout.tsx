@@ -19,36 +19,31 @@ export function AppLayout() {
   // The phone bar fits five labels on one line only with a smaller font and tighter padding.
   const bar = {
     root: { padding: '0 4px', justifyContent: 'center' },
+    body: { flex: 'none' },
     label: { fontSize: 12, whiteSpace: 'nowrap' },
   } as const;
-  const links = (compact: boolean) => (
-    <>
-      <NavLink
-        styles={compact ? bar : undefined}
-        component={Link}
-        to="/"
-        label={customer ? 'Your TVs' : 'Dashboard'}
-        activeOptions={{ exact: true }}
-      />
-      {customer && (
-        <NavLink styles={compact ? bar : undefined} component={Link} to="/queues" label="Queues" />
-      )}
-      {customer && (
-        <NavLink styles={compact ? bar : undefined} component={Link} to="/pair" label="Add a TV" />
-      )}
-      {isAdmin(claims) && (
+  const links = (compact: boolean) => {
+    const styles = compact ? bar : undefined;
+    return (
+      <>
         <NavLink
-          styles={compact ? bar : undefined}
+          styles={styles}
           component={Link}
-          to="/establishments"
-          label="Establishments"
+          to="/"
+          label={customer ? 'Your TVs' : 'Dashboard'}
+          activeOptions={{ exact: true }}
         />
-      )}
-      {isAdmin(claims) && (
-        <NavLink styles={compact ? bar : undefined} component={Link} to="/people" label="People" />
-      )}
-    </>
-  );
+        {customer && <NavLink styles={styles} component={Link} to="/queues" label="Queues" />}
+        {customer && <NavLink styles={styles} component={Link} to="/pair" label="Add a TV" />}
+        {isAdmin(claims) && (
+          <NavLink styles={styles} component={Link} to="/establishments" label="Establishments" />
+        )}
+        {isAdmin(claims) && (
+          <NavLink styles={styles} component={Link} to="/people" label="People" />
+        )}
+      </>
+    );
+  };
 
   return (
     <AppShell

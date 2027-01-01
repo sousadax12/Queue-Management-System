@@ -249,7 +249,7 @@ function SiteTvs({
       {rows.length === 0 && <Text c="dimmed">No TVs here yet.</Text>}
       {rows.map((tv) => (
         <Paper key={tv.uid} withBorder p="md" data-testid="tv-row">
-          <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <Group justify="space-between" align="flex-start">
             <div>
               <Group gap="xs">
                 <Text fw={600}>{tv.name}</Text>
