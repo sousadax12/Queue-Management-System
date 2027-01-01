@@ -431,15 +431,19 @@ function QueueModal({
             control={form.control}
             name="backgroundColor"
             render={({ field }) => (
-              <Stack gap="xs">
-                <Group gap="xs">
-                  {QUEUE_SWATCHES.map((hex) => (
+              <div>
+                <Text size="sm" fw={500} mb={4}>
+                  Background
+                </Text>
+                <Group gap="xs" mb="xs">
+                  {QUEUE_SWATCHES.map(({ hex, name }) => (
                     <ColorSwatch
                       key={hex}
                       component="button"
                       type="button"
                       color={hex}
-                      aria-label={`Colour ${hex}`}
+                      aria-label={name}
+                      title={name}
                       aria-pressed={field.value.toUpperCase() === hex}
                       onClick={() => {
                         field.onChange(hex);
@@ -453,7 +457,7 @@ function QueueModal({
                   ))}
                 </Group>
                 <ColorInput
-                  label="Background"
+                  label="Custom colour"
                   format="hex"
                   error={errors.backgroundColor?.message}
                   value={field.value}
@@ -461,7 +465,7 @@ function QueueModal({
                     field.onChange(v.toUpperCase());
                   }}
                 />
-              </Stack>
+              </div>
             )}
           />
           <div>

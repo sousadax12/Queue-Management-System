@@ -44,14 +44,14 @@ export const QUEUE_ICONS = [
 ] as const;
 
 export const QUEUE_SWATCHES = [
-  '#2D5B9F',
-  '#2F9E44',
-  '#E8590C',
-  '#C92A2A',
-  '#862E9C',
-  '#0C8599',
-  '#FAB005',
-  '#343A40',
+  { hex: '#2D5B9F', name: 'Blue' },
+  { hex: '#2F9E44', name: 'Green' },
+  { hex: '#E8590C', name: 'Orange' },
+  { hex: '#C92A2A', name: 'Red' },
+  { hex: '#862E9C', name: 'Purple' },
+  { hex: '#0C8599', name: 'Teal' },
+  { hex: '#FAB005', name: 'Yellow' },
+  { hex: '#343A40', name: 'Dark grey' },
 ] as const;
 
 export const MAX_QUEUE_NAME = 40;
