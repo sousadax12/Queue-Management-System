@@ -8,7 +8,7 @@ sign-in sees no TVs in the portal.
 ## Context
 
 The Santos customer was set up by hand before the portal, in the same Firebase project the portal
-uses. Its org has queues and operator accounts (`talhosantos` is an operator), but no admin, no
+uses. Its org has queues and a shared operator sign-in, but no admin, no
 `starterSiteId` and no default screen on its site. The portal shows **Your TVs** only to an org
 admin, and pairing a box answers `no_starter_site` for an org without a starter site. The shop's
 boxes sign in with a password, so they never made a TV record. No data lives in another project,
@@ -22,8 +22,9 @@ every box.
   the org's `starterSiteId` when missing, and a `queues_only` default screen when the site has
   none. `maxDevices` stays unset unless given. Reading and writing go through the existing
   Admin SDK helpers and the contract schemas.
-- **Admin:** `talhosantos@gmail.com`, the shop's own sign-in, chosen by the owner. Its password
-  is reset once no box uses it.
+- **Admin:** the shop's existing operator sign-in, chosen by the owner. Its password is typed on
+  the shop's boxes, so until it is reset it is an admin credential; it is reset once every box
+  is paired.
 - **Guards:** `--dry-run`; `--production` for `santos-1b6f6`; a missing org or site, or a site of
   another org, is refused. An account that admins another org needs `--leave-org`, which also
   sends that org's TVs back to pairing like `DELETE /api/devices/:uid`.
@@ -32,7 +33,7 @@ every box.
 - **Pairing is the documented way a box joins an account:** DEPLOY.md step 8, the operator
   accounts guide and the android-tv README; the shared operator account stays for boxes that
   cannot pair.
-- **TV WE95SR** is a test box and stays in its own account.
+- **A test TV** paired in the owner's own account stays there.
 
 ## Pieces
 

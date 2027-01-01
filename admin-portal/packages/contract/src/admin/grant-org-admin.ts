@@ -4,9 +4,11 @@ import { z } from 'zod';
 import { paths } from '../collections.js';
 import { SERVER_TIMESTAMP } from '../encoding.js';
 import { docIdSchema } from '../schemas/common.js';
+import { orgSchema } from '../schemas/orgs.js';
 import { screenSchema } from '../schemas/screens.js';
+import { siteSchema } from '../schemas/sites.js';
 import { type CustomClaims, userSchema } from '../schemas/users.js';
-import { toFirestore } from './codec.js';
+import { fromFirestore, toFirestore } from './codec.js';
 import { GrantError } from './grant.js';
 
 export interface GrantOrgAdminInput {
@@ -134,6 +136,33 @@ export async function grantOrgAdmin(
   const screenId = starterScreenId(site);
   const needsScreen = siteSnap.get('defaultScreenId') == null;
 
+  // Pairing parses the org and the site with these schemas and needs an active org, so check
+  // what they will be after this script, not only that the documents exist.
+  const orgAfter = orgSchema.safeParse({
+    ...(fromFirestore(orgSnap.data()) as object),
+    ...orgPatch,
+  });
+  const siteAfter = siteSchema.safeParse({
+    ...(fromFirestore(siteSnap.data()) as object),
+    ...(needsScreen ? { defaultScreenId: screenId } : {}),
+  });
+  const docProblems = [
+    ...(orgAfter.success
+      ? orgAfter.data.status === 'active'
+        ? []
+        : [`orgs/${org}: status is ${orgAfter.data.status}, pairing needs active`]
+      : [`orgs/${org}: ${z.prettifyError(orgAfter.error).replaceAll('\n', '; ')}`]),
+    ...(siteAfter.success
+      ? []
+      : [`sites/${site}: ${z.prettifyError(siteAfter.error).replaceAll('\n', '; ')}`]),
+  ];
+  if (docProblems.length > 0) {
+    throw new GrantError(
+      'bad_doc',
+      `pairing would still refuse this org or site: ${docProblems.join(' | ')}`,
+    );
+  }
+
   const claims: CustomClaims = { role: 'orgAdmin', org, sites: [] };
   const user = userSchema.parse({
     email,
@@ -157,6 +186,7 @@ export async function grantOrgAdmin(
   if (orgPatch.starterSiteId !== undefined)
     steps.push(`set starterSiteId of org ${org} to ${site}`);
   if (maxDevices !== undefined) steps.push(`set maxDevices of org ${org} to ${maxDevices}`);
+  if (!existing.emailVerified) steps.push(`mark the email of ${email} as verified`);
   steps.push(`set claims of ${email} to orgAdmin of ${org}`);
   steps.push(`write the users/${existing.uid} mirror`);
 
@@ -219,7 +249,10 @@ export async function grantOrgAdmin(
     }
 
     // The rules ignore an unverified account's role; whoever runs this vouches for the email.
-    if (!existing.emailVerified) await auth.updateUser(existing.uid, { emailVerified: true });
+    if (!existing.emailVerified) {
+      await auth.updateUser(existing.uid, { emailVerified: true });
+      done.push(`marked the email of ${email} as verified`);
+    }
     await auth.setCustomUserClaims(existing.uid, { ...previous, ...claims });
     done.push(`set claims of ${email}`);
     await db.doc(paths.user(existing.uid)).set(toFirestore(user) as Record<string, unknown>);

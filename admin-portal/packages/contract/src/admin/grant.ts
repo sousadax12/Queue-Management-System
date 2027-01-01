@@ -37,7 +37,8 @@ export class GrantError extends Error {
       | 'site_not_found'
       | 'site_wrong_org'
       | 'role_conflict'
-      | 'partial_write',
+      | 'partial_write'
+      | 'bad_doc',
     message: string,
   ) {
     super(message);

@@ -26,7 +26,7 @@ const USAGE = `Usage:
                   [--project <id> [--production]] [--by <who>]
 
   --site         the site new boxes pair into; must belong to --org
-  --max-devices  set the org's TV limit; left unset (no limit) when omitted
+  --max-devices  set the org's TV limit; an existing limit is left as it is when omitted
   --leave-org    allow an account that already works for another org; when it admins that
                  org, the org's TVs go back to their pairing screen
   --dry-run      validate and report, write nothing`;

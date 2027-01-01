@@ -1,3 +1,4 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { screenSchema, userSchema } from '../../src/index.js';
 import {
@@ -95,13 +96,34 @@ describe('grant-org-admin (emulator)', () => {
     expect((await db.collection(`sites/${SITE_A}/screens`).get()).size).toBe(screensBefore);
   });
 
-  it('is idempotent: a second run changes no document', async () => {
+  it('a second run rewrites no org, site or screen document', async () => {
     await createOwner({ role: 'operator', org: ORG_B, sites: [SITE_B] });
     expect((await run()).code).toBe(0);
-    const before = [await get(`orgs/${ORG_B}`), await get(`sites/${SITE_B}`)];
+    const docs = () =>
+      Promise.all([
+        get(`orgs/${ORG_B}`),
+        get(`sites/${SITE_B}`),
+        get(`sites/${SITE_B}/screens/${starterScreenId(SITE_B)}`),
+      ]);
+    const before = await docs();
     const second = await run();
     expect(second.code).toBe(0);
-    expect([await get(`orgs/${ORG_B}`), await get(`sites/${SITE_B}`)]).toEqual(before);
+    expect(second.stdout).not.toContain('create queues_only screen');
+    expect(await docs()).toEqual(before);
+  });
+
+  it('marks an unverified email as verified, lists it in the dry run and writes it', async () => {
+    const user = await auth.createUser({
+      email: OWNER,
+      password: 'pw-123456',
+      emailVerified: false,
+    });
+    await auth.setCustomUserClaims(user.uid, { role: 'operator', org: ORG_B, sites: [SITE_B] });
+    const dry = await run('--dry-run');
+    expect(dry.stdout).toContain(`mark the email of ${OWNER} as verified`);
+    expect((await auth.getUser(user.uid)).emailVerified).toBe(false);
+    expect((await run()).code).toBe(0);
+    expect((await auth.getUser(user.uid)).emailVerified).toBe(true);
   });
 
   it('--dry-run reports the steps and writes nothing', async () => {
@@ -169,6 +191,26 @@ describe('grant-org-admin (emulator)', () => {
       ]);
       expect(r.code).toBe(1);
       expect(r.stderr).toContain('site_wrong_org');
+      await nothingWritten(uid);
+    });
+
+    it('a suspended org, which pairing would refuse', async () => {
+      const uid = await createOwner({ role: 'operator', org: ORG_B, sites: [SITE_B] });
+      await db.doc(`orgs/${ORG_B}`).update({ status: 'suspended' });
+      const r = await run('--dry-run');
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain('bad_doc');
+      expect(r.stderr).toContain('status is suspended');
+      await nothingWritten(uid);
+    });
+
+    it('a site that does not parse under the contract schema', async () => {
+      const uid = await createOwner({ role: 'operator', org: ORG_B, sites: [SITE_B] });
+      await db.doc(`sites/${SITE_B}`).update({ timeZone: FieldValue.delete() });
+      const r = await run();
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain('bad_doc');
+      expect(r.stderr).toContain(`sites/${SITE_B}`);
       await nothingWritten(uid);
     });
 
@@ -284,6 +326,7 @@ describe('grant-org-admin (emulator)', () => {
     expect((err as GrantError).message).toContain('org write denied');
     expect((err as GrantError).message).toContain(`created screen ${starterScreenId(SITE_B)}`);
     expect((err as GrantError).message).toContain(`set defaultScreenId of site ${SITE_B}`);
+    expect((err as GrantError).message).not.toContain('claims');
     expect((await auth.getUser(uid)).customClaims).toMatchObject({ role: 'operator' });
   });
 });

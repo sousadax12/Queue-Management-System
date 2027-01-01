@@ -35,11 +35,14 @@ pnpm backfill:queues --org <orgId> --site <siteId> --project <id> --apply
 The org (`orgs/<orgId>`) and its sites (`sites/<siteId>`) must also exist. `grant-operator`
 refuses an org or site it can't find.
 
-## One account per site
+## Shared accounts, for boxes that cannot pair
 
-The default is **one operator account per site** (design question Q5): the boxes at a site share
+A box that can pair is added in the portal and needs no account of its own. For the boxes that
+cannot, the default is **one operator account per site** (design question Q5): those boxes share
 it. Give it an address you control for that site, such as `porto@<your-domain>`. One account per
-person also works, and the CLI doesn't care which you choose: run it once per account.
+person also works, and the CLI doesn't care which you choose: run it once per account. An org
+with no admin yet gets one first, see
+[Make an existing account an org admin](#make-an-existing-account-an-org-admin).
 
 A `manager` account works like an operator in the app (it advances the queues of its sites).
 The portal will give managers more later. Give a manager several sites with repeated `--site`.
@@ -118,8 +121,11 @@ pnpm grant-org-admin --email owner@example.com --org <orgId> --site <siteId> --p
 It sets the claims `{role: orgAdmin, org, sites: []}` (other claims kept) and the `users/{uid}`
 mirror; sets the org's `starterSiteId` to the site when the org has none; and, when the site has
 no `defaultScreenId`, creates a `queues_only` screen like the sign-up starter screen and points
-the site at it. It leaves `maxDevices` unset (no TV limit) unless you pass `--max-devices <n>`,
-and it never touches queues or other accounts. It is safe to run twice.
+the site at it. It changes `maxDevices` only when you pass `--max-devices <n>` (an org without one has no limit),
+and it never touches queues or other accounts. Like `grant-operator`, it marks the account's
+email as verified, because the rules ignore unverified accounts. It checks that the org (active)
+and the site parse under the schemas pairing uses, so a dry run shows an org that pairing would
+still refuse. It is safe to run twice.
 
 | Option              | What it does                                                     |
 | ------------------- | ---------------------------------------------------------------- |

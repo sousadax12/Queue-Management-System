@@ -250,8 +250,9 @@ accept.
 ### Cut over one box
 
 You need: a computer with `adb` and the Android SDK build tools (for `apksigner`), the box on the
-same network with network debugging on (or a USB cable), the release APK, the operator account
-for the box's site, and the box's current Flutter APK as a rollback (step 4 below).
+same network with network debugging on (or a USB cable), the release APK, the portal admin sign-in
+of the box's account (the box pairs in step 8; a box that cannot pair needs the site's shared
+operator account instead), and the box's current Flutter APK as a rollback (step 4 below).
 
 Run these one at a time. `$BUILD_TOOLS` is your newest `$ANDROID_HOME/build-tools/<version>`.
 
