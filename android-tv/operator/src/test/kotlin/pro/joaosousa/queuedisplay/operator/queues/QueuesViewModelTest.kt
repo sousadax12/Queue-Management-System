@@ -15,6 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import pro.joaosousa.queuedisplay.operator.FakeOperatorAuth
+import pro.joaosousa.queuedisplay.operator.firebase.Identity
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.ANALISES
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.BALCAO_A
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.BALCAO_B
@@ -231,6 +232,33 @@ class QueuesViewModelTest {
 
         assertEquals(emptyList<Pair<String, Long>>(), source.writes)
         assertEquals(emptyList<Double>(), chime.plays)
+    }
+
+    // --- whom the reads and writes go out as ---
+
+    @Test
+    fun `an operator reads and writes the queues as the login`() = test {
+        val vm = signedIn()
+        vm.select(BALCAO_A)
+
+        vm.advance(Direction.Up)
+
+        assertEquals(listOf(Identity.Login), source.queryIdentities)
+        assertEquals(listOf(Identity.Login), source.writeIdentities)
+    }
+
+    @Test
+    fun `a paired box reads and writes the queues as the box, whose uid the rules let write`() = test {
+        session.start() // no login
+        session.paired("uid-box", ORG_A, SITE_A)
+        val vm = QueuesViewModel(session, OperatorQueueRepository(source) {}, store, chime)
+        vm.select(BALCAO_A)
+
+        vm.advance(Direction.Up)
+
+        assertEquals(listOf(Identity.Box), source.queryIdentities)
+        assertEquals(listOf(Identity.Box), source.writeIdentities)
+        assertEquals(43L, source.number(BALCAO_A))
     }
 
     // --- typed errors ---

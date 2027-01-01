@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import pro.joaosousa.queuedisplay.operator.firebase.Identity
 import pro.joaosousa.queuedisplay.tv.data.mapping.Collections
 import pro.joaosousa.queuedisplay.tv.data.mapping.ContractFixtures
 
@@ -32,6 +33,10 @@ class FakeQueueSource(initial: Map<String, Map<String, Any?>> = emptyMap()) : Qu
     val queries = mutableListOf<Pair<String?, List<String>?>>()
     val writes = mutableListOf<Pair<String, Long>>()
 
+    /** Whom each query and each write went out as, in order. */
+    val queryIdentities = mutableListOf<Identity>()
+    val writeIdentities = mutableListOf<Identity>()
+
     fun number(queueId: String): Any? = docs.value[queueId]?.get(NUMBER)
 
     /** Another client (or the portal) changes a field. */
@@ -47,8 +52,9 @@ class FakeQueueSource(initial: Map<String, Map<String, Any?>> = emptyMap()) : Qu
         docs.update { it - queueId }
     }
 
-    override fun observe(orgFilter: String?, siteFilter: List<String>?): Flow<List<QueueDoc>> = flow {
+    override fun observe(identity: Identity, orgFilter: String?, siteFilter: List<String>?): Flow<List<QueueDoc>> = flow {
         queries += orgFilter to siteFilter
+        queryIdentities += identity
         readFailure?.let { throw QueueSourceException(it) }
         emitAll(
             docs.map { all ->
@@ -60,8 +66,9 @@ class FakeQueueSource(initial: Map<String, Map<String, Any?>> = emptyMap()) : Qu
         )
     }
 
-    override fun updateNumber(queueId: String, number: Long, onFailure: (QueueError) -> Unit) {
+    override fun updateNumber(identity: Identity, queueId: String, number: Long, onFailure: (QueueError) -> Unit) {
         writes += queueId to number
+        writeIdentities += identity
         val failure = writeFailure
         when {
             failure != null -> onFailure(failure)

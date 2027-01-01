@@ -272,9 +272,9 @@ upgrade path open.
 
 - **Session.** `OperatorSession` exposes `StateFlow<SessionState>`: `Starting`, `SignedOut`,
   `SigningIn`, `NoAccess(reason)` (no role, missing org/sites, **email not verified**),
-  `Ready(scope, email)`. It mirrors F1/F3, except that an anonymous user is the box's pairing identity (see "Pairing"): signed out unless a phone paired it. The token
+  `Ready(scope, email)`. It mirrors F1/F3, except that the box has an anonymous pairing identity of its own (see "Pairing"): signed out unless a phone paired it. The token
   is force-refreshed after sign-in, and a scope comes only from `OperatorScope.fromClaims`.
-- **Queues.** `OperatorQueueRepository.observe(scope): Flow<QueueResult>` builds the query
+- **Queues.** `OperatorQueueRepository.observe(scope, identity): Flow<QueueResult>` builds the query
   from the scope (`orgId ==`, `siteId in` the first 30 sites; no filter for `platformAdmin`, as
   in F2) and maps through M2's `QueueMapper`. Errors are typed, never empty lists. Sorted by
   name on the client.
@@ -404,4 +404,6 @@ marks a default the orchestrator chose, which the owner can override at any time
 
 ## Pairing
 
-The login screen also offers pairing, as the TV display app does (TV design, "Auth and rules: what pairing needs"). While the form is on screen the box signs in anonymously, creates `devices/{uid}` with `info.app: operator`, and shows a QR code and a code from `pairingCodes`. When a customer pairs it from the portal, media-api sets its org and site and marks it `operatorBox`. The session then is `Ready` as an operator of that site (`SessionState.Ready.boxUid`), reading its scope from its device doc instead of claims, and has no sign-out: removing the TV in the portal returns the box to the login form. Email and password sign-in is unchanged. The anonymous identity shares the app's `FirebaseAuth`, so an email sign-in replaces it and the next logout starts a new one.
+The login screen also offers pairing, as the TV display app does (TV design, "Auth and rules: what pairing needs"). While the form is on screen the box signs in anonymously, creates `devices/{uid}` with `info.app: operator`, and shows a QR code and a code from `pairingCodes`. When a customer pairs it from the portal, media-api sets its org and site and marks it `operatorBox`. The session then is `Ready` as an operator of that site (`SessionState.Ready.boxUid`), reading its scope from its device doc instead of claims, and has no sign-out: removing the TV in the portal returns the box to the login form. Email and password sign-in is unchanged.
+
+The anonymous identity lives in a `FirebaseApp` of its own (`box`, the login's options under another name), with its own `FirebaseAuth` and `FirebaseFirestore`. An email sign-in, a sign-out, or a sign-in racing the box's anonymous one never replaces its uid, so its `devices/{uid}` doc and its code stay its own. A paired box reads and writes its queues through the box app (`SessionState.Ready.identity`), since the rules let its own uid write them; an operator does so through the login's app. At start-up an email session left by a previous run comes first. Releases before the box had its own app kept its anonymous user in the login's `FirebaseAuth`; the first start after the update moves that user over with `updateCurrentUser` (local while its ID token is valid, otherwise it needs the network and the start fails with Retry until it can), so a box paired then stays paired.

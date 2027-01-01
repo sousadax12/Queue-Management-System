@@ -23,9 +23,9 @@ class FakeOperatorAuth : OperatorAuth {
     var signOuts = 0
         private set
 
-    fun restore(email: String, claims: Map<String, Any?>, anonymous: Boolean = false) {
+    fun restore(email: String, claims: Map<String, Any?>) {
         accounts[email] = Account(password = "unused", claims = claims)
-        user = AuthUser(uid = "uid-$email", email = email.takeUnless { anonymous }, isAnonymous = anonymous)
+        user = AuthUser(uid = "uid-$email", email = email)
     }
 
     override fun currentUser(): AuthUser? = user
@@ -37,7 +37,7 @@ class FakeOperatorAuth : OperatorAuth {
         if (account == null || account.password != password) {
             throw AuthException("invalid-credential", "The supplied auth credential is incorrect.")
         }
-        return AuthUser(uid = "uid-$email", email = email, isAnonymous = false).also { user = it }
+        return AuthUser(uid = "uid-$email", email = email).also { user = it }
     }
 
     override suspend fun claims(forceRefresh: Boolean): Map<String, Any?> {

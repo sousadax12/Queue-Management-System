@@ -23,9 +23,10 @@ import pro.joaosousa.queuedisplay.tv.domain.operator.StaffRole
 /**
  * The operator's sign-in session (design F1/F3, "Architecture: Session").
  *
- * - An anonymous user is the box's own identity, used to pair it from a phone. It is never a login:
- *   unless a phone has paired the box (its `devices/{uid}` has a site), the session is signed out.
- *   A paired box is [SessionState.Ready] with the scope of an operator of its site, until the portal unpairs it.
+ * - The box has an anonymous identity of its own ([OperatorPairing]), used to pair it from a phone. It is
+ *   never a login: unless a phone has paired the box (its `devices/{uid}` has a site), the session is
+ *   signed out. A paired box is [SessionState.Ready] with the scope of an operator of its site, until the
+ *   portal unpairs it. An email session left by a previous run comes first.
  * - A scope comes only from [OperatorScope.fromClaims], and only for a verified email: the rules
  *   ignore the role of an unverified account.
  * - After an email/password sign-in the ID token is force-refreshed, so claims granted since the
@@ -46,16 +47,17 @@ class OperatorSession @Inject constructor(
     /** Restores the session left by a previous run. */
     suspend fun start() = mutex.withLock {
         _state.value = SessionState.Starting
+        val box = try {
+            pairing.restore()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            _state.value = SessionState.StartFailed(e.message ?: e::class.simpleName.orEmpty())
+            return@withLock
+        }
+        // Read after restore(): it moves an anonymous user an earlier version left in the login's Auth.
         val user = auth.currentUser()
         _state.value = when {
-            user == null -> SessionState.SignedOut()
-            user.isAnonymous -> try {
-                pairing.claim(user.uid).first()?.let { pairedState(user.uid, it) } ?: SessionState.SignedOut()
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                SessionState.StartFailed(e.message ?: e::class.simpleName.orEmpty())
-            }
-            else -> try {
+            user != null -> try {
                 when (val access = accessOf(auth.claims(forceRefresh = false))) {
                     is Access.Granted -> SessionState.Ready(access.scope, user.email)
                     is Access.Denied -> {
@@ -67,6 +69,13 @@ class OperatorSession @Inject constructor(
                 // Keep the session: this is usually a box that booted before its network.
                 SessionState.StartFailed(e.message ?: e.code)
             }
+            box != null -> try {
+                pairing.claim(box).first()?.let { pairedState(box, it) } ?: SessionState.SignedOut()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                SessionState.StartFailed(e.message ?: e::class.simpleName.orEmpty())
+            }
+            else -> SessionState.SignedOut()
         }
     }
 
@@ -80,9 +89,8 @@ class OperatorSession @Inject constructor(
                 resolveAfterSignIn(user)
             } catch (e: AuthException) {
                 // Sign-in may have succeeded and only the token refresh failed: don't keep a
-                // half-checked session around. A box's anonymous pairing identity is not one:
-                // dropping it on a typo would orphan the device document its code belongs to.
-                if (auth.currentUser()?.isAnonymous != true) auth.signOut()
+                // half-checked session around.
+                auth.signOut()
                 SessionState.SignedOut(LoginFailure.from(e))
             }
         }
@@ -138,19 +146,14 @@ class OperatorSession @Inject constructor(
         return SessionState.Ready(OperatorScope(StaffRole.Operator, orgId, listOf(claim.siteId)), email = null, boxUid = uid)
     }
 
-    private suspend fun resolveAfterSignIn(user: AuthUser): SessionState {
-        if (user.isAnonymous) {
-            auth.signOut()
-            return SessionState.SignedOut()
-        }
-        return when (val access = accessOf(auth.claims(forceRefresh = true))) {
+    private suspend fun resolveAfterSignIn(user: AuthUser): SessionState =
+        when (val access = accessOf(auth.claims(forceRefresh = true))) {
             is Access.Granted -> SessionState.Ready(access.scope, user.email)
             is Access.Denied -> {
                 auth.signOut()
                 SessionState.NoAccess(access.reason)
             }
         }
-    }
 
     private sealed interface Access {
         data class Granted(val scope: OperatorScope) : Access

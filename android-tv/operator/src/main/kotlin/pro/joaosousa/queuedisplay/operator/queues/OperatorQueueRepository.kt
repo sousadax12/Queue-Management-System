@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import pro.joaosousa.queuedisplay.operator.firebase.Identity
 import pro.joaosousa.queuedisplay.tv.data.mapping.ContractIssueReporter
 import pro.joaosousa.queuedisplay.tv.data.mapping.QueueMapper
 import pro.joaosousa.queuedisplay.tv.domain.model.Queue
@@ -34,8 +35,8 @@ class OperatorQueueRepository @Inject constructor(
     private val reporter: ContractIssueReporter,
 ) {
 
-    fun observe(scope: OperatorScope): Flow<QueueListState> =
-        source.observe(scope.orgFilter, scope.siteFilter)
+    fun observe(scope: OperatorScope, identity: Identity): Flow<QueueListState> =
+        source.observe(identity, scope.orgFilter, scope.siteFilter)
             .map<List<QueueDoc>, QueueListState> { docs -> QueueListState.Data(map(docs)) }
             .onStart { emit(QueueListState.Loading) }
             .catch { e ->
@@ -44,11 +45,11 @@ class OperatorQueueRepository @Inject constructor(
             }
 
     /**
-     * Writes [number] to the queue with a plain `update({number})`, which works offline and is
-     * last writer wins. [onFailure] runs only when the server rejects the write.
+     * Writes [number] to the queue as [identity] with a plain `update({number})`, which works offline and
+     * is last writer wins. [onFailure] runs only when the server rejects the write.
      */
-    fun setNumber(queueId: String, number: Int, onFailure: (QueueError) -> Unit = {}) {
-        source.updateNumber(queueId, number.toLong(), onFailure)
+    fun setNumber(identity: Identity, queueId: String, number: Int, onFailure: (QueueError) -> Unit = {}) {
+        source.updateNumber(identity, queueId, number.toLong(), onFailure)
     }
 
     private fun map(docs: List<QueueDoc>): List<Queue> = docs

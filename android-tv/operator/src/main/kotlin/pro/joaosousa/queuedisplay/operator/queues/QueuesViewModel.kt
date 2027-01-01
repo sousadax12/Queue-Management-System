@@ -73,7 +73,7 @@ data class QueuesUi(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class QueuesViewModel @Inject constructor(
-    session: OperatorSession,
+    private val session: OperatorSession,
     private val repository: OperatorQueueRepository,
     private val store: SelectedQueueStore,
     private val chime: Chime,
@@ -93,10 +93,14 @@ class QueuesViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, QueuesUi())
 
     init {
-        val scope = session.state.map { (it as? SessionState.Ready)?.scope }.distinctUntilChanged()
+        val reading = session.state
+            .map { state -> (state as? SessionState.Ready)?.let { it.scope to it.identity } }
+            .distinctUntilChanged()
         viewModelScope.launch {
-            combine(scope, retries) { s, _ -> s }
-                .flatMapLatest { s -> if (s == null) flowOf(QueueListState.Loading) else repository.observe(s) }
+            combine(reading, retries) { r, _ -> r }
+                .flatMapLatest { r ->
+                    r?.let { (scope, identity) -> repository.observe(scope, identity) } ?: flowOf(QueueListState.Loading)
+                }
                 .collect { list ->
                     // The listener now includes every write made so far (latency compensation).
                     if (list is QueueListState.Data) pending.value = emptyMap()
@@ -138,13 +142,14 @@ class QueuesViewModel @Inject constructor(
 
     /** D-pad right ([QueueNumber.Direction.Up]) or left ([QueueNumber.Direction.Down]) on home. */
     fun advance(direction: QueueNumber.Direction) {
+        val identity = (session.state.value as? SessionState.Ready)?.identity ?: return
         val id = (selection.value as? Selection.Selected)?.queueId ?: return
         val queue = (remote.value as? QueueListState.Data)?.queues?.firstOrNull { it.id == id } ?: return
         val number = QueueNumber.step(pending.value[id] ?: queue.number, direction)
         pending.update { it + (id to number) }
         // On every press, whether or not the write succeeds (F8).
         chime.play(queue.soundVolume)
-        repository.setNumber(id, number) { error -> showWriteError(error) }
+        repository.setNumber(identity, id, number) { error -> showWriteError(error) }
     }
 
     private fun showWriteError(error: QueueError) {
