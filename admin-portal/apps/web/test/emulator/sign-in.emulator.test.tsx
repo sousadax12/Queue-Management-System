@@ -70,7 +70,7 @@ async function updateUser(
 }
 
 function renderApp() {
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/sign-in');
   render(
     <Shell>
       <AuthProvider auth={auth} baseUrl={config.baseUrl}>
@@ -108,8 +108,9 @@ describe('sign-in against the Auth emulator', () => {
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByText('Platform admin')).toBeInTheDocument();
 
+    // Signed out at /, the visitor gets the public page (public-page plan, QUMS-66).
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Criar conta' })).toBeInTheDocument();
   });
 
   it('makes an unverified password user verify their email, even with a role', async () => {
