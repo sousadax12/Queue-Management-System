@@ -182,3 +182,15 @@ export async function screenOf(siteId: string, screenId: string): Promise<Record
 export async function deviceData(uid: string): Promise<Record<string, unknown>> {
   return (await admin.db.doc(`devices/${uid}`).get()).data() ?? {};
 }
+
+/** The establishments (sites) of a customer's account, by name. */
+export async function sitesOf(email: string): Promise<{ id: string; name: string }[]> {
+  const org = (await claimsOf(email))?.org as string;
+  const snap = await admin.db.collection('sites').where('orgId', '==', org).get();
+  return snap.docs.map((d) => ({ id: d.id, name: d.get('name') as string }));
+}
+
+export async function sitesDefaultScreen(siteId: string): Promise<string | null> {
+  const snap = await admin.db.doc(`sites/${siteId}`).get();
+  return (snap.get('defaultScreenId') as string | null | undefined) ?? null;
+}

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Scanner } from '../pair/Scanner';
 import { usePairing } from '../pair/usePairing';
+import { useEstablishmentPick } from './EstablishmentSelect';
 import { PairedNotice } from './PairedNotice';
 
 type Mode = 'scan' | 'type';
@@ -10,6 +11,7 @@ type Mode = 'scan' | 'type';
 /** Add a TV: point the camera at its code, or type the code. The camera lives on this route only. */
 export function PairPage() {
   const { state, pair, reset } = usePairing();
+  const { list, siteId, picker } = useEstablishmentPick();
   const [mode, setMode] = useState<Mode>('scan');
   const [notice, setNotice] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
@@ -26,6 +28,13 @@ export function PairPage() {
   return (
     <Stack maw={480}>
       <Title order={2}>Add a TV</Title>
+      {list.status === 'loading' && <Loader size="sm" aria-label="Loading your establishments" />}
+      {list.status === 'error' && (
+        <Alert color="red" variant="light">
+          Could not load your establishments. Check your connection and reload.
+        </Alert>
+      )}
+      {picker}
       {state.status === 'failed' && (
         <Alert color="red" variant="light">
           {state.message}
@@ -34,13 +43,13 @@ export function PairPage() {
       {/* The camera stays on the TV's code, so a refused scan stops the scanner until the person
           presses Scan again; a fresh scanner would send the same code again at once. */}
       {mode === 'scan' && state.status === 'failed' && <Button onClick={reset}>Scan again</Button>}
-      {mode === 'scan' && state.status === 'idle' && (
+      {list.status === 'ready' && mode === 'scan' && state.status === 'idle' && (
         <>
           <Text size="sm" c="dimmed">
             Point the camera at the code on the TV.
           </Text>
           <Scanner
-            onText={(text) => void pair(text)}
+            onText={(text) => void pair(text, siteId)}
             onUnavailable={(reason) => {
               setNotice(
                 reason === 'denied'
@@ -52,7 +61,7 @@ export function PairPage() {
           />
         </>
       )}
-      {mode === 'scan' && state.status !== 'pairing' && (
+      {list.status === 'ready' && mode === 'scan' && state.status !== 'pairing' && (
         <Button variant="default" onClick={showTyping}>
           Type it instead
         </Button>
@@ -62,11 +71,11 @@ export function PairPage() {
           Adding your TV…
         </Alert>
       )}
-      {mode === 'type' && state.status !== 'pairing' && (
+      {list.status === 'ready' && mode === 'type' && state.status !== 'pairing' && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void pair(typed);
+            void pair(typed, siteId);
           }}
         >
           <Stack>

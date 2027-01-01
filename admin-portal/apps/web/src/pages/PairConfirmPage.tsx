@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { readAccountName } from '../data/tvs';
 import { useDb } from '../data/context';
 import { usePairing } from '../pair/usePairing';
+import { useEstablishmentPick } from './EstablishmentSelect';
 import { PairedNotice } from './PairedNotice';
 
 const route = getRouteApi('/app/pair/$code');
@@ -15,6 +16,7 @@ export function PairConfirmPage() {
   const { claims } = getRouteApi('/app').useRouteContext();
   const db = useDb();
   const { state, pair } = usePairing();
+  const { list, siteId, picker } = useEstablishmentPick();
   const [account, setAccount] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -50,12 +52,18 @@ export function PairConfirmPage() {
       <Code fz="xl" ta="center" py="sm">
         {code.slice(0, 3)} {code.slice(3)}
       </Code>
+      {picker}
       {state.status === 'failed' && (
         <Alert color="red" variant="light">
           {state.message}
         </Alert>
       )}
-      <Button size="md" loading={state.status === 'pairing'} onClick={() => void pair(code)}>
+      <Button
+        size="md"
+        loading={state.status === 'pairing'}
+        disabled={list.status !== 'ready'}
+        onClick={() => void pair(code, siteId)}
+      >
         Add this TV
       </Button>
       <Button component={Link} to="/" variant="default">

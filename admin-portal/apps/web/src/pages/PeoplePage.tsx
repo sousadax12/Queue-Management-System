@@ -5,6 +5,7 @@ import {
   Group,
   Loader,
   Modal,
+  MultiSelect,
   Paper,
   Select,
   Stack,
@@ -13,16 +14,17 @@ import {
   Title,
 } from '@mantine/core';
 import { getRouteApi } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { z } from 'zod';
 import { ApiError, type InviteRole } from '../api';
 import { useAuth } from '../auth/context';
-import { useEstablishmentSite } from '../data/queues';
+import { useEstablishments } from '../data/establishment';
 import {
   type InviteRow,
   type MemberRow,
   ROLE_NAMES,
   inviteLink,
+  siteNames,
   useMembers,
   usePendingInvites,
 } from '../data/people';
@@ -50,16 +52,25 @@ function People({ orgId }: { orgId: string }) {
   const me = auth.state.status === 'signedIn' ? auth.state.user.uid : null;
   const members = useMembers(orgId);
   const invites = usePendingInvites(orgId);
-  const site = useEstablishmentSite(orgId);
+  const establishments = useEstablishments(orgId, null);
+  const sites = useMemo(
+    () => (establishments.status === 'ready' ? establishments.sites : []),
+    [establishments],
+  );
+  const names = useMemo(() => new Map(sites.map((s) => [s.id, s.name])), [sites]);
+  const several = sites.length > 1;
 
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [role, setRole] = useState<InviteRole>('manager');
+  const [inviteSites, setInviteSites] = useState<string[]>([]);
+  const [siteError, setSiteError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [notice, setNotice] = useState<{ color: string; text: string } | null>(null);
 
   const [changing, setChanging] = useState<MemberRow | null>(null);
   const [newRole, setNewRole] = useState<InviteRole>('manager');
+  const [newSites, setNewSites] = useState<string[]>([]);
   const [removing, setRemoving] = useState<MemberRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -70,10 +81,20 @@ function People({ orgId }: { orgId: string }) {
       return;
     }
     setEmailError(null);
+    // With one establishment the server's default is the only choice; with several the manager's are picked.
+    if (role === 'manager' && several && inviteSites.length === 0) {
+      setSiteError('Choose the establishments they look after');
+      return;
+    }
+    setSiteError(null);
     setInviting(true);
     setNotice(null);
     try {
-      const created = await api.createInvite({ email: email.trim(), role });
+      const created = await api.createInvite({
+        email: email.trim(),
+        role,
+        ...(role === 'manager' && several && { siteIds: inviteSites }),
+      });
       setNotice({
         color: 'green',
         text: created.renewed
@@ -140,6 +161,16 @@ function People({ orgId }: { orgId: string }) {
                   if (v === 'orgAdmin' || v === 'manager') setRole(v);
                 }}
               />
+              {role === 'manager' && several && (
+                <MultiSelect
+                  label="Establishments"
+                  miw={260}
+                  data={sites.map((s) => ({ value: s.id, label: s.name }))}
+                  value={inviteSites}
+                  error={siteError}
+                  onChange={setInviteSites}
+                />
+              )}
               <Button type="submit" mt={25.5} loading={inviting}>
                 Invite
               </Button>
@@ -169,6 +200,11 @@ function People({ orgId }: { orgId: string }) {
                 <Badge variant="light" tt="none">
                   {ROLE_NAMES[m.role]}
                 </Badge>
+                {m.role === 'manager' && several && (
+                  <Text size="sm" c="dimmed">
+                    {siteNames(m.sites, names)}
+                  </Text>
+                )}
                 {m.uid === me && (
                   <Badge variant="outline" color="gray" tt="none">
                     You
@@ -190,6 +226,7 @@ function People({ orgId }: { orgId: string }) {
                   onClick={() => {
                     setDialogError(null);
                     setNewRole(m.role === 'orgAdmin' ? 'manager' : 'orgAdmin');
+                    setNewSites(m.role === 'manager' ? m.sites : []);
                     setChanging(m);
                   }}
                 >
@@ -250,7 +287,10 @@ function People({ orgId }: { orgId: string }) {
           Could not load the invitations. Check your connection and reload.
         </Alert>
       )}
-      {invites.status === 'ready' && invites.rows.map((i) => <InviteCard key={i.id} invite={i} />)}
+      {invites.status === 'ready' &&
+        invites.rows.map((i) => (
+          <InviteCard key={i.id} invite={i} where={several ? siteNames(i.siteIds, names) : ''} />
+        ))}
 
       <Modal
         opened={changing !== null}
@@ -270,6 +310,14 @@ function People({ orgId }: { orgId: string }) {
               if (v === 'orgAdmin' || v === 'manager') setNewRole(v);
             }}
           />
+          {newRole === 'manager' && several && (
+            <MultiSelect
+              label="Establishments"
+              data={sites.map((s) => ({ value: s.id, label: s.name }))}
+              value={newSites}
+              onChange={setNewSites}
+            />
+          )}
           <Text size="sm" c="dimmed">
             They have to sign in again to use the new role.
           </Text>
@@ -289,15 +337,18 @@ function People({ orgId }: { orgId: string }) {
             </Button>
             <Button
               loading={busy}
-              disabled={site.status !== 'ready' && newRole === 'manager'}
+              disabled={
+                newRole === 'manager' && (sites.length === 0 || (several && newSites.length === 0))
+              }
               onClick={() => {
                 if (!changing) return;
-                const sites =
-                  newRole === 'manager' && changing.role !== 'manager' && site.status === 'ready'
-                    ? [site.siteId]
-                    : undefined;
+                const chosen = several ? newSites : sites.map((s) => s.id);
                 void confirm(
-                  () => api.changeMember(changing.uid, { role: newRole, ...(sites && { sites }) }),
+                  () =>
+                    api.changeMember(changing.uid, {
+                      role: newRole,
+                      ...(newRole === 'manager' && { sites: chosen }),
+                    }),
                   () => {
                     setChanging(null);
                   },
@@ -365,7 +416,7 @@ function People({ orgId }: { orgId: string }) {
   );
 }
 
-function InviteCard({ invite }: { invite: InviteRow }) {
+function InviteCard({ invite, where }: { invite: InviteRow; where: string }) {
   const { api } = useAuth();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -413,6 +464,11 @@ function InviteCard({ invite }: { invite: InviteRow }) {
                 {ROLE_NAMES[invite.role]}
               </Badge>
             </Group>
+            {where !== '' && (
+              <Text size="sm" c="dimmed">
+                {where}
+              </Text>
+            )}
             <Text size="sm" c="dimmed">
               Open until {new Date(invite.expiresAtMs).toLocaleDateString()}
             </Text>

@@ -14,19 +14,19 @@ import { lower } from './claims.js';
 import { pendingInvitesFor } from './invites.js';
 import { buildStarterDocs, starterIds } from './starter.js';
 
+/** An IANA zone name the runtime knows. */
+export const timeZoneSchema = z.string().refine((z) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: z });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'not a time zone');
+
 export const accountRequestSchema = z.strictObject({
   /** IANA zone for the starter site, e.g. `Europe/Lisbon`. */
-  timeZone: z
-    .string()
-    .refine((z) => {
-      try {
-        new Intl.DateTimeFormat('en', { timeZone: z });
-        return true;
-      } catch {
-        return false;
-      }
-    }, 'not a time zone')
-    .default('UTC'),
+  timeZone: timeZoneSchema.default('UTC'),
   locale: z.string().min(2).max(35).default('en'),
   /** A person with a waiting invitation gets their own account only when they ask for it. */
   ownAccount: z.boolean().default(false),

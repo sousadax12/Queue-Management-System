@@ -26,6 +26,7 @@ export function AppLayout() {
       />
       {customer && <NavLink component={Link} to="/queues" label="Queues" />}
       {customer && <NavLink component={Link} to="/pair" label="Add a TV" />}
+      {isAdmin(claims) && <NavLink component={Link} to="/establishments" label="Establishments" />}
       {isAdmin(claims) && <NavLink component={Link} to="/people" label="People" />}
     </>
   );

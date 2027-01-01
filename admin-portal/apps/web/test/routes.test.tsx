@@ -12,8 +12,8 @@ import { createAppRouter } from '../src/router';
 // The pages below read Firestore, which the Playwright journeys cover on the emulators: here they
 // only show what the route handed them, so the guards and the site a manager's queries must name are read.
 vi.mock('../src/pages/TvsPage', () => ({
-  TvsPage: ({ managerSite }: { managerSite: string | null }) => (
-    <h2>{`Your TVs (site ${managerSite ?? 'all'})`}</h2>
+  TvsPage: ({ scope }: { scope: string[] | null }) => (
+    <h2>{`Your TVs (site ${scope?.join('+') ?? 'all'})`}</h2>
   ),
 }));
 vi.mock('../src/pages/QueuesPage', () => ({
@@ -21,6 +21,9 @@ vi.mock('../src/pages/QueuesPage', () => ({
 }));
 vi.mock('../src/pages/PairPage', () => ({
   PairPage: () => <h2>Add a TV</h2>,
+}));
+vi.mock('../src/pages/EstablishmentsPage', () => ({
+  EstablishmentsPage: () => <h2>Establishments page</h2>,
 }));
 vi.mock('../src/pages/PeoplePage', () => ({
   PeoplePage: () => <h2>People page</h2>,
@@ -45,6 +48,8 @@ const notUsed = () => Promise.reject(new Error('not used'));
 const noApi: Api = {
   createAccount: notUsed,
   pair: notUsed,
+  moveTv: notUsed,
+  createEstablishment: notUsed,
   unpair: notUsed,
   me: notUsed,
   switchActive: notUsed,
@@ -116,16 +121,42 @@ describe('route guard', () => {
     expect(await screen.findByRole('heading', { name: 'Add a TV' })).toBeInTheDocument();
   });
 
-  it('sends a manager home from People, which only admins have', async () => {
+  it('sends a manager home from People and Establishments, which only admins have', async () => {
     const manager = signedIn({
       kind: 'staff',
       claims: { role: 'manager', org: 'org_a', sites: ['site_1'] },
     });
-    const { router } = renderAt('/people', manager);
+    for (const path of ['/people', '/establishments']) {
+      const { router } = renderAt(path, manager);
+      expect(
+        await screen.findByRole('heading', { name: 'Your TVs (site site_1)' }),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/');
+      expect(screen.queryByRole('link', { name: 'Establishments' })).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('names every establishment of a manager of several to their queries', async () => {
+    const manager = signedIn({
+      kind: 'staff',
+      claims: { role: 'manager', org: 'org_a', sites: ['site_1', 'site_2'] },
+    });
+    renderAt('/', manager);
     expect(
-      await screen.findByRole('heading', { name: 'Your TVs (site site_1)' }),
+      await screen.findByRole('heading', { name: 'Your TVs (site site_1+site_2)' }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('gives an admin the Establishments page', async () => {
+    const admin = signedIn({
+      kind: 'staff',
+      claims: { role: 'orgAdmin', org: 'org_a', sites: [] },
+    });
+    const { router } = renderAt('/', admin);
+    await userEvent.click(await screen.findByRole('link', { name: 'Establishments' }));
+    expect(await screen.findByRole('heading', { name: 'Establishments page' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/establishments');
   });
 
   it('shows an admin every TV of the account and the People page', async () => {
@@ -145,7 +176,7 @@ describe('route guard', () => {
       kind: 'staff',
       claims: { role: 'operator', org: 'org_a', sites: ['site_1'] },
     });
-    for (const path of ['/queues', '/pair', '/people']) {
+    for (const path of ['/queues', '/pair', '/people', '/establishments']) {
       const { router } = renderAt(path, operator);
       expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
       expect(router.state.location.pathname).toBe('/');

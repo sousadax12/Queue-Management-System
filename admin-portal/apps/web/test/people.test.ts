@@ -2,7 +2,7 @@ import type { CustomClaims } from '@qms/contract';
 import { Timestamp } from 'firebase/firestore';
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi } from '../src/api';
-import { isAdmin, managerSiteOf, managesTvs } from '../src/auth/guard';
+import { isAdmin, managesTvs, scopeOf } from '../src/auth/guard';
 import { inviteLink, toInviteRow, toMemberRow } from '../src/data/people';
 
 const admin: CustomClaims = { role: 'orgAdmin', org: 'org_a', sites: [] };
@@ -24,8 +24,14 @@ describe('who manages TVs and people', () => {
     expect([admin, manager, operator, platform].map(isAdmin)).toEqual([true, false, false, false]);
   });
 
-  it("narrows a manager's queries to their establishment and nobody else's", () => {
-    expect([admin, manager, operator].map(managerSiteOf)).toEqual([null, 'site_1', null]);
+  it("narrows a manager's queries to their establishments and nobody else's", () => {
+    const two: CustomClaims = { ...manager, sites: ['site_1', 'site_2'] };
+    expect([admin, manager, two, operator].map(scopeOf)).toEqual([
+      null,
+      ['site_1'],
+      ['site_1', 'site_2'],
+      null,
+    ]);
   });
 });
 
@@ -44,8 +50,19 @@ describe('people rows from Firestore', () => {
       id: 'abc',
       email: 'sousadax12@gmail.com',
       role: 'manager',
+      siteIds: [],
       expiresAtMs: now + 86_400_000,
     });
+  });
+
+  // Source: task goal, "Invites pick establishments for a Manager".
+  it('reads the establishments a manager is invited to and is a member of', () => {
+    expect(toInviteRow('abc', invite({ siteIds: ['site_1', 'site_2'] }), now)?.siteIds).toEqual([
+      'site_1',
+      'site_2',
+    ]);
+    const member = { uid: 'u1', email: 'm@x.test', displayName: null, role: 'manager' };
+    expect(toMemberRow({ ...member, sites: ['site_2', 7] })?.sites).toEqual(['site_2']);
   });
 
   it('drops an invite past its date, because expiry is not stored', () => {
@@ -67,6 +84,7 @@ describe('people rows from Firestore', () => {
       email: 'talhosantos@gmail.com',
       displayName: null,
       role: 'orgAdmin',
+      sites: [],
     });
     expect(toMemberRow({ ...base, role: 'platformAdmin' })).toBeNull();
   });
@@ -106,6 +124,28 @@ describe('the server calls for shared management', () => {
       ['DELETE', 'https://api.example/api/members/u%201'],
     ]);
     expect(calls[0]?.init.headers).toHaveProperty('Authorization', 'Bearer tok');
+  });
+
+  // Source: task goal, "/api/pair takes siteId" and a TV moves between establishments.
+  it('names the establishment when pairing into it, and only then', async () => {
+    const { api, calls } = recorder(200, {});
+    await api.pair('K7M3QX');
+    await api.pair('K7M3QX', 'site_2');
+    await api.moveTv('tv 1', 'site_2');
+    await api.createEstablishment({ name: 'Porto', timeZone: 'Europe/Lisbon' });
+    const bodies = calls.map((c) => JSON.parse(c.init.body as string) as Record<string, unknown>);
+    expect(bodies).toEqual([
+      { code: 'K7M3QX' },
+      { code: 'K7M3QX', siteId: 'site_2' },
+      { siteId: 'site_2' },
+      { name: 'Porto', timeZone: 'Europe/Lisbon' },
+    ]);
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://api.example/api/pair',
+      'https://api.example/api/pair',
+      'https://api.example/api/devices/tv%201/move',
+      'https://api.example/api/sites',
+    ]);
   });
 
   it('asks for an own account only when told to', async () => {

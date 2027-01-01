@@ -3,15 +3,14 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ApiError, type Me } from '../api';
 import { useAuth } from '../auth/context';
-import { isAdmin, managerSiteOf } from '../auth/guard';
+import { isAdmin, scopeOf } from '../auth/guard';
 import { useDb } from '../data/context';
 import {
   MAX_ESTABLISHMENT_NAME,
   renameEstablishment,
-  useEstablishmentName,
+  useEstablishments,
 } from '../data/establishment';
 import { ROLE_NAMES } from '../data/people';
-import { useEstablishmentSite } from '../data/queues';
 import { Glyph } from './Glyph';
 import type { CustomClaims } from '@qms/contract';
 
@@ -28,9 +27,15 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
   const db = useDb();
   const navigate = useNavigate();
   const uid = auth.state.status === 'signedIn' ? auth.state.user.uid : null;
-  const site = useEstablishmentSite(claims.org, managerSiteOf(claims));
-  const siteId = site.status === 'ready' ? site.siteId : null;
-  const name = useEstablishmentName(siteId);
+  const establishments = useEstablishments(claims.org, scopeOf(claims));
+  // Only an account with a single establishment is named by it; with several the header names the
+  // account and the Establishments page renames each one.
+  const only =
+    establishments.status === 'ready' && establishments.sites.length === 1
+      ? (establishments.sites[0] ?? null)
+      : null;
+  const siteId = only?.id ?? null;
+  const name = only?.name ?? null;
   const admin = isAdmin(claims);
 
   const [me, setMe] = useState<Me | null>(null);
@@ -74,7 +79,7 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
     setBusy(true);
     setError(null);
     try {
-      await renameEstablishment(db, { orgId: claims.org, siteId, uid }, draft.trim());
+      await renameEstablishment(db, { orgId: claims.org, siteId, uid }, draft.trim(), true);
       setDialog(null);
     } catch {
       setError('Could not rename. Try again.');
@@ -148,7 +153,7 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
             </Menu.Item>
           ))}
           {(others.length > 0 || invites.length > 0) && <Menu.Divider />}
-          {admin && (
+          {admin && siteId !== null && (
             <Menu.Item
               onClick={() => {
                 setDraft(name ?? '');
@@ -166,7 +171,7 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
               setDialog('leave');
             }}
           >
-            Leave this establishment
+            {siteId === null ? 'Leave this account' : 'Leave this establishment'}
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>

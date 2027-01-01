@@ -64,12 +64,21 @@ export class ApiError extends Error {
 export interface Api {
   /** `ownAccount` asks for a new account although an invitation is waiting. */
   createAccount: (ownAccount?: boolean) => Promise<AccountSetup>;
-  pair: (code: string) => Promise<PairedTv>;
+  /** `siteId` names the establishment; left out, an account's first (starter) one is used. */
+  pair: (code: string, siteId?: string) => Promise<PairedTv>;
+  /** Puts a TV in another establishment; its own layout screen goes. */
+  moveTv: (deviceUid: string, siteId: string) => Promise<void>;
+  /** Admins: adds an establishment with its default screen. */
+  createEstablishment: (site: { name: string; timeZone: string }) => Promise<{ siteId: string }>;
   unpair: (deviceUid: string) => Promise<void>;
   me: () => Promise<Me>;
   /** Makes another of the person's accounts the one their sign-in describes; refresh the token after. */
   switchActive: (orgId: string) => Promise<void>;
-  createInvite: (invite: { email: string; role: InviteRole }) => Promise<CreatedInvite>;
+  createInvite: (invite: {
+    email: string;
+    role: InviteRole;
+    siteIds?: string[];
+  }) => Promise<CreatedInvite>;
   /** No sign-in needed: the page says who invites before it asks to sign in. */
   describeInvite: (id: string) => Promise<InviteView>;
   acceptInvite: (id: string) => Promise<void>;
@@ -123,9 +132,15 @@ export function createApi(
       });
       return (await res.json()) as AccountSetup;
     },
-    async pair(code) {
-      const res = await call('POST', '/api/pair', { code });
+    async pair(code, siteId) {
+      const res = await call('POST', '/api/pair', { code, ...(siteId && { siteId }) });
       return (await res.json()) as PairedTv;
+    },
+    async moveTv(deviceUid, siteId) {
+      await call('POST', `/api/devices/${encodeURIComponent(deviceUid)}/move`, { siteId });
+    },
+    async createEstablishment(site) {
+      return (await (await call('POST', '/api/sites', site)).json()) as { siteId: string };
     },
     async unpair(deviceUid) {
       await call('DELETE', `/api/devices/${encodeURIComponent(deviceUid)}`);
