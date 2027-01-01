@@ -286,6 +286,37 @@ class QueueLayoutsTest {
         assertTrue("the video starts where the column ends", video.left >= column.right)
     }
 
+    // A few queues must not get rows so tall that the icon, number and padding leave a name no room to break between words.
+    private fun assertNamesBreakOnlyBetweenWords(queues: List<Queue>) {
+        queues.forEach { queue ->
+            val layout = layoutOf(composeRule.onNodeWithText(queue.name))
+            val text = layout.layoutInput.text.text
+            assertTrue("${queue.name} is cut", !layout.hasVisualOverflow)
+            (0 until layout.lineCount - 1).forEach { line ->
+                val end = layout.getLineEnd(line)
+                assertTrue("${queue.name} breaks inside a word", text[end - 1] == ' ' || text[end] == ' ')
+            }
+        }
+    }
+
+    @Test
+    fun `queues and video with a few queues breaks names only between words, at 720p`() {
+        listOf(1, 4, 6).forEach { count ->
+            val queues = SampleQueues.take(count).withVideo()
+            show(TemplateId.QUEUES_VIDEO, queues)
+            assertNamesBreakOnlyBetweenWords(queues)
+        }
+    }
+
+    @Test
+    fun `queues and video with a few queues breaks names only between words, at 1080p`() {
+        listOf(1, 4, 6).forEach { count ->
+            val queues = SampleQueues.take(count).withVideo()
+            show(TemplateId.QUEUES_VIDEO, queues, qualifiers = tv1080p)
+            assertNamesBreakOnlyBetweenWords(queues)
+        }
+    }
+
     @Test
     fun `queues and video turns the column's pages like the board, 12 to a page`() {
         show(TemplateId.QUEUES_VIDEO, SampleQueues.numbered(13).withVideo())

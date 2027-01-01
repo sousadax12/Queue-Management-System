@@ -175,8 +175,9 @@ internal fun QueuesBesideVideo(content: TemplateContent, modifier: Modifier = Mo
         val columnWidth = (width - gap) * COLUMN_SHARE
         val videoWidth = width - gap - columnWidth
         val rows = min(queues.size, COLUMN_PAGE_SIZE)
-        // As on the board, a few queues keep rows of six-row height rather than stretching over the screen.
-        val rowHeight = minOf((height - gap * (rows - 1)) / rows, (height - gap * (BOARD_SINGLE_COLUMN_MAX - 1)) / BOARD_SINGLE_COLUMN_MAX)
+        // A few queues keep rows of a full page's height: a row's icon, number and padding grow with it,
+        // and in a quarter-width column taller rows leave a name too little room to break between words.
+        val rowHeight = (height - gap * (COLUMN_PAGE_SIZE - 1)) / COLUMN_PAGE_SIZE
         Row(Modifier.fillMaxSize(), Arrangement.spacedBy(gap)) {
             Paged(queues, COLUMN_PAGE_SIZE) { page ->
                 Column(Modifier.size(columnWidth, height).testTag(ZoneTags.OTHERS), Arrangement.spacedBy(gap, Alignment.CenterVertically)) {

@@ -65,7 +65,8 @@ queue with no playable link shows its number large in the area instead of a blac
 - **Offline.** Direct video files (not HLS or DASH, which are segmented and may be live) read through a
   Media3 `CacheDataSource` keyed by URL, on a `SimpleCache` in `filesDir/video-cache`, least recently
   used out past 1 GB. A looping file plays offline after one full play. YouTube is never cached, so it
-  stays black offline and retries as before.
+  stays black offline and retries as before. Nothing revalidates a cached file, so a file replaced
+  at the same link keeps playing the old copy on every TV that cached it: a changed video needs a new link.
 
 The plan also described two other ways to pick the queue, rotating through the queues with a link and
 following the queue whose number changed last. The answer chose the spotlight queue and the contract has
@@ -89,8 +90,9 @@ no field to pick a mode, so they are not built.
   `https://www.youtube.com/watch?v=ID` (a `list` parameter is kept), so TVs already out there
   play them.
 - The Video sound switch writes `videoVolume` 1 or 0. A TV plays YouTube muted whatever the
-  switch says until it runs piece 2's release (it unmutes from there), so the switch's help says
-  so; its wording changes once that release is out.
+  switch says until it runs piece 2's release, so the switch's help says video files and YouTube
+  play their sound when on and a TV plays YouTube muted until its app is updated, true before and
+  after the update.
 - Only changed fields are written. An operator TV plays a new link within seconds, with no app
   update.
 

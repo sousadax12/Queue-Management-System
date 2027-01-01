@@ -27,13 +27,18 @@ describe('layoutsFor', () => {
     expect(layoutsFor(2000)).toHaveLength(5);
   });
 
-  it('offers only layouts the TV app draws, from the version android-tv/contract/templates.json gives', () => {
+  // Piece 3 of the queue videos plan offers these; it deletes this list and the test then holds both lists equal.
+  const drawnButNotYetOffered = ['queues_video', 'featured_video', 'video_strip'];
+
+  it('is the list the TV app draws, as android-tv/contract/templates.json has it, less the video layouts not yet offered', () => {
     const file = JSON.parse(
       readFileSync(join(__dirname, '../../../../android-tv/contract/templates.json'), 'utf8'),
     ) as { id: string; minVersionCode: number }[];
-    for (const { id, minVersionCode } of LAYOUTS) {
-      expect(file.find((t) => t.id === id)?.minVersionCode).toBe(minVersionCode);
-    }
+    expect(LAYOUTS.map(({ id, minVersionCode }) => ({ id, minVersionCode }))).toEqual(
+      file
+        .filter(({ id }) => !drawnButNotYetOffered.includes(id))
+        .map(({ id, minVersionCode }) => ({ id, minVersionCode })),
+    );
   });
 });
 

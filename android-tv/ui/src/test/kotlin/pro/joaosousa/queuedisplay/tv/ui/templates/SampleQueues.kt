@@ -2,6 +2,7 @@ package pro.joaosousa.queuedisplay.tv.ui.templates
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,9 +55,14 @@ internal const val SAMPLE_VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgX
 internal fun List<Queue>.withVideo(without: Set<String> = emptySet()): List<Queue> =
     map { if (it.id in without) it else it.copy(videoUrl = SAMPLE_VIDEO_URL) }
 
-/** Stands in for the video player in layout tests and goldens: a grey area that names the queue whose video would play. */
+/**
+ * Stands in for the video player in layout tests and goldens: a 16:9 grey picture centred on black,
+ * as both players fit their video, naming the queue whose video would play.
+ */
 internal val VideoPlaceholder: @Composable (Queue, Modifier) -> Unit = { queue, modifier ->
-    Box(modifier.background(Color(0xFF3A3A3A)), Alignment.Center) {
-        BasicText("Video of ${queue.name}", style = TextStyle(color = Color.White, fontSize = 28.sp))
+    Box(modifier.background(Color.Black), Alignment.Center) {
+        Box(Modifier.aspectRatio(16f / 9f).background(Color(0xFF3A3A3A)), Alignment.Center) {
+            BasicText("Video of ${queue.name}", style = TextStyle(color = Color.White, fontSize = 28.sp))
+        }
     }
 }

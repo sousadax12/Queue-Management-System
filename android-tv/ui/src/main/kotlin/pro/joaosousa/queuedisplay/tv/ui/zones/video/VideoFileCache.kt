@@ -22,14 +22,15 @@ import java.io.File
 internal class VideoFileCache(directory: File, maxBytes: Long, databaseProvider: DatabaseProvider) {
     private val cache = SimpleCache(directory, LeastRecentlyUsedCacheEvictor(maxBytes), databaseProvider)
 
-    /** Reads through the cache, fetching from [upstream] what it lacks and keeping it. */
+    /**
+     * Reads through the cache, fetching from [upstream] what it lacks and keeping it. The entry's key
+     * is Media3's default, the URL, and nothing revalidates it: a file replaced at the same link keeps
+     * playing the cached copy.
+     */
     fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory =
         CacheDataSource.Factory()
             .setCache(cache)
             .setUpstreamDataSourceFactory(upstream)
-            .setCacheKeyFactory { spec -> spec.uri.toString() }
-            // A network error reads what is cached instead of failing the player.
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
     fun release() = cache.release()
 
@@ -40,7 +41,7 @@ internal class VideoFileCache(directory: File, maxBytes: Long, databaseProvider:
 
         /**
          * The one cache of this process, in `filesDir`: a [SimpleCache] locks its folder, so a second
-         * one on it throws, and the operator app's zones and the display's share this one.
+         * one on it throws, so every video zone of the app shares this one.
          */
         @Synchronized
         fun shared(context: Context): VideoFileCache = shared ?: VideoFileCache(
