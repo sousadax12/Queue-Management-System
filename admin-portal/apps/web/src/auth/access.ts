@@ -1,4 +1,5 @@
 import { type CustomClaims, customClaimsSchema } from '@qms/contract';
+import type { Me } from '../api';
 
 /** What a signed-in user may do in the portal, from their ID token claims. */
 export type Access =
@@ -6,6 +7,8 @@ export type Access =
   | { kind: 'noRole' }
   /** A first Google sign-in whose account the server could not set up. */
   | { kind: 'setupFailed'; message: string }
+  /** A first sign-in with invitations waiting: they are offered beside starting an own account. */
+  | { kind: 'invited'; invites: Me['invites'] }
   | { kind: 'staff'; claims: CustomClaims };
 
 /**

@@ -9,9 +9,12 @@ import {
 import type { CustomClaims } from '@qms/contract';
 import { z } from 'zod';
 import type { AuthState } from './auth/context';
-import { PORTAL_ROLES, isCustomer, requireRole, safeRedirect } from './auth/guard';
+import { PORTAL_ROLES, isAdmin, managesTvs, requireRole, safeRedirect } from './auth/guard';
 import { AppLayout } from './pages/AppLayout';
 import { HomePage } from './pages/HomePage';
+import { InvitationsPage } from './pages/InvitationsPage';
+import { InvitePage } from './pages/InvitePage';
+import { PeoplePage } from './pages/PeoplePage';
 import { PairConfirmPage } from './pages/PairConfirmPage';
 import { PairPage } from './pages/PairPage';
 import { QueuesPage } from './pages/QueuesPage';
@@ -55,11 +58,29 @@ const noAccessRoute = createRoute({
   beforeLoad: ({ context: { auth } }) => {
     if (auth.status !== 'signedIn') throw redirect({ to: '/sign-in' });
     if (auth.access.kind === 'unverified') throw redirect({ to: '/verify-email' });
+    if (auth.access.kind === 'invited') throw redirect({ to: '/invitations' });
     if (auth.access.kind === 'staff' && PORTAL_ROLES.includes(auth.access.claims.role)) {
       throw redirect({ to: '/' });
     }
   },
   component: NoAccessPage,
+});
+
+/** Open to anyone with the link: the page says who invites, and asks to sign in before it accepts. */
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/invite/$id',
+  component: InvitePage,
+});
+
+const invitationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/invitations',
+  beforeLoad: ({ context: { auth } }) => {
+    if (auth.status !== 'signedIn') throw redirect({ to: '/sign-in' });
+    if (auth.access.kind !== 'invited') throw redirect({ to: '/' });
+  },
+  component: InvitationsPage,
 });
 
 /** Everything behind sign-in and a role. */
@@ -78,30 +99,42 @@ const dashboardRoute = createRoute({
   component: HomePage,
 });
 
-/** Customers only: the server refuses anyone else a TV, and Queues is theirs by choice, though the rules would also let a site manager write queues. */
-const requireCustomer = ({ context }: { context: { claims: CustomClaims } }) => {
-  if (!isCustomer(context.claims)) throw redirect({ to: '/' });
+/** Admins and the managers of an establishment: the server refuses operators and platform admins a TV. */
+const requireTvManager = ({ context }: { context: { claims: CustomClaims } }) => {
+  if (!managesTvs(context.claims)) throw redirect({ to: '/' });
+};
+
+/** People are an admin's to manage. */
+const requireAdmin = ({ context }: { context: { claims: CustomClaims } }) => {
+  if (!isAdmin(context.claims)) throw redirect({ to: '/' });
 };
 
 const pairRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pair',
-  beforeLoad: requireCustomer,
+  beforeLoad: requireTvManager,
   component: PairPage,
 });
 
 const pairConfirmRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pair/$code',
-  beforeLoad: requireCustomer,
+  beforeLoad: requireTvManager,
   component: PairConfirmPage,
 });
 
 const queuesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/queues',
-  beforeLoad: requireCustomer,
+  beforeLoad: requireTvManager,
   component: QueuesPage,
+});
+
+const peopleRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/people',
+  beforeLoad: requireAdmin,
+  component: PeoplePage,
 });
 
 /* eslint-enable @typescript-eslint/only-throw-error */
@@ -110,7 +143,9 @@ export const routeTree = rootRoute.addChildren([
   signInRoute,
   verifyEmailRoute,
   noAccessRoute,
-  appRoute.addChildren([dashboardRoute, queuesRoute, pairRoute, pairConfirmRoute]),
+  inviteRoute,
+  invitationsRoute,
+  appRoute.addChildren([dashboardRoute, queuesRoute, peopleRoute, pairRoute, pairConfirmRoute]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

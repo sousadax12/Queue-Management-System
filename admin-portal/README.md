@@ -60,7 +60,10 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:909
 Press **Continue with Google** and pick **Add new account** on the emulator's page: the server sets
 up your account and you land on **Your TVs**. **Queues** lists, adds, edits, resets and
 deletes the queues your TVs show. **Add a TV** opens the camera, or lets you type the
-code a TV shows. Staff and operator accounts keep the email form on the sign-in page. Grant a
+code a TV shows. Admins and managers of the establishment get these three; admins also get **People**,
+where they invite an email as Admin or Manager (copy or share the `/invite/{id}` link), change roles,
+remove people and box sign-ins, and cancel invitations. The name in the header opens a menu to switch
+to another account you belong to, rename the establishment (admins) or leave it. Operator accounts, platform admins and people who set a password on an invitation link use the email form on the sign-in page. Grant a
 staff role from another terminal:
 
 ```bash

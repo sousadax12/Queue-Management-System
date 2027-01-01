@@ -1,6 +1,7 @@
 import {
   type Auth,
   GoogleAuthProvider,
+  createUserWithEmailAndPassword,
   getRedirectResult,
   onIdTokenChanged,
   sendEmailVerification,
@@ -11,11 +12,17 @@ import {
   signOut,
 } from 'firebase/auth';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, createApi } from '../api';
-import { needsAccountSetup, resolveAccess } from './access';
+import { type Api, ApiError, createApi } from '../api';
+import { type Access, needsAccountSetup, resolveAccess } from './access';
 import { type AuthActions, AuthContext, type AuthState } from './context';
 import { authErrorMessage } from './errors';
 import { browserPrefersRedirectSignIn } from './platform';
+
+/** The invited state when invitations wait for this sign-in, else null. */
+async function invitedAccess(api: Api): Promise<Access | null> {
+  const me = await api.me().catch(() => null);
+  return me && me.invites.length > 0 ? { kind: 'invited', invites: me.invites } : null;
+}
 
 /**
  * Firebase Auth behind the portal's AuthContext. Google signs in by popup on desktop and by
@@ -38,6 +45,7 @@ export function AuthProvider({
   const [redirectError, setRedirectError] = useState<string | null>(null);
   const generation = useRef(0);
   const setupTried = useRef(new Set<string>());
+  const refreshedOnLoad = useRef(new Set<string>());
 
   const api = useMemo(
     () =>
@@ -63,7 +71,16 @@ export function AuthProvider({
           return;
         }
         const who = { uid: user.uid, email: user.email, displayName: user.displayName };
-        user.getIdTokenResult().then(
+        // A cached token can outlive a removal or a role change by up to an hour: the first read
+        // per page load asks for a fresh one, which also signs out a person whose sessions were revoked.
+        const readToken = async () => {
+          if (!refreshedOnLoad.current.has(user.uid)) {
+            refreshedOnLoad.current.add(user.uid);
+            await user.getIdToken(true).catch(() => undefined);
+          }
+          return user.getIdTokenResult();
+        };
+        readToken().then(
           async (token) => {
             if (gen !== generation.current) return;
             if (needsAccountSetup(token.claims)) {
@@ -83,6 +100,19 @@ export function AuthProvider({
               } catch (err) {
                 if (gen !== generation.current) return;
                 setupTried.current.delete(user.uid);
+                if (err instanceof ApiError && err.status === 401) {
+                  // The server refused this sign-in's sessions, as after a removal: sign in again.
+                  void signOut(auth);
+                  return;
+                }
+                if (err instanceof ApiError && err.code === 'pending_invite') {
+                  const invited = await invitedAccess(api);
+                  if (gen !== generation.current) return;
+                  if (invited) {
+                    setState({ status: 'signedIn', user: who, access: invited });
+                    return;
+                  }
+                }
                 setState({
                   status: 'signedIn',
                   user: who,
@@ -112,7 +142,17 @@ export function AuthProvider({
               }
               return;
             }
-            setState({ status: 'signedIn', user: who, access: resolveAccess(token.claims) });
+            const access = resolveAccess(token.claims);
+            if (access.kind === 'noRole' && token.claims.email_verified === true) {
+              // A verified person with no role may hold invitations, whichever way they signed in.
+              const invited = await invitedAccess(api);
+              if (gen !== generation.current) return;
+              if (invited) {
+                setState({ status: 'signedIn', user: who, access: invited });
+                return;
+              }
+            }
+            setState({ status: 'signedIn', user: who, access });
           },
           (err: unknown) => {
             console.error('Could not read the ID token', err);
@@ -135,11 +175,20 @@ export function AuthProvider({
       async signInWithPassword(email, password) {
         await signInWithEmailAndPassword(auth, email, password);
       },
+      async signUpWithPassword(email, password, returnTo = '/sign-in') {
+        const { user } = await createUserWithEmailAndPassword(auth, email, password);
+        await sendEmailVerification(user, { url: `${baseUrl}${returnTo}` });
+      },
       async sendPasswordReset(email) {
         await sendPasswordResetEmail(auth, email, continueUrl);
       },
-      async sendVerificationEmail() {
-        if (auth.currentUser) await sendEmailVerification(auth.currentUser, continueUrl);
+      async sendVerificationEmail(returnTo) {
+        if (auth.currentUser) {
+          await sendEmailVerification(
+            auth.currentUser,
+            returnTo === undefined ? continueUrl : { url: `${baseUrl}${returnTo}` },
+          );
+        }
       },
       async refresh() {
         const user = auth.currentUser;

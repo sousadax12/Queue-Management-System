@@ -46,6 +46,19 @@ export async function seedBox(
   return { uid, code: await createPairingCode(admin.db, uid, code) };
 }
 
+/**
+ * A TV already in the account of a signed-up customer, as pairing leaves it. The server limits
+ * pairing tries per address, so the journeys that only need a TV in the account put one there.
+ */
+export async function seedPairedTv(email: string): Promise<void> {
+  const { uid } = await seedBox();
+  await admin.db.doc(`devices/${uid}`).update({
+    orgId: (await claimsOf(email))?.org,
+    siteId: await starterSiteOf(email),
+    name: 'Counter TV',
+  });
+}
+
 export async function deviceOrg(uid: string): Promise<string | null> {
   const snap = await admin.db.doc(`devices/${uid}`).get();
   return (snap.get('orgId') as string | null | undefined) ?? null;
@@ -58,20 +71,26 @@ export async function accountNameOf(email: string): Promise<string> {
   return snap.get('name') as string;
 }
 
+/** What the verification email's link does: marks the password account's address as verified. */
+export async function verifyEmail(email: string): Promise<void> {
+  const user = await admin.auth.getUserByEmail(email);
+  await admin.auth.updateUser(user.uid, { emailVerified: true });
+}
+
 export async function claimsOf(email: string): Promise<Record<string, unknown> | undefined> {
   const user = await admin.auth.getUserByEmail(email);
   return user.customClaims;
 }
 
 /**
- * Signs in with the Auth emulator's Google page, as a new Google account: in a popup (desktop) or
- * by taking over the page (phones). Fails when the portal uses the other one.
+ * Goes through the Auth emulator's Google page as `email`: in a popup (desktop) or by taking over
+ * the page (phones). Fails when the portal uses the other one.
  */
-export async function signInWithGoogle(
+export async function chooseGoogleAccount(
   page: Page,
+  email: string,
   via: 'popup' | 'redirect' = 'popup',
-): Promise<string> {
-  const email = `e2e-${randomUUID().slice(0, 8)}@example.com`;
+): Promise<void> {
   const opened =
     via === 'popup'
       ? page.waitForEvent('popup', { timeout: 10_000 })
@@ -83,6 +102,18 @@ export async function signInWithGoogle(
   await handler.locator('#add-account-button').click();
   await handler.locator('#email-input').fill(email);
   await handler.locator('#sign-in').click();
+}
+
+/** A new Google address for a test person. */
+export const newEmail = () => `e2e-${randomUUID().slice(0, 8)}@example.com`;
+
+/** Signs in with Google as a new account from the sign-in page, and waits for the portal. */
+export async function signInWithGoogle(
+  page: Page,
+  via: 'popup' | 'redirect' = 'popup',
+): Promise<string> {
+  const email = newEmail();
+  await chooseGoogleAccount(page, email, via);
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   return email;
 }

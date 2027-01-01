@@ -1,12 +1,16 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { isCustomer } from '../auth/guard';
+import { managerSiteOf, managesTvs } from '../auth/guard';
 import { DashboardPage } from './DashboardPage';
 import { TvsPage } from './TvsPage';
 
 const appRoute = getRouteApi('/app');
 
-/** Customers land on their TVs; staff, who manage no TVs of their own, keep the dashboard. */
+/** Those who manage TVs land on them; everyone else keeps the dashboard. */
 export function HomePage() {
   const { claims } = appRoute.useRouteContext();
-  return isCustomer(claims) ? <TvsPage orgId={claims.org} /> : <DashboardPage />;
+  return managesTvs(claims) ? (
+    <TvsPage orgId={claims.org} managerSite={managerSiteOf(claims)} />
+  ) : (
+    <DashboardPage />
+  );
 }
