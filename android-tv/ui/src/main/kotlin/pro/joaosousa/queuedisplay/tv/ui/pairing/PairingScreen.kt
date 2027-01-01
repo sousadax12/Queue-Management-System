@@ -27,10 +27,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -84,12 +80,6 @@ fun PairingScreen(
 }
 
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
-
-/** The height the sizes below are drawn for; they scale from it. */
-private const val REFERENCE_HEIGHT = 1080f
-
-private fun Float.dp(scale: Float): Dp = (this * scale).dp
-private fun Float.sp(scale: Float): TextUnit = (this * scale).sp
 
 @Composable
 private fun CodeAndQr(code: String, portalUrl: String, host: String, scale: Float) {

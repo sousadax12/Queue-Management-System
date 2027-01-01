@@ -43,6 +43,7 @@ export const PORTAL_ONLY_DEVICE_KEYS = [
   'screenId',
   'name',
   'identifyUntil',
+  'accountName',
   'operatorBox',
   'updatedAt',
   'updatedBy',
@@ -72,8 +73,14 @@ export const deviceSchema = z
     siteId: docIdSchema.nullable().optional(),
     screenId: docIdSchema.nullable().optional(),
     name: z.string().min(1).nullable().optional(),
-    /** Portal sets now + 60 s to flash the box's identity overlay. */
+    /** While in the future the box names `accountName` on screen. media-api sets now + 60 s at pairing. */
     identifyUntil: timestampSchema.nullable().optional(),
+    /**
+     * The org's name, written by media-api when a phone pairs the box. While `identifyUntil` is in the
+     * future the box names it on screen, so whoever set the box up sees if a stranger's account took it.
+     * Never client-written.
+     */
+    accountName: z.string().min(1).optional(),
     /**
      * Set by media-api when a box that reports `info.app: 'operator'` pairs. The rules let such a
      * box change `number` on its own site's queues, as an operator account can. Never client-written.

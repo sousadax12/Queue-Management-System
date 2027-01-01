@@ -55,4 +55,5 @@ object PairingTags {
     const val CODE = "pairing_code"
     const val INSTRUCTION = "pairing_instruction"
     const val PRESS_OK = "pairing_press_ok"
+    const val ACCOUNT_NAME = "pairing_account_name"
 }

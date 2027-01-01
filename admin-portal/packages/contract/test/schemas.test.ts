@@ -85,6 +85,9 @@ describe('devices', () => {
       d[key] = null;
       expect(deviceCreateSchema.safeParse(d).success, key).toBe(false);
     }
+    const named = clone<Obj>(UNCLAIMED);
+    named.accountName = 'Clínica Exemplo';
+    expect(deviceCreateSchema.safeParse(named).success, 'accountName').toBe(false);
   });
 
   it('lets a newer TV report extra info and status fields', () => {

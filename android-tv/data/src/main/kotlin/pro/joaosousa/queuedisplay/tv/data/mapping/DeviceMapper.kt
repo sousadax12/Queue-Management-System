@@ -22,6 +22,7 @@ object DeviceMapper {
             screenId = screenId.takeIf { siteId != null },
             name = f.string("name"),
             identifyUntilEpochMillis = f.epochMillis("identifyUntil"),
+            accountName = f.string("accountName")?.takeIf { it.isNotEmpty() },
         )
         return Mapped(device, issues)
     }

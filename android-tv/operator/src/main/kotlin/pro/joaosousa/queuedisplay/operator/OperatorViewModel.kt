@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -47,6 +48,13 @@ class OperatorViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0),
             PairingState.Starting,
         )
+
+    /** The account a phone just paired this box into, while the banner names it. */
+    val accountNotice: StateFlow<String?> = session.state
+        .map { (it as? SessionState.Ready)?.boxUid }
+        .distinctUntilChanged()
+        .flatMapLatest { uid -> if (uid != null) pairing.accountNotice(uid) else flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000), null)
 
     init {
         start()

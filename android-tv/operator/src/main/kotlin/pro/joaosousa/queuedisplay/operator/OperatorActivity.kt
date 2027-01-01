@@ -64,6 +64,7 @@ class OperatorActivity : ComponentActivity() {
             pairing = viewModel.pairing.collectAsStateWithLifecycle().value,
             portalUrl = BuildConfig.PORTAL_URL,
             onRenewPairing = viewModel::renewPairing,
+            accountNotice = viewModel.accountNotice.collectAsStateWithLifecycle().value,
         )
     }
 

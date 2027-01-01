@@ -74,6 +74,17 @@ describe('POST /api/pair', () => {
     expect((await readDoc('devices/dispBox'))?.operatorBox).toBeUndefined();
   });
 
+  // Source: the approved plan, "the TV names its account for 60 seconds after pairing".
+  it('writes the pairing account’s name onto the box, so the TV can name it', async () => {
+    const { app, clock, a, b } = await twoAccounts();
+    await seedBox(clock, { uid: 'aBox', code: 'K7M3QX' });
+    await seedBox(clock, { uid: 'bBox', code: 'H8N4RY' });
+    await call(app, 'POST', '/api/pair', { token: a.token, body: { code: 'K7M3QX' } });
+    await call(app, 'POST', '/api/pair', { token: b.token, body: { code: 'H8N4RY' } });
+    expect(deviceSchema.parse(await readDoc('devices/aBox')).accountName).toBe('Account A');
+    expect(deviceSchema.parse(await readDoc('devices/bBox')).accountName).toBe('Account B');
+  });
+
   it('refuses a code over 15 minutes old by its server createdAt, and takes one just under', async () => {
     const { app, clock, a } = await twoAccounts();
     await seedBox(clock, { uid: 'old', code: 'K7M3QX', ageMs: 15 * MINUTE + 1000 });

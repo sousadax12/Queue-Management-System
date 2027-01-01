@@ -350,7 +350,8 @@ service cloud.firestore {
     }
     // Changed (customer sign-up): only platform admins get or claim an unclaimed box by a direct
     // write. Everyone else claims through media-api (`POST /api/pair`), which enforces the
-    // account's TV limit; a paired operator-app box also carries the server-only `operatorBox`.
+    // account's TV limit; a paired operator-app box also carries the server-only `operatorBox`,
+    // and every box paired there the server-only `accountName` it shows for 60 s.
     match /devices/{uid} {
       allow get:    if request.auth.uid == uid
                    || (isPlatform() && d().get('orgId', null) == null)              // unclaimed box

@@ -96,7 +96,7 @@ You need Node 24+, pnpm and `firebase-tools`. All `pnpm` commands below run from
    ```
 
    The code rotates every 14 minutes. After 2 hours unpaired the box stops writing codes and shows **Press OK for a new pairing code**.
-   Within a second or two of being claimed the screen lists the site's queues with their numbers, plus the site, screen, template and playlist it resolved.
+   Within a second or two of being claimed the screen lists the site's queues with their numbers, plus the site, screen, template and playlist it resolved. A box paired through the portal's server also names the account it was added to, for 60 seconds.
 
 5. Change a number and watch it update. The Flutter operator does this in real use. Against the emulator, an `owner` token skips the rules:
 
@@ -235,7 +235,7 @@ Because the Flutter builds were signed with throwaway debug keys, the first inst
 Signed releases are published by [`operator-release.yml`](../.github/workflows/operator-release.yml), on every merge to `main` that changes `android-tv/` and on `operator-v*` tags, together with the TV display app's APK; the release key, the per-box cutover and the rollback are in [`docs/operator/DEPLOY.md`](../docs/operator/DEPLOY.md).
 
 Operators sign in with an email/password account whose ID token has `email_verified: true` and the claims `{role, org, sites}` (`firestore.rules`).
-The login screen also offers **pairing**: a QR code and code beside the form, as on the display app. A box a phone pairs reads its org and site from its `devices/{uid}` doc (the server marks it `operatorBox`), shows setup and home as for an operator of that site, and has no sign-out: removing the TV in the portal returns it to the login screen.
+The login screen also offers **pairing**: a QR code and code beside the form, as on the display app. A box a phone pairs reads its org and site from its `devices/{uid}` doc (the server marks it `operatorBox`), shows setup and home as for an operator of that site, names the account it was added to for 60 seconds, and has no sign-out: removing the TV in the portal returns it to the login screen.
 The box's anonymous identity lives in a `FirebaseApp` of its own (`box`, with its own Auth and Firestore), so an email sign-in or sign-out never replaces it and its `devices/{uid}` doc and code stay its own. A box paired by an earlier release, whose identity was in the login's Auth, moves it over on its first start.
 An account without a usable role, org or sites, or with an unverified email, sees **No operator access** and is signed out.
 After sign-in, **setup** lists the queues of the account's scope (`orgId ==` the claim org, `siteId in` the claimed sites, as Flutter's `queuesQuery`) in a row of tiles: D-pad left/right moves the green highlight, select picks.

@@ -95,11 +95,12 @@ class PairingSessionTest {
         private val clock = object : PairingClock {
             override fun elapsedMillis() = scope.currentTime
         }
+        val serverClock = ServerClock(clock)
 
         private val info = DeviceInfo("TV", 34, "0.1.0 (1)", 1, decoders = emptyList(), maxDisplay = "1920x1080")
 
         init {
-            PairingSession(devices, gateway, clock, Random(42))
+            PairingSession(devices, gateway, clock, Random(42), serverClock)
                 .run(info, { 1_000L }, renew)
                 .onEach { states += it }
                 .launchIn(scope.backgroundScope)
@@ -122,6 +123,16 @@ class PairingSessionTest {
         assertTrue(PairingCode.isValid(created.code))
         // The server's clock when the box's clock reads 0, plus 1 h: not the box's wall clock.
         assertEquals(1_700_000_000_000L + 60 * minute, created.expiresAtMillis)
+    }
+
+    // The account banner after pairing compares identifyUntil, a server time, with this clock.
+    @Test
+    fun teachesTheServerClockWhatItLearned() = runTest {
+        val h = Harness(this)
+
+        advance(5 * minute)
+
+        assertEquals(1_700_000_000_000L + 5 * minute, h.serverClock.nowMillis())
     }
 
     @Test
@@ -259,7 +270,7 @@ class PairingSessionTest {
             override fun elapsedMillis() = currentTime
         }
         val info = DeviceInfo("TV", 34, "0.1.0 (1)", 1, decoders = emptyList(), maxDisplay = "1920x1080")
-        PairingSession(FakeDevices(), gateway, clock, Random(1))
+        PairingSession(FakeDevices(), gateway, clock, Random(1), ServerClock(clock))
             .run(info, { 0L }, MutableSharedFlow())
             .onEach { states += it }
             .launchIn(backgroundScope)

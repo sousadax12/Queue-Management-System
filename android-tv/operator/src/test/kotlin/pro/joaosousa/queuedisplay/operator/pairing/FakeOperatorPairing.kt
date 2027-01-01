@@ -12,10 +12,11 @@ import kotlinx.coroutines.flow.onStart
 import pro.joaosousa.queuedisplay.tv.data.pairing.BoxClaim
 import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
 
-/** A pairing backend the test drives: the box identity, what the box shows, and the claim on each device doc. */
+/** A pairing backend the test drives: the box identity, what the box shows, and the claim and account banner of each device doc. */
 class FakeOperatorPairing : OperatorPairing {
     val shown = MutableStateFlow<PairingState>(PairingState.ShowingCode("K7M3QX"))
     private val claims = mutableMapOf<String, MutableStateFlow<BoxClaim?>>()
+    private val notices = mutableMapOf<String, MutableStateFlow<String?>>()
 
     /** The uid [restore] finds, as a previous run left it. */
     var box: String? = null
@@ -31,6 +32,8 @@ class FakeOperatorPairing : OperatorPairing {
 
     fun claimOf(uid: String): MutableStateFlow<BoxClaim?> = claims.getOrPut(uid) { MutableStateFlow(null) }
 
+    fun noticeOf(uid: String): MutableStateFlow<String?> = notices.getOrPut(uid) { MutableStateFlow(null) }
+
     override suspend fun restore(): String? {
         restoreFailure?.let { throw it }
         return box
@@ -44,6 +47,8 @@ class FakeOperatorPairing : OperatorPairing {
         .onCompletion { runningNow-- }
 
     override fun claim(uid: String): Flow<BoxClaim?> = claimOf(uid)
+
+    override fun accountNotice(uid: String): Flow<String?> = noticeOf(uid)
 }
 
 @Module

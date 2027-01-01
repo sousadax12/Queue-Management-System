@@ -59,13 +59,19 @@ describe('TV box', () => {
     await assertSucceeds(updateDoc(doc(db, me), { lastSeenAt: serverTimestamp() }));
   });
 
-  it.each(['orgId', 'siteId', 'screenId', 'name', 'identifyUntil', 'operatorBox', 'updatedBy'])(
-    'cannot create its doc with %s',
-    async (field) => {
-      const db = t.db('anonNoDevice');
-      await assertFails(setDoc(doc(db, `devices/${UID.anonNoDevice}`), { info, [field]: 'x' }));
-    },
-  );
+  it.each([
+    'orgId',
+    'siteId',
+    'screenId',
+    'name',
+    'identifyUntil',
+    'accountName',
+    'operatorBox',
+    'updatedBy',
+  ])('cannot create its doc with %s', async (field) => {
+    const db = t.db('anonNoDevice');
+    await assertFails(setDoc(doc(db, `devices/${UID.anonNoDevice}`), { info, [field]: 'x' }));
+  });
 
   it("cannot create another uid's doc; staff cannot create device docs", async () => {
     await assertFails(setDoc(doc(t.db('anonNoDevice'), 'devices/someoneElse'), { info }));
@@ -98,6 +104,14 @@ describe('TV box', () => {
     await assertFails(updateDoc(doc(t.db('tvA'), `devices/${TV_A}`), { operatorBox: true }));
     for (const who of ['adminA', 'managerA', 'platform'] as const) {
       await assertFails(updateDoc(doc(t.db(who), `devices/${TV_A}`), { operatorBox: true }));
+    }
+  });
+
+  // The TV names this account after pairing; only media-api may write it.
+  it('cannot set the account name it shows, and no staff role can either', async () => {
+    await assertFails(updateDoc(doc(t.db('tvA'), `devices/${TV_A}`), { accountName: 'x' }));
+    for (const who of ['adminA', 'managerA', 'platform'] as const) {
+      await assertFails(updateDoc(doc(t.db(who), `devices/${TV_A}`), { accountName: 'x' }));
     }
   });
 
