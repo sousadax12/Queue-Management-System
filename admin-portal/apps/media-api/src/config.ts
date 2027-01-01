@@ -7,10 +7,6 @@ export interface Config {
   trustProxyHops: number;
   /** Browser origins allowed to call the API cross-origin. Empty when the portal proxies `/api`. */
   corsOrigins: string[];
-  /** `choose`: an invite is Admin or Manager. `admin`: every invite makes an Admin. */
-  roles: 'choose' | 'admin';
-  /** `several`: a person joins many accounts and switches. `one`: one account each; accepting replaces an empty own account. */
-  accounts: 'several' | 'one';
 }
 
 function int(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
@@ -19,20 +15,6 @@ function int(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
   const n = Number(v);
   if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a non-negative integer`);
   return n;
-}
-
-function choice<T extends string>(
-  env: NodeJS.ProcessEnv,
-  name: string,
-  allowed: readonly T[],
-  fallback: T,
-): T {
-  const v = env[name]?.trim();
-  if (v === undefined || v === '') return fallback;
-  if (!(allowed as readonly string[]).includes(v)) {
-    throw new Error(`${name} must be one of: ${allowed.join(', ')}`);
-  }
-  return v as T;
 }
 
 /**
@@ -54,7 +36,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .split(',')
       .map((o) => o.trim())
       .filter((o) => o !== ''),
-    roles: choice(env, 'INVITE_ROLES', ['choose', 'admin'], 'choose'),
-    accounts: choice(env, 'ACCOUNTS', ['several', 'one'], 'several'),
   };
 }

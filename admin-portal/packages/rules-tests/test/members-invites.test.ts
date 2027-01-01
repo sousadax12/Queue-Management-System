@@ -87,6 +87,17 @@ describe('members', () => {
   });
 
   it('a manager reads only their own membership, not the account’s people', async () => {
+    await t.admin(async (db) => {
+      await setDoc(doc(db, `members/${ORG_A}_${UID.managerA}`), {
+        orgId: ORG_A,
+        uid: UID.managerA,
+        email: 'm@x.test',
+        displayName: null,
+        role: 'manager',
+        sites: [SITE_A],
+      });
+    });
+    await assertSucceeds(getDoc(doc(t.db('managerA'), `members/${ORG_A}_${UID.managerA}`)));
     await assertFails(
       getDocs(query(collection(t.db('managerA'), 'members'), where('orgId', '==', ORG_A))),
     );

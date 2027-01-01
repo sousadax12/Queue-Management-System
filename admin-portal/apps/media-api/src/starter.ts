@@ -14,16 +14,18 @@ import {
 /** TVs an account may pair; the hosted portal shares one free Firebase plan. */
 export const SIGNUP_MAX_DEVICES = 3;
 
-/** Doc ids come from the uid, so a repeated sign-up finds what an earlier one made. */
-export const starterIds = (uid: string) => ({
-  org: `org_${uid}`,
-  site: `site_${uid}`,
-  screen: `scr_${uid}`,
-  queue: `q_${uid}`,
-});
+/**
+ * Doc ids come from the uid, so a repeated sign-up finds what an earlier one made. A person
+ * removed from their first account gets a later generation, a new account beside the old one.
+ */
+export const starterIds = (uid: string, generation = 1) => {
+  const tail = generation === 1 ? uid : `${uid}_${generation}`;
+  return { org: `org_${tail}`, site: `site_${tail}`, screen: `scr_${tail}`, queue: `q_${tail}` };
+};
 
 export interface StarterInput {
   uid: string;
+  generation?: number;
   accountName: string;
   timeZone: string;
   locale: string;
@@ -42,7 +44,7 @@ export interface StarterDocs {
  * contract schemas, so what is written is what the TV and the portal read.
  */
 export function buildStarterDocs(input: StarterInput): StarterDocs {
-  const ids = starterIds(input.uid);
+  const ids = starterIds(input.uid, input.generation);
   const audit = { updatedAt: SERVER_TIMESTAMP, updatedBy: input.uid };
   return {
     org: orgSchema.parse({
@@ -55,7 +57,7 @@ export function buildStarterDocs(input: StarterInput): StarterDocs {
     }),
     site: siteSchema.parse({
       orgId: ids.org,
-      name: 'Main site',
+      name: input.accountName,
       timeZone: input.timeZone,
       locale: input.locale,
       defaultScreenId: ids.screen,

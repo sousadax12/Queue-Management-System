@@ -53,17 +53,6 @@ describe('configuration', () => {
     ).toMatchObject({ port: 9000, corsOrigins: ['https://a.test', 'https://b.test'] });
     expect(() => loadConfig({ ...env, PORT: 'x' })).toThrow(/PORT/);
   });
-
-  // Source: QUMS-48 plan answers, roles=choose|admin and accounts=several|one.
-  it('reads the roles and accounts settings, defaulting to the approved answers', () => {
-    const env = { FIREBASE_PROJECT_ID: 'my-project' };
-    expect(loadConfig(env)).toMatchObject({ roles: 'choose', accounts: 'several' });
-    expect(loadConfig({ ...env, INVITE_ROLES: 'admin', ACCOUNTS: 'one' })).toMatchObject({
-      roles: 'admin',
-      accounts: 'one',
-    });
-    expect(() => loadConfig({ ...env, ACCOUNTS: 'many' })).toThrow(/ACCOUNTS/);
-  });
 });
 
 describe('the HTTP server', () => {

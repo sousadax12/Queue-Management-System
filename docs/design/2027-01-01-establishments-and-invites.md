@@ -21,12 +21,11 @@ TVs and queues on establishments and people on establishments.
   invite, `invites/{id}`, asks an email to take one.
 - **Two roles to invite.** Admin is today's `orgAdmin`: TVs, queues, renaming and people. Manager is
   the existing `manager` role for the establishment: TVs, queues and renaming, without people.
-  Operators stay box sign-ins and only come from the backfill. With `roles=choose` the inviter picks;
-  with `roles=admin` every invite makes an Admin.
+  Operators stay box sign-ins and only come from the backfill and the grant scripts. The inviter picks
+  Admin or Manager for each invite.
 - **Claims keep their shape.** `{role, org, sites}` describe the membership in use, so the TV apps and
   every existing rule stay as they are. A person in several accounts switches which one the claims
-  describe (`accounts=several`); with `accounts=one` accepting an invite is refused while the person's own
-  account has TVs, and an empty own account is replaced.
+  describe.
 - **The link is the invite.** The invite's random id (192 bits) is the token: `/invite/{id}`. Only the
   invited verified email can accept, for 14 days. Sharing is by hand (`delivery=link`); a later part
   may send mail.
@@ -76,7 +75,10 @@ A first sign-in with a waiting invite gets no account of its own: `POST /api/acc
 - An accepted invite makes its account the one in use at once.
 - A person whose role claim predates memberships (the backfill has not run) gets it written as a
   membership (`system:legacy-claim`) before their claims move, so accepting never orphans their own account.
-- With `accounts=one`, a person who already belongs to another account cannot accept either.
+- A person removed from (or who left) the account they signed up with is a new customer at their next sign-up: `POST /api/account` makes a new account beside the old one (ids from the uid and a counter) instead of making them admin of the old one again.
+- Accepting refuses when the person's old role claim cannot be kept as a membership, so their own account is never orphaned.
+- Sign-up names the starter site after the account, as the backfill does for older accounts.
+- `grant-operator` and `grant-org-admin` write the membership with the claims.
 
 ## Pieces
 

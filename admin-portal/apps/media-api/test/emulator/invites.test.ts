@@ -8,7 +8,6 @@ import {
   joined,
   person,
   readDoc,
-  seedBox,
   signedUp,
   testApp,
 } from './helpers.js';
@@ -17,8 +16,8 @@ beforeEach(clearEmulators);
 
 const DAY = 24 * 60 * 60 * 1000;
 
-async function setup(config = {}) {
-  const t = testApp(config);
+async function setup() {
+  const t = testApp();
   const admin = await signedUp(t.app, await person('owner@santos.test', { name: 'Talho Santos' }));
   return { ...t, admin };
 }
@@ -129,27 +128,12 @@ describe('POST /api/invites', () => {
     const { app, admin } = await setup();
     const other = await signedUp(app, await person('other@x.test'));
     const post = (body: object) => call(app, 'POST', '/api/invites', { token: admin.token, body });
-    expect((await post({ email: 'a@x.test' })).json?.error).toBe('role_required');
+    expect((await post({ email: 'a@x.test' })).status).toBe(400);
     expect((await post({ email: 'a@x.test', role: 'operator' })).status).toBe(400);
     expect((await post({ email: 'not-an-email', role: 'manager' })).status).toBe(400);
     const foreign = await post({ email: 'a@x.test', role: 'manager', siteIds: [other.siteId] });
     expect(foreign.json?.error).toBe('site_not_found');
     expect((await db.collection('invites').get()).size).toBe(0);
-  });
-
-  it('with roles=admin every invite makes an admin, and a manager is refused', async () => {
-    const { app, admin } = await setup({ roles: 'admin' });
-    const made = await call(app, 'POST', '/api/invites', {
-      token: admin.token,
-      body: { email: 'a@x.test' },
-    });
-    expect(made.status).toBe(201);
-    expect(made.json?.role).toBe('orgAdmin');
-    const refused = await call(app, 'POST', '/api/invites', {
-      token: admin.token,
-      body: { email: 'b@x.test', role: 'manager' },
-    });
-    expect(refused.json?.error).toBe('role_not_allowed');
   });
 });
 
@@ -167,7 +151,7 @@ describe('GET /api/invites/:id', () => {
       status: 'pending',
       role: 'manager',
       accountName: 'Talho Santos',
-      establishments: ['Main site'],
+      establishments: ['Talho Santos'],
       invitedBy: 'Talho Santos',
       email: 'g***@g***.com',
     });
@@ -181,6 +165,13 @@ describe('GET /api/invites/:id', () => {
       body: { email: 'g@x.test', role: 'orgAdmin' },
     });
     const id = made.json?.id as string;
+    const other = await call(app, 'POST', '/api/invites', {
+      token: admin.token,
+      body: { email: 'c@x.test', role: 'orgAdmin' },
+    });
+    const cancelled = other.json?.id as string;
+    await call(app, 'DELETE', `/api/invites/${cancelled}`, { token: admin.token });
+    expect((await call(app, 'GET', `/api/invites/${cancelled}`)).json?.status).toBe('cancelled');
     clock.advance(14 * DAY + 1);
     expect((await call(app, 'GET', `/api/invites/${id}`)).json?.status).toBe('expired');
     expect((await call(app, 'GET', `/api/invites/${'a'.repeat(32)}`)).status).toBe(404);
@@ -190,8 +181,8 @@ describe('GET /api/invites/:id', () => {
 
 // Source: task goal, POST accept and decline.
 describe('POST /api/invites/:id/accept', () => {
-  async function invited(config = {}) {
-    const s = await setup(config);
+  async function invited() {
+    const s = await setup();
     const guest = await person('gerente@santos.test', { name: 'Gerente' });
     const made = await call(s.app, 'POST', '/api/invites', {
       token: s.admin.token,
@@ -263,6 +254,35 @@ describe('POST /api/invites/:id/accept', () => {
     expect((await readDoc(`invites/${id}`))?.status).toBe('cancelled');
   });
 
+  it('refuses, and moves nothing, when the old account cannot be kept as a membership', async () => {
+    const { app, admin, guest, id } = await invited();
+    await auth.setCustomUserClaims(guest.uid, { role: 'manager', org: 'org_old', sites: [] });
+    const r = await call(app, 'POST', `/api/invites/${id}/accept`, { token: await guest.token() });
+    expect(r.status).toBe(409);
+    expect(r.json?.error).toBe('legacy_claim_invalid');
+    expect((await auth.getUser(guest.uid)).customClaims?.org).toBe('org_old');
+    expect(await readDoc(`members/${admin.orgId}_${guest.uid}`)).toBeNull();
+    expect((await readDoc(`invites/${id}`))?.status).toBe('pending');
+  });
+
+  it('keeps an old role claim as a membership before moving to the new account', async () => {
+    const { app, admin } = await setup();
+    const own = await person('own2@santos.test');
+    const legacy = await signedUp(app, own);
+    await db.doc(`members/${legacy.orgId}_${own.uid}`).delete();
+    const made = await call(app, 'POST', '/api/invites', {
+      token: admin.token,
+      body: { email: own.email, role: 'manager' },
+    });
+    await call(app, 'POST', `/api/invites/${made.json?.id as string}/accept`, {
+      token: await own.token(),
+    });
+    expect(await readDoc(`members/${legacy.orgId}_${own.uid}`)).toMatchObject({
+      role: 'orgAdmin',
+      addedBy: 'system:legacy-claim',
+    });
+  });
+
   it('a platform admin cannot join an account', async () => {
     const { app, guest, id } = await invited();
     await auth.setCustomUserClaims(guest.uid, { role: 'platformAdmin', org: null, sites: [] });
@@ -270,7 +290,7 @@ describe('POST /api/invites/:id/accept', () => {
     expect(r.json?.error).toBe('platform_admin');
   });
 
-  it('keeps the person’s own account as a membership and switches to the new one (accounts=several)', async () => {
+  it('keeps the person’s own account as a membership and switches to the new one ', async () => {
     const { app, admin } = await setup();
     const own = await person('own@santos.test');
     const ownAccount = await signedUp(app, own);
@@ -284,53 +304,6 @@ describe('POST /api/invites/:id/accept', () => {
     expect(r.json).toEqual({ orgId: admin.orgId, role: 'orgAdmin', sites: [] });
     expect(await readDoc(`members/${ownAccount.orgId}_${own.uid}`)).not.toBeNull();
     expect(await readDoc(`orgs/${ownAccount.orgId}`)).not.toBeNull();
-  });
-
-  it('with accounts=one, an empty own account is replaced', async () => {
-    const { app, admin } = await setup({ accounts: 'one' });
-    const own = await person('own@santos.test');
-    const ownAccount = await signedUp(app, own);
-    const made = await call(app, 'POST', '/api/invites', {
-      token: admin.token,
-      body: { email: own.email, role: 'orgAdmin' },
-    });
-    const r = await call(app, 'POST', `/api/invites/${made.json?.id as string}/accept`, {
-      token: await own.token(),
-    });
-    expect(r.status).toBe(200);
-    for (const path of [
-      `orgs/${ownAccount.orgId}`,
-      `sites/${ownAccount.siteId}`,
-      `sites/${ownAccount.siteId}/screens/scr_${own.uid}`,
-      `queues/q_${own.uid}`,
-      `members/${ownAccount.orgId}_${own.uid}`,
-    ]) {
-      expect(await readDoc(path), path).toBeNull();
-    }
-    expect((await auth.getUser(own.uid)).customClaims?.org).toBe(admin.orgId);
-  });
-
-  it('with accounts=one, an own account with a TV refuses and nothing changes', async () => {
-    const { app, clock, admin } = await setup({ accounts: 'one' });
-    const own = await person('own@santos.test');
-    const ownAccount = await signedUp(app, own);
-    await seedBox(clock, { uid: 'ownBox', code: 'K7M3QX' });
-    expect(
-      (await call(app, 'POST', '/api/pair', { token: ownAccount.token, body: { code: 'K7M3QX' } }))
-        .status,
-    ).toBe(200);
-    const made = await call(app, 'POST', '/api/invites', {
-      token: admin.token,
-      body: { email: own.email, role: 'orgAdmin' },
-    });
-    const r = await call(app, 'POST', `/api/invites/${made.json?.id as string}/accept`, {
-      token: await own.token(),
-    });
-    expect(r.status).toBe(409);
-    expect(r.json?.error).toBe('own_account_has_tvs');
-    expect(await readDoc(`orgs/${ownAccount.orgId}`)).not.toBeNull();
-    expect((await readDoc(`invites/${made.json?.id as string}`))?.status).toBe('pending');
-    expect((await auth.getUser(own.uid)).customClaims?.org).toBe(ownAccount.orgId);
   });
 });
 

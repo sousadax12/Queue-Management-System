@@ -157,4 +157,38 @@ describe('DELETE /api/members/:uid', () => {
     });
     expect(last.json?.error).toBe('last_admin');
   });
+
+  // Source: QUMS-48 plan, "Someone removed from their only account is a new customer at their
+  // next Google sign-in, like any new person."
+  it('a person removed from the account they signed up with is a new customer at their next sign-up', async () => {
+    const { app, admin, owner } = await setup();
+    const second = await person('second@santos.test');
+    const secondToken = await joined(app, admin, second, { role: 'orgAdmin' });
+    await call(app, 'DELETE', `/api/members/${owner.uid}`, { token: admin.token });
+
+    const again = await call(app, 'POST', '/api/account', { token: await owner.token() });
+    expect(again.status).toBe(201);
+    expect(again.json?.orgId).not.toBe(admin.orgId);
+    expect(await readDoc(`members/${admin.orgId}_${owner.uid}`)).toBeNull();
+    expect(await readDoc(`members/${again.json?.orgId as string}_${owner.uid}`)).toMatchObject({
+      role: 'orgAdmin',
+    });
+    expect((await auth.getUser(owner.uid)).customClaims?.org).toBe(again.json?.orgId);
+    const same = await call(app, 'POST', '/api/account', { token: await owner.token() });
+    expect(same.json).toMatchObject({ orgId: again.json?.orgId, created: false });
+    const gone = await call(app, 'DELETE', `/api/members/${owner.uid}`, { token: secondToken });
+    expect(gone.status).toBe(404);
+  });
+
+  it('a person who left is also a new customer, and the old account keeps its admin', async () => {
+    const { app, admin, owner } = await setup();
+    const second = await person('second@santos.test');
+    const secondToken = await joined(app, admin, second, { role: 'orgAdmin' });
+    await call(app, 'DELETE', `/api/members/${owner.uid}`, { token: admin.token });
+    const r = await call(app, 'POST', '/api/account', { token: await owner.token() });
+    expect(r.json?.orgId).not.toBe(admin.orgId);
+    const members = await call(app, 'GET', '/api/me', { token: secondToken });
+    expect(members.status).toBe(200);
+    expect((await auth.getUser(second.uid)).customClaims?.org).toBe(admin.orgId);
+  });
 });

@@ -18,14 +18,7 @@ import {
 import { fromFirestore, toFirestore } from '@qms/contract/admin';
 import { z } from 'zod';
 import type { Caller, Staff } from './auth.js';
-import {
-  type Active,
-  activeOfMember,
-  keepLegacyClaim,
-  lower,
-  membershipsOf,
-  setActive,
-} from './claims.js';
+import { type Active, activeOfMember, keepLegacyClaim, lower, setActive } from './claims.js';
 import type { Deps } from './deps.js';
 import { ApiError } from './errors.js';
 
@@ -41,7 +34,7 @@ export const inviteRequestSchema = z.strictObject({
     .max(254)
     .transform((e) => lower(e))
     .pipe(z.email()),
-  role: inviteRoleSchema.optional(),
+  role: inviteRoleSchema,
   siteIds: z.array(docIdSchema).max(50).optional(),
 });
 
@@ -99,11 +92,7 @@ export async function createInvite(
   input: z.infer<typeof inviteRequestSchema>,
 ): Promise<{ invite: InviteSummary; renewed: boolean }> {
   const { db } = deps;
-  const role = input.role ?? (deps.config.roles === 'admin' ? 'orgAdmin' : undefined);
-  if (role === undefined) throw new ApiError(400, 'role_required', 'Choose Admin or Manager');
-  if (deps.config.roles === 'admin' && role !== 'orgAdmin') {
-    throw new ApiError(400, 'role_not_allowed', 'Everyone invited here becomes an admin');
-  }
+  const { role } = input;
 
   const orgSnap = await db.doc(paths.org(staff.orgId)).get();
   if (!orgSnap.exists) throw new ApiError(403, 'no_account', 'There is no account to invite into');
@@ -220,31 +209,6 @@ async function answerable(deps: Deps, caller: Caller, id: string): Promise<Invit
   return invite;
 }
 
-/** Accounts mode `one`: the person's own starter account must be empty, and it is removed. */
-async function replaceOwnAccount(deps: Deps, uid: string, joining: string): Promise<void> {
-  const { db } = deps;
-  const own = `org_${uid}`;
-  const others = (await membershipsOf(deps, uid)).filter((m) => m.orgId !== own);
-  if (others.length > 0 && others.every((m) => m.orgId !== joining)) {
-    throw new ApiError(409, 'already_in_account', 'You already belong to another account');
-  }
-  if (!(await db.doc(paths.org(own)).get()).exists) return;
-  const tvs = await db.collection('devices').where('orgId', '==', own).limit(1).get();
-  if (!tvs.empty) {
-    throw new ApiError(
-      409,
-      'own_account_has_tvs',
-      'Your own account has TVs. Move or remove them before joining another account',
-    );
-  }
-  for (const c of ['sites', 'queues', 'playlists', 'members'] as const) {
-    for (const d of (await db.collection(c).where('orgId', '==', own).get()).docs) {
-      await db.recursiveDelete(d.ref);
-    }
-  }
-  await db.doc(paths.org(own)).delete();
-}
-
 export async function acceptInvite(deps: Deps, caller: Caller, id: string): Promise<Active> {
   const { auth, db } = deps;
   const invite = await answerable(deps, caller, id);
@@ -254,7 +218,6 @@ export async function acceptInvite(deps: Deps, caller: Caller, id: string): Prom
   }
   const email = lower(caller.token.email);
   await keepLegacyClaim(deps, caller.uid, email);
-  if (deps.config.accounts === 'one') await replaceOwnAccount(deps, caller.uid, invite.orgId);
 
   const member = memberSchema.parse({
     orgId: invite.orgId,

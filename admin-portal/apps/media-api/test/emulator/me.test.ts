@@ -14,8 +14,8 @@ beforeEach(clearEmulators);
 
 // Source: task goal, GET /api/me and POST /api/me/active.
 describe('GET /api/me and POST /api/me/active', () => {
-  async function twoAccounts(config = {}) {
-    const t = testApp(config);
+  async function twoAccounts() {
+    const t = testApp();
     const santos = await signedUp(t.app, await person('santos@x.test', { name: 'Santos' }));
     const guest = await person('guest@x.test', { name: 'Guest' });
     const mine = await signedUp(t.app, guest);
@@ -84,17 +84,5 @@ describe('GET /api/me and POST /api/me/active', () => {
     expect(
       (await call(app, 'POST', '/api/me/active', { token: await guest.token(), body: {} })).status,
     ).toBe(400);
-  });
-
-  it('with accounts=one there is nothing to switch', async () => {
-    const t = testApp({ accounts: 'one' });
-    const a = await person('a@x.test');
-    const acc = await signedUp(t.app, a);
-    const r = await call(t.app, 'POST', '/api/me/active', {
-      token: await a.token(),
-      body: { orgId: acc.orgId },
-    });
-    expect(r.status).toBe(409);
-    expect(r.json?.error).toBe('single_account');
   });
 });

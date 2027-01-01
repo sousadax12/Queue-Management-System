@@ -103,5 +103,12 @@ export async function keepLegacyClaim(deps: Deps, uid: string, email: string): P
     addedAt: SERVER_TIMESTAMP,
     addedBy: 'system:legacy-claim',
   });
-  if (doc.success) await ref.create(write(doc.data));
+  if (!doc.success) {
+    throw new ApiError(
+      409,
+      'legacy_claim_invalid',
+      'Your current account cannot be kept as a membership. Ask support before joining another',
+    );
+  }
+  await ref.create(write(doc.data));
 }

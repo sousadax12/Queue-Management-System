@@ -47,6 +47,25 @@ function accountName(caller: Caller, displayName: string | undefined): string {
   return (named.trim() || fallback.trim() || 'My account').slice(0, 100);
 }
 
+const MAX_GENERATIONS = 20;
+
+/**
+ * The person's starter account is theirs again only while they are in it (or it predates
+ * memberships). Someone removed from it, or who left it, is a new customer: their next sign-up
+ * is a new account beside it, never admin of the one they lost.
+ */
+async function ownGeneration(deps: Deps, uid: string): Promise<number> {
+  const { db } = deps;
+  for (let g = 1; g <= MAX_GENERATIONS; g++) {
+    const org = starterIds(uid, g).org;
+    if (!(await db.doc(paths.org(org)).get()).exists) return g;
+    if ((await db.doc(paths.member(org, uid)).get()).exists) return g;
+    const others = await db.collection('members').where('orgId', '==', org).limit(1).get();
+    if (others.empty) return g;
+  }
+  throw new ApiError(409, 'too_many_accounts', 'This sign-in has made too many accounts');
+}
+
 /**
  * Sign-up: the caller's org with a starter site, screen and queue, then their claims
  * and `users/{uid}` mirror. Safe to repeat: the ids come from the uid, the docs are created
@@ -58,7 +77,8 @@ export async function createAccount(
   input: z.infer<typeof accountRequestSchema>,
 ): Promise<AccountResult> {
   const { auth, db } = deps;
-  const ids = starterIds(caller.uid);
+  const generation = await ownGeneration(deps, caller.uid);
+  const ids = starterIds(caller.uid, generation);
   const user = await auth.getUser(caller.uid);
   const current = user.customClaims ?? {};
   if (current.role !== undefined && !(current.role === 'orgAdmin' && current.org === ids.org)) {
@@ -78,6 +98,7 @@ export async function createAccount(
 
   const docs = buildStarterDocs({
     uid: caller.uid,
+    generation,
     accountName: accountName(caller, user.displayName),
     timeZone: input.timeZone,
     locale: input.locale,

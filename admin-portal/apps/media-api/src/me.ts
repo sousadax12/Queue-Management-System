@@ -45,9 +45,6 @@ export async function describeMe(deps: Deps, caller: Caller) {
 
 /** Makes one of the person's memberships the one their claims describe. */
 export async function switchActive(deps: Deps, caller: Caller, orgId: string): Promise<Active> {
-  if (deps.config.accounts === 'one') {
-    throw new ApiError(409, 'single_account', 'This service gives each person one account');
-  }
   const member = (await membershipsOf(deps, caller.uid)).find((m) => m.orgId === orgId);
   if (!member) throw new ApiError(403, 'not_a_member', 'You are not in that account');
   const active = activeOfMember(member);
