@@ -188,7 +188,7 @@ pnpm seed
 
 The seed writes every fixture in [`packages/contract/fixtures`](packages/contract/fixtures):
 
-- 2 orgs, each with a site, 2 screens, 2 queues and a playlist of CDN test media;
+- 2 orgs, each with a site, 2 queues and a playlist of CDN test media; the Porto site has 2 screens and the Lisboa site 6 (its 2, plus one per queue layout);
 - devices: two claimed boxes and **one unclaimed box** with pairing code `K7M3QX`;
 - media library docs and users.
 
