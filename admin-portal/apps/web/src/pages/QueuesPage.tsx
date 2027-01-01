@@ -43,6 +43,7 @@ import {
   useQueues,
   useStarterSite,
 } from '../data/queues';
+import { VIDEO_LABELS, checkVideoLink } from '../data/video';
 import { Glyph } from './Glyph';
 import { IconPicker } from './IconPicker';
 
@@ -176,9 +177,16 @@ function Queues({ orgId }: { orgId: string }) {
                 <Glyph codePoint={q.icon} />
               </div>
               <div style={{ minWidth: 0 }}>
-                <Text fw={600} truncate>
-                  {q.name}
-                </Text>
+                <Group gap="xs" wrap="nowrap">
+                  <Text fw={600} truncate>
+                    {q.name}
+                  </Text>
+                  {q.videoURL.trim() !== '' && (
+                    <span role="img" aria-label="Has a video" title="Has a video">
+                      <Glyph codePoint={0xf03d} />
+                    </span>
+                  )}
+                </Group>
                 <Text size="sm" c="dimmed">
                   {q.sound ? 'Sound on' : 'Sound off'}
                 </Text>
@@ -307,6 +315,13 @@ function QueueModal({
         backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Pick a colour'),
         foregroundColor: z.string().nullable(),
         sound: z.boolean(),
+        // A link saved before this form (say an http:// one) does not block other edits.
+        videoURL: z.string().superRefine((v, ctx) => {
+          if (v.trim() === (editing?.videoURL ?? '').trim()) return;
+          const check = checkVideoLink(v);
+          if (!check.ok) ctx.addIssue({ code: 'custom', message: check.reason });
+        }),
+        videoSound: z.boolean(),
       }),
     [rows, editing],
   );
@@ -321,10 +336,13 @@ function QueueModal({
     },
   });
   const { errors, isSubmitting } = form.formState;
-  const [name, icon, background, foreground] = useWatch({
+  const [name, icon, background, foreground, videoURL] = useWatch({
     control: form.control,
-    name: ['name', 'icon', 'backgroundColor', 'foregroundColor'],
+    name: ['name', 'icon', 'backgroundColor', 'foregroundColor', 'videoURL'],
   });
+  const videoCheck = checkVideoLink(videoURL);
+  const videoLabel =
+    videoCheck.ok && videoCheck.kind !== 'none' ? VIDEO_LABELS[videoCheck.kind] : null;
   const textHex = foreground ?? contrastText(background);
   // An icon outside the suggested 24 stays in the row, so a queue keeps one the form no longer lists.
   const pickable = QUEUE_ICONS.some((i) => i.codePoint === icon)
@@ -339,6 +357,8 @@ function QueueModal({
       backgroundColor: v.backgroundColor,
       foregroundColor: v.foregroundColor ?? contrastText(v.backgroundColor),
       sound: v.sound,
+      videoURL: v.videoURL,
+      videoSound: v.videoSound,
     };
     setError(null);
     try {
@@ -516,6 +536,39 @@ function QueueModal({
               </Button>
             </Group>
           )}
+          <div>
+            <Text size="sm" fw={500} mb={4}>
+              Video
+            </Text>
+            <TextInput
+              aria-label="Video link"
+              placeholder="https://www.youtube.com/watch?v=..."
+              description={videoLabel ?? 'Leave empty for no video.'}
+              inputWrapperOrder={['label', 'input', 'description', 'error']}
+              error={errors.videoURL?.message}
+              {...form.register('videoURL')}
+            />
+            {videoURL.trim() !== '' && (
+              <Controller
+                control={form.control}
+                name="videoSound"
+                render={({ field }) => (
+                  <Switch
+                    mt="xs"
+                    label="Video sound"
+                    description="Video files play their sound when on. YouTube plays muted on operator TVs."
+                    checked={field.value}
+                    onChange={(e) => {
+                      field.onChange(e.currentTarget.checked);
+                    }}
+                  />
+                )}
+              />
+            )}
+            <Text size="xs" c="dimmed" mt="xs">
+              Use videos you own or may show in public. YouTube needs the internet and can show ads.
+            </Text>
+          </div>
           {error && (
             <Alert color="red" variant="light">
               {error}

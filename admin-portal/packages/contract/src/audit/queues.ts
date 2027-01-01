@@ -85,8 +85,14 @@ const isHost = (host: string, domain: string) => host === domain || host.endsWit
 export function classifyVideoUrl(raw: string): VideoClass {
   const trimmed = raw.trim();
   if (trimmed === '') return 'empty';
-  if (/\s/.test(trimmed) || !URL.canParse(trimmed)) return 'malformed';
-  const url = new URL(trimmed);
+  if (/\s/.test(trimmed)) return 'malformed';
+  // Not URL.canParse: the portal bundles this and its build targets browsers that lack it.
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return 'malformed';
+  }
   const host = url.hostname.toLowerCase();
   if ((url.protocol !== 'http:' && url.protocol !== 'https:') || host === '') return 'malformed';
 
