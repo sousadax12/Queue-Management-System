@@ -51,6 +51,8 @@ jobs:
             admin-portal:
               - 'admin-portal/**'
               - 'android-tv/contract/**'
+              # The portal's icon test reads the TVs' bundled font to check every offered icon is in it.
+              - 'android-tv/ui/src/main/res/font/fa_solid_900.otf'
               - '.github/workflows/admin-portal.yml'
               - '.github/workflows/ci.yml'
             android-tv:

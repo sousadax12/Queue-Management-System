@@ -1,4 +1,3 @@
-import '@fortawesome/fontawesome-free/css/solid.min.css';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Alert,
@@ -44,22 +43,8 @@ import {
   useQueues,
   useStarterSite,
 } from '../data/queues';
-
-function Glyph({ codePoint, color }: { codePoint: number; color?: string }) {
-  return (
-    <span
-      aria-hidden
-      style={{
-        fontFamily: '"Font Awesome 7 Free"',
-        fontWeight: 900,
-        fontStyle: 'normal',
-        ...(color && { color }),
-      }}
-    >
-      {String.fromCodePoint(codePoint)}
-    </span>
-  );
-}
+import { Glyph } from './Glyph';
+import { IconPicker } from './IconPicker';
 
 /** The operator TV's queue tile: icon and name over the number, on the queue's colours. */
 function QueueTile({
@@ -303,6 +288,8 @@ function QueueModal({
   const phone = useMediaQuery('(max-width: 48em)');
   const [error, setError] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [otherLabel, setOtherLabel] = useState<string | null>(null);
   const initial = editing ? formOf(editing) : NEW_QUEUE_FORM;
   const schema = useMemo(
     () =>
@@ -339,9 +326,10 @@ function QueueModal({
     name: ['name', 'icon', 'backgroundColor', 'foregroundColor'],
   });
   const textHex = foreground ?? contrastText(background);
+  // An icon outside the suggested 24 stays in the row, so a queue keeps one the form no longer lists.
   const pickable = QUEUE_ICONS.some((i) => i.codePoint === icon)
     ? QUEUE_ICONS
-    : [{ codePoint: icon, name: 'Current icon' }, ...QUEUE_ICONS];
+    : [{ codePoint: icon, name: otherLabel ?? 'Current icon' }, ...QUEUE_ICONS];
 
   const submit = form.handleSubmit(async (v) => {
     if (state.status !== 'signedIn') return;
@@ -426,6 +414,16 @@ function QueueModal({
                 </SimpleGrid>
               )}
             />
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              mt={4}
+              onClick={() => {
+                setPicking(true);
+              }}
+            >
+              More icons
+            </Button>
           </div>
           <Controller
             control={form.control}
@@ -546,6 +544,19 @@ function QueueModal({
           </Group>
         </Stack>
       </form>
+      {picking && (
+        <IconPicker
+          selected={icon}
+          onPick={(i) => {
+            form.setValue('icon', i.codePoint, { shouldDirty: true });
+            setOtherLabel(i.label);
+            setPicking(false);
+          }}
+          onClose={() => {
+            setPicking(false);
+          }}
+        />
+      )}
     </Modal>
   );
 }

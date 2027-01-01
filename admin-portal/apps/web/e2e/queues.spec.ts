@@ -78,3 +78,25 @@ test('a customer lists, adds, edits, resets and deletes queues, and a TV reads t
   await expect(page.getByTestId('queue-row')).toHaveCount(1);
   expect((await queuesReadByTv(siteId, orgId)).map((q) => q.name)).toEqual(['Queue 1']);
 });
+
+test('a customer searches all icons, picks the tooth and the queue doc holds 0xf5c9', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const email = await signInWithGoogle(page);
+  const siteId = await starterSiteOf(email);
+  const orgId = (await claimsOf(email))?.org as string;
+
+  await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
+  await page.getByRole('button', { name: 'Add a queue' }).click();
+  await page.getByLabel('Name').fill('Dentist');
+  await page.getByRole('button', { name: 'More icons' }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose an icon' });
+  await picker.getByLabel('Search').fill('tooth');
+  await picker.getByRole('button', { name: 'Tooth', exact: true }).click();
+  await page.getByRole('button', { name: 'Add queue' }).click();
+  await expect(page.getByTestId('queue-row').filter({ hasText: 'Dentist' })).toBeVisible();
+
+  const read = await queuesReadByTv(siteId, orgId);
+  expect(read.find((q) => q.name === 'Dentist')?.icon).toBe(62921);
+});
