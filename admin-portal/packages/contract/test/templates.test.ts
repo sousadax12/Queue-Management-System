@@ -5,27 +5,28 @@ import { loadTemplates } from '../src/fixtures.js';
 describe('android-tv/contract/templates.json (C6)', () => {
   const templates = loadTemplates();
 
-  it('lists exactly the app enum, each at minVersionCode 1', () => {
-    expect(templates.map((t) => t.id).sort()).toEqual([...TEMPLATE_IDS].sort());
-    expect(templates.every((t) => t.minVersionCode === 1)).toBe(true);
+  it('lists only templates the app draws, all of them queue layouts from versionCode 1013', () => {
+    expect(templates.map((t) => t.id).sort()).toEqual(
+      ['featured_side', 'featured_top', 'queues_board', 'queues_only', 'single_queue'].sort(),
+    );
+    for (const t of templates) {
+      expect(TEMPLATE_IDS).toContain(t.id);
+      expect(t.zones).toEqual(['queues']);
+      expect(t.minVersionCode).toBeGreaterThanOrEqual(1013);
+    }
   });
 
-  it('gives queues_media every zone', () => {
-    expect(templates.find((t) => t.id === 'queues_media')?.zones.sort()).toEqual([
-      'clock',
-      'media',
-      'queues',
-      'ticker',
-    ]);
+  it('leaves the media templates out until the app draws them', () => {
+    const listed = templates.map((t) => t.id as string);
+    for (const id of ['queues_media', 'fullscreen_media', 'media_ticker_clock']) {
+      expect(TEMPLATE_IDS).toContain(id);
+      expect(listed).not.toContain(id);
+    }
   });
 
   it('filters by appVersionCode', () => {
-    const list = [
-      ...templates,
-      { id: 'queues_only' as const, minVersionCode: 30, zones: ['queues' as const] },
-    ];
-    expect(supportedTemplates(list, 21).filter((t) => t.minVersionCode === 30)).toEqual([]);
-    expect(supportedTemplates(list, 30)).toHaveLength(list.length);
+    expect(supportedTemplates(templates, 1012)).toEqual([]);
+    expect(supportedTemplates(templates, 1013)).toEqual(templates);
   });
 
   it('rejects duplicates, unknown ids and unknown zones', () => {

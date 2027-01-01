@@ -78,7 +78,11 @@ object ScreenMapper {
                 null
             }
         }
-        return QueuesZone(queueIds = queueIds, chime = z.boolean("chime", required = true) ?: ScreenDefaults.QUEUES_CHIME)
+        return QueuesZone(
+            queueIds = queueIds,
+            chime = z.boolean("chime", required = true) ?: ScreenDefaults.QUEUES_CHIME,
+            featuredQueueId = z.string("featuredQueueId")?.takeIf { it.isNotEmpty() },
+        )
     }
 
     private fun mediaZone(z: Fields) = MediaZone(

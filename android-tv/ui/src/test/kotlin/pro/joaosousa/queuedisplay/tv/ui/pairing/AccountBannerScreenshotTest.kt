@@ -15,7 +15,7 @@ import pro.joaosousa.queuedisplay.tv.domain.display.DisplayState
 import pro.joaosousa.queuedisplay.tv.domain.display.PlaylistState
 import pro.joaosousa.queuedisplay.tv.domain.model.Device
 import pro.joaosousa.queuedisplay.tv.domain.model.Queue
-import pro.joaosousa.queuedisplay.tv.ui.debug.DebugDisplayScreen
+import pro.joaosousa.queuedisplay.tv.ui.templates.DisplayScreen
 import pro.joaosousa.queuedisplay.tv.ui.theme.QueueDisplayTheme
 
 /**
@@ -45,7 +45,7 @@ class AccountBannerScreenshotTest {
             composeRule.setContent {
                 QueueDisplayTheme {
                     Box {
-                        DebugDisplayScreen(justPaired, "Queue Display", BuildInfo("0.1.0", 1, "debug"))
+                        DisplayScreen(justPaired, "Queue Display", BuildInfo("0.1.0", 1, "debug"))
                         AccountBanner(accountName)
                     }
                 }

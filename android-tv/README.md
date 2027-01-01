@@ -18,7 +18,7 @@ See [Operator app](#operator-app) and [`docs/design/2026-11-21-native-operator-a
 | `:app` | `DisplayActivity`, the Hilt application and app-wide bindings. The unclaimed box's pairing screen. Later: boot receiver, kiosk and diagnostics UI. |
 | `:domain` | Pure Kotlin/JVM, no Android dependency: models, repository interfaces and logic (`ObserveDisplay`; later the scheduler, sync planner, chime detector, ...). |
 | `:data` | Firestore mappers and repositories (M2), the RSS headline feed for the ticker (`RssHeadlineRepository`), the crash-report context (`CrashReporter`) and the pairing session (`PairingSession`). Later: media cache and prefetch. |
-| `:ui` | Theme, the pairing screen and its QR code (ZXing core, encode only), templates, zones (`QueueTile` with its Font Awesome icon, `ClockZone`, `TickerZone`) and previews. Depends on `:domain`, never on `:data`. |
+| `:ui` | Theme, the pairing screen and its QR code (ZXing core, encode only), templates (`ScreenTemplates`, the queue layouts), zones (`QueueTile` with its Font Awesome icon, `ClockZone`, `TickerZone`) and previews. Depends on `:domain`, never on `:data`. |
 | `:operator` | The operator app: email/password sign-in, the claim-based session (`OperatorSession`) and its screens. Uses `:domain`, `:data` and `:ui`. |
 | `:update` | The self-updater both apps share: the release feed, the download and its SHA-256 check, the hand-over to `PackageInstaller`, and the receiver that reopens an app after its update. Its manifest adds the install permissions to both apps. |
 
@@ -56,7 +56,7 @@ The TV reads `devices/{uid}`, `sites/{siteId}`, its screen, its playlist and `qu
 The contract is [`admin-portal/packages/contract`](../admin-portal/packages/contract) (zod schemas, golden fixtures, seed and backfill scripts) and the design doc's "Interface with the admin portal".
 
 - Mapping is manual (`:data`, `mapping/`), never `toObject()`. Every number is read through `Number`, colours stay `Long`, and a bad or missing field falls back to the defaults in the `:domain` models (`QueueDefaults` mirrors the contract's `QUEUE_DEFAULTS`).
-- Wrong types, unknown templates, and dropped playlist items or renditions are logged once under the `QueueDisplay` tag as `Contract: <doc path>.<field>: <problem>`. A screen whose template is missing or unknown shows `queues_media` and carries `Screen.templateFallback`.
+- Wrong types, unknown templates, and dropped playlist items or renditions are logged once under the `QueueDisplay` tag as `Contract: <doc path>.<field>: <problem>`. A screen whose template is missing or unknown shows `queues_only` and carries `Screen.templateFallback`; a known template this app does not draw yet (the media ones) is drawn as `queues_only` without a report.
 - The mapper tests load the contract's fixtures directly (`ContractFixtures`), so CI also runs when `admin-portal/packages/contract/fixtures/**` or `src/schemas/**` changes.
 
 ## Run against the Firestore emulator
@@ -96,7 +96,7 @@ You need Node 24+, pnpm and `firebase-tools`. All `pnpm` commands below run from
    ```
 
    The code rotates every 14 minutes. After 2 hours unpaired the box stops writing codes and shows **Press OK for a new pairing code**.
-   Within a second or two of being claimed the screen lists the site's queues with their numbers, plus the site, screen, template and playlist it resolved. A box paired through the portal's server also names the account it was added to, for 60 seconds.
+   Within a second or two of being claimed the screen draws its template (a box on the site's default screen shows the grid) with every queue of the site and its live number. A box paired through the portal's server also names the account it was added to, for 60 seconds.
 
 5. Change a number and watch it update. The Flutter operator does this in real use. Against the emulator, an `owner` token skips the rules:
 

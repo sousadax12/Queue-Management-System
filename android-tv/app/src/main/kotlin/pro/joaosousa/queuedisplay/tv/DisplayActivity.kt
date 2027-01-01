@@ -23,9 +23,9 @@ import pro.joaosousa.queuedisplay.tv.display.DisplayViewModel
 import pro.joaosousa.queuedisplay.tv.display.PairingViewModel
 import pro.joaosousa.queuedisplay.tv.domain.BuildInfo
 import pro.joaosousa.queuedisplay.tv.domain.display.DisplayState
-import pro.joaosousa.queuedisplay.tv.ui.debug.DebugDisplayScreen
 import pro.joaosousa.queuedisplay.tv.ui.pairing.AccountBanner
 import pro.joaosousa.queuedisplay.tv.ui.pairing.PairingScreen
+import pro.joaosousa.queuedisplay.tv.ui.templates.DisplayScreen
 import pro.joaosousa.queuedisplay.tv.ui.theme.QueueDisplayTheme
 import pro.joaosousa.queuedisplay.tv.update.DisplayUpdates
 
@@ -57,8 +57,8 @@ class DisplayActivity : ComponentActivity() {
                         val pairing by pairingViewModel.state.collectAsStateWithLifecycle()
                         PairingScreen(pairing, BuildConfig.PORTAL_URL, onRenew = pairingViewModel::renew)
                     } else {
-                        // M2: the read-path debug screen. Templates take over in M3.
-                        DebugDisplayScreen(state = state, appName = getString(R.string.app_name), buildInfo = buildInfo)
+                        // The screen's template once claimed, a status screen before.
+                        DisplayScreen(state = state, appName = getString(R.string.app_name), buildInfo = buildInfo)
                     }
                     AccountBanner(accountNotice)
                 }

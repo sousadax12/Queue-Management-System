@@ -83,5 +83,71 @@
       "__ts": "2026-11-15T09:30:00Z"
     },
     "updatedBy": "uid_clinica_admin_m2Qe"
+  },
+  "sites/site_lisboa_Wd2e/screens/scr_board_Ps4c": {
+    "orgId": "org_clinica_K9xP",
+    "name": "Quadro",
+    "template": "queues_board",
+    "zones": {
+      "queues": {
+        "chime": true
+      }
+    },
+    "maxVideoHeight": 1080,
+    "safeAreaPercent": 5,
+    "updatedAt": {
+      "__ts": "2026-11-15T09:30:00Z"
+    },
+    "updatedBy": "uid_clinica_admin_m2Qe"
+  },
+  "sites/site_lisboa_Wd2e/screens/scr_side_Gk7d": {
+    "orgId": "org_clinica_K9xP",
+    "name": "Destaque ao lado",
+    "template": "featured_side",
+    "zones": {
+      "queues": {
+        "chime": true,
+        "featuredQueueId": "q_consultas_Ma9v"
+      }
+    },
+    "maxVideoHeight": 1080,
+    "safeAreaPercent": 5,
+    "updatedAt": {
+      "__ts": "2026-11-15T09:30:00Z"
+    },
+    "updatedBy": "uid_clinica_admin_m2Qe"
+  },
+  "sites/site_lisboa_Wd2e/screens/scr_top_Fm2h": {
+    "orgId": "org_clinica_K9xP",
+    "name": "Destaque acima",
+    "template": "featured_top",
+    "zones": {
+      "queues": {
+        "chime": true
+      }
+    },
+    "maxVideoHeight": 1080,
+    "safeAreaPercent": 5,
+    "updatedAt": {
+      "__ts": "2026-11-15T09:30:00Z"
+    },
+    "updatedBy": "uid_clinica_admin_m2Qe"
+  },
+  "sites/site_lisboa_Wd2e/screens/scr_single_Bn6t": {
+    "orgId": "org_clinica_K9xP",
+    "name": "Um balcão",
+    "template": "single_queue",
+    "zones": {
+      "queues": {
+        "chime": true,
+        "featuredQueueId": "q_analises_Ce7y"
+      }
+    },
+    "maxVideoHeight": 1080,
+    "safeAreaPercent": 5,
+    "updatedAt": {
+      "__ts": "2026-11-15T09:30:00Z"
+    },
+    "updatedBy": "uid_clinica_admin_m2Qe"
   }
 }
