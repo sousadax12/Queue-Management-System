@@ -68,6 +68,23 @@ class ScreenModelTest {
     }
 
     @Test
+    fun `a video layout plays the spotlight queue's video`() {
+        assertEquals("q3", zoneFeaturing("q3").videoQueue(queues)!!.id)
+    }
+
+    @Test
+    fun `a video layout plays the first queue by name when the featured queue is unset or gone`() {
+        listOf(null, "deleted").forEach { featured ->
+            assertEquals("q2", zoneFeaturing(featured).videoQueue(queues)!!.id, "featured=$featured")
+        }
+    }
+
+    @Test
+    fun `a video layout has no video queue without queues`() {
+        assertNull(QueuesZone.DEFAULT.videoQueue(emptyList()))
+    }
+
+    @Test
     fun `no queues means no spotlight`() {
         assertEquals(QueueArrangement(null, emptyList()), QueuesZone.DEFAULT.arrange(emptyList()))
     }

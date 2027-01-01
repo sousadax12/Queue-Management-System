@@ -53,6 +53,12 @@ data class QueuesZone(
         return QueueArrangement(spotlight, sorted.filter { it !== spotlight })
     }
 
+    /**
+     * The queue whose `videoURL` a video layout plays: the spotlight queue, null only when there are
+     * no queues. A queue with no link still counts; the layout shows its number instead.
+     */
+    fun videoQueue(queues: List<Queue>): Queue? = arrange(queues).spotlight
+
     companion object {
         /** A screen that configures no queues zone shows every queue, like an omitted `queueIds`. */
         val DEFAULT = QueuesZone(queueIds = null, chime = ScreenDefaults.QUEUES_CHIME)

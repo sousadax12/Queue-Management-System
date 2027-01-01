@@ -4,9 +4,11 @@ package pro.joaosousa.queuedisplay.tv.ui.zones.video
 internal const val YOUTUBE_BRIDGE = "QmsVideoBridge"
 
 /**
- * The HTML page hosting the YouTube IFrame player for [video]: autoplaying, **muted** and
- * looping, with no controls, as Flutter's `youtube_player_flutter` flags (`mute: true`,
- * `loop: true`, captions on). Each start of playback calls `QmsVideoBridge.onPlaying()`.
+ * The HTML page hosting the YouTube IFrame player for [video]: autoplaying, looping, with no
+ * controls, as Flutter's `youtube_player_flutter` flags (`mute: true`, `loop: true`, captions on).
+ * It is **muted** unless [muted] is false, which is a queue's Video sound switch being on. If the
+ * WebView blocks autoplay with sound, the page mutes the player and plays on: a silent video
+ * beats a black area. Each start of playback calls `QmsVideoBridge.onPlaying()`.
  *
  * A single video starts again when it ends. A playlist plays in order and starts again after its
  * last video; the player does both by itself (`loop`), and the `ENDED` handler is the backup.
@@ -27,7 +29,7 @@ internal const val YOUTUBE_BRIDGE = "QmsVideoBridge"
  * embedding origin and referrer. The ids are safe to inline: [classifyLegacyVideoUrl] only lets
  * ids made of `[A-Za-z0-9_-]` through.
  */
-internal fun youTubePlayerPage(video: LegacyVideo.YouTube, origin: String): String {
+internal fun youTubePlayerPage(video: LegacyVideo.YouTube, origin: String, muted: Boolean = true): String {
     val videoId: String?
     val listVars: String
     when (video) {
@@ -42,6 +44,7 @@ internal fun youTubePlayerPage(video: LegacyVideo.YouTube, origin: String): Stri
         }
     }
     val videoIdOption = videoId?.let { "videoId: '$it'," }.orEmpty()
+    val onReadyVolume = if (muted) "mute" else "unMute"
     val fallbackVideo = (video as? LegacyVideo.YouTube.Playlist)?.startVideoId?.let { "'$it'" } ?: "null"
     return """
         <!doctype html>
@@ -78,12 +81,13 @@ internal fun youTubePlayerPage(video: LegacyVideo.YouTube, origin: String): Stri
               height: '100%',
               $videoIdOption
               playerVars: {
-                autoplay: 1, mute: 1, loop: 1, $listVars, controls: 0, disablekb: 1,
+                autoplay: 1, mute: ${if (muted) 1 else 0}, loop: 1, $listVars, controls: 0, disablekb: 1,
                 fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, cc_load_policy: 1,
                 origin: '$origin'
               },
               events: {
-                onReady: function (e) { e.target.mute(); e.target.playVideo(); },
+                onReady: function (e) { e.target.$onReadyVolume(); e.target.playVideo(); },
+                onAutoplayBlocked: function (e) { e.target.mute(); e.target.playVideo(); },
                 onStateChange: function (e) {
                   if (e.data === YT.PlayerState.PLAYING) { errors = 0; $YOUTUBE_BRIDGE.onPlaying(); }
                   if (e.data === YT.PlayerState.ENDED) {

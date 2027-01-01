@@ -21,9 +21,12 @@ class ScreenTemplatesTest {
     }
 
     @Test
-    fun `the registry draws queues_only and the four new layouts`() {
+    fun `the registry draws the five queue layouts and the three video layouts`() {
         assertEquals(
-            listOf("queues_only", "queues_board", "featured_side", "featured_top", "single_queue"),
+            listOf(
+                "queues_only", "queues_board", "featured_side", "featured_top", "single_queue",
+                "queues_video", "featured_video", "video_strip",
+            ),
             ScreenTemplates.drawn.map { it.id.wire },
         )
     }

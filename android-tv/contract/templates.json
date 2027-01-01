@@ -3,5 +3,8 @@
   { "id": "queues_board", "minVersionCode": 1013, "zones": ["queues"] },
   { "id": "featured_side", "minVersionCode": 1013, "zones": ["queues"] },
   { "id": "featured_top", "minVersionCode": 1013, "zones": ["queues"] },
-  { "id": "single_queue", "minVersionCode": 1013, "zones": ["queues"] }
+  { "id": "single_queue", "minVersionCode": 1013, "zones": ["queues"] },
+  { "id": "queues_video", "minVersionCode": 1014, "zones": ["queues"] },
+  { "id": "featured_video", "minVersionCode": 1014, "zones": ["queues"] },
+  { "id": "video_strip", "minVersionCode": 1014, "zones": ["queues"] }
 ]

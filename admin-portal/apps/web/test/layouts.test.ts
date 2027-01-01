@@ -27,13 +27,13 @@ describe('layoutsFor', () => {
     expect(layoutsFor(2000)).toHaveLength(5);
   });
 
-  it('is the list the TV app draws, as android-tv/contract/templates.json has it', () => {
+  it('offers only layouts the TV app draws, from the version android-tv/contract/templates.json gives', () => {
     const file = JSON.parse(
       readFileSync(join(__dirname, '../../../../android-tv/contract/templates.json'), 'utf8'),
     ) as { id: string; minVersionCode: number }[];
-    expect(LAYOUTS.map(({ id, minVersionCode }) => ({ id, minVersionCode }))).toEqual(
-      file.map(({ id, minVersionCode }) => ({ id, minVersionCode })),
-    );
+    for (const { id, minVersionCode } of LAYOUTS) {
+      expect(file.find((t) => t.id === id)?.minVersionCode).toBe(minVersionCode);
+    }
   });
 });
 

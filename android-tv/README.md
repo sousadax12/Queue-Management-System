@@ -57,6 +57,7 @@ The contract is [`admin-portal/packages/contract`](../admin-portal/packages/cont
 
 - Mapping is manual (`:data`, `mapping/`), never `toObject()`. Every number is read through `Number`, colours stay `Long`, and a bad or missing field falls back to the defaults in the `:domain` models (`QueueDefaults` mirrors the contract's `QUEUE_DEFAULTS`).
 - Wrong types, unknown templates, and dropped playlist items or renditions are logged once under the `QueueDisplay` tag as `Contract: <doc path>.<field>: <problem>`. A screen whose template is missing or unknown shows `queues_only` and carries `Screen.templateFallback`; a known template this app does not draw yet (the media ones) is drawn as `queues_only` without a report.
+- The video layouts (`queues_video`, `featured_video`, `video_strip`) play the spotlight queue's `videoURL` in `LegacyVideoZone`. Direct video files are cached in `filesDir/video-cache` (up to 1 GB), so a looping file plays offline after one full play; YouTube is never cached. Design: [`docs/design/2027-01-01-queue-videos.md`](../docs/design/2027-01-01-queue-videos.md).
 - The mapper tests load the contract's fixtures directly (`ContractFixtures`), so CI also runs when `admin-portal/packages/contract/fixtures/**` or `src/schemas/**` changes.
 
 ## Run against the Firestore emulator

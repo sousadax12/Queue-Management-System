@@ -22,19 +22,19 @@ class QueueLayoutScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun capture(template: TemplateId, counts: List<Int>) {
+    private fun capture(template: TemplateId, counts: List<Int>, video: Boolean = false, suffix: String = "") {
         for (count in counts) {
-            val queues = SampleQueues.take(count)
+            val queues = SampleQueues.take(count).let { if (video) it.withVideo() else it }
             // The second queue by name is the spotlight, to show it is chosen rather than first.
             val zone = QueuesZone(null, chime = true, featuredQueueId = queues.getOrNull(1)?.id)
             for ((size, qualifiers) in SIZES) {
                 RuntimeEnvironment.setQualifiers(qualifiers)
                 composeRule.setContent {
                     QueueDisplayTheme {
-                        ScreenTemplates.forId(template).content(TemplateContent(queues, zone, 3), Modifier)
+                        ScreenTemplates.forId(template).content(TemplateContent(queues, zone, 3, VideoPlaceholder), Modifier)
                     }
                 }
-                composeRule.onRoot().captureRoboImage("src/test/screenshots/${template.wire}_${count}_queues_$size.png")
+                composeRule.onRoot().captureRoboImage("src/test/screenshots/${template.wire}_${count}_queues${suffix}_$size.png")
             }
         }
     }
@@ -57,6 +57,19 @@ class QueueLayoutScreenshotTest {
 
     @Test
     fun singleQueue() = capture(TemplateId.SINGLE_QUEUE, listOf(1, 4, 12))
+
+    @Test
+    fun queuesAndVideo() = capture(TemplateId.QUEUES_VIDEO, listOf(1, 4, 12), video = true)
+
+    @Test
+    fun spotlightAndVideo() = capture(TemplateId.FEATURED_VIDEO, listOf(1, 4, 12), video = true)
+
+    @Test
+    fun videoAndStrip() = capture(TemplateId.VIDEO_STRIP, listOf(1, 4, 12), video = true)
+
+    // The spotlight queue has no link: its number fills the video area.
+    @Test
+    fun videoAreaWithoutLink() = capture(TemplateId.FEATURED_VIDEO, listOf(4), suffix = "_no_link")
 
     private companion object {
         val SIZES = listOf(

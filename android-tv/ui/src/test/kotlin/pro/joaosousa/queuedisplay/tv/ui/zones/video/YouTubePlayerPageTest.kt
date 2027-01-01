@@ -28,6 +28,15 @@ class YouTubePlayerPageTest {
     }
 
     @Test
+    fun `plays with sound when the queue's sound switch is on, and falls back to muted if autoplay is blocked`() {
+        val page = youTubePlayerPage(LegacyVideo.YouTube.Video("dQw4w9WgXcQ"), "https://pro.example.app", muted = false)
+        assertHas("mute: 0", page)
+        assertHas("e.target.unMute(); e.target.playVideo();", page)
+        assertLacks("onReady: function (e) { e.target.mute();", page)
+        assertHas("onAutoplayBlocked: function (e) { e.target.mute(); e.target.playVideo(); }", page)
+    }
+
+    @Test
     fun `plays a playlist muted, autoplaying and looping`() {
         val page = pageFor(LegacyVideo.YouTube.Playlist(PLAYLIST))
         assertHas("loop: 1, listType: 'playlist', list: '$PLAYLIST'", page)
