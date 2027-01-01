@@ -224,7 +224,7 @@ service cloud.firestore {
       // The box creates its own doc, without any assignment field.
       allow create: if anon() && request.auth.uid == uid
         && !nd().keys().hasAny(['orgId', 'siteId', 'screenId', 'name', 'identifyUntil',
-                                'operatorBox', 'updatedAt', 'updatedBy']);
+                                'accountName', 'operatorBox', 'updatedAt', 'updatedBy']);
       allow update: if
         // The box: heartbeat and status.
         (anon() && request.auth.uid == uid && onlyKeys(['status', 'info', 'lastSeenAt']))

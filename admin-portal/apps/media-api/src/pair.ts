@@ -15,7 +15,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Deps } from './deps.js';
 import { ApiError } from './errors.js';
 
-/** How long a freshly paired box flashes its identity overlay. */
+/** How long a freshly paired box names its account on screen. */
 export const IDENTIFY_MS = 60_000;
 
 const CLAIM_STATUS: Record<ClaimErrorCode, ConstructorParameters<typeof ApiError>[0]> = {
@@ -93,9 +93,10 @@ export async function pairBox(
             throw new ApiError(403, 'device_limit', `This account already has ${maxDevices} TVs`);
           }
           port.updateDevice(uid, patch);
-          // The contract's claim patch has no identify or operatorBox keys; they commit with it.
+          // The contract's claim patch has no identify, account or operatorBox keys; they commit with it.
           t.update(db.doc(paths.device(uid)), {
             identifyUntil: Timestamp.fromMillis(now + IDENTIFY_MS),
+            accountName: org.name,
             operatorBox: device?.info.app === 'operator' ? true : FieldValue.delete(),
           });
         },

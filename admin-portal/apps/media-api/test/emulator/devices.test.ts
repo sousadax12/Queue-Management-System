@@ -29,6 +29,7 @@ describe('DELETE /api/devices/{uid}', () => {
   it('sends a box of the caller’s org back to its pairing state', async () => {
     const { app, a } = await setup();
     expect((await readDoc('devices/aBox'))?.operatorBox).toBe(true);
+    expect((await readDoc('devices/aBox'))?.accountName).toBeDefined();
     const r = await call(app, 'DELETE', '/api/devices/aBox', { token: a.token });
     expect(r.status).toBe(204);
     const device = deviceSchema.parse(await readDoc('devices/aBox'));
@@ -40,6 +41,7 @@ describe('DELETE /api/devices/{uid}', () => {
       identifyUntil: null,
     });
     expect(device.operatorBox).toBeUndefined();
+    expect(device.accountName).toBeUndefined();
   });
 
   it('frees a slot of the account’s TV limit', async () => {

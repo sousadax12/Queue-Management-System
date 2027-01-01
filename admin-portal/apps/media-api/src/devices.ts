@@ -24,6 +24,7 @@ export async function unpairDevice(
       screenId: null,
       name: null,
       identifyUntil: null,
+      accountName: FieldValue.delete(),
       operatorBox: FieldValue.delete(),
       ...(toFirestore({ updatedAt: SERVER_TIMESTAMP, updatedBy: input.by }) as object),
     });
