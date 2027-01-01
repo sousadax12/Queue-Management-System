@@ -104,15 +104,23 @@ missing ones. The TV display app works the same way with `:app:assembleRelease` 
 
 There are two ways to publish a release, both below. In each, the **Operator release** workflow
 builds both APKs, checks them with `apksigner verify`, and creates the GitHub Release
-`operator-v<version>` with six files:
+`operator-v<version>` with ten files:
 
 | File                             | What it is                                                                   |
 | -------------------------------- | ---------------------------------------------------------------------------- |
 | `queue-operator-<version>.apk`   | The operator app (`:operator`), the one in this doc.                         |
 | `queue-display-tv-<version>.apk` | The TV display app (`:app`).                                                 |
 | `<each APK>.sha256`              | The SHA-256 of that APK, for `shasum -a 256 -c`.                             |
+| `queue-operator.apk`             | A byte-identical copy of the versioned operator APK, with a fixed name.      |
+| `queue-display-tv.apk`           | The same for the TV display APK.                                             |
+| `queue-operator.apk.sha256`, `queue-display-tv.apk.sha256` | The SHA-256 of each copy.                  |
 | `queue-operator-update.json`     | What the operator boxes read to [update themselves](#6-remote-updates).      |
 | `queue-display-tv-update.json`   | The same for the [TV displays](#the-tv-display-updates-itself-too).          |
+
+The two fixed-name copies exist for links that must not change:
+`https://github.com/sousadax12/Queue-Management-System/releases/latest/download/queue-display-tv.apk`
+(and `queue-operator.apk`) always answer the newest release that is not a pre-release. The update
+manifests, the self-updaters and `scripts/adb-install-latest.sh` keep naming the versioned files.
 
 The release notes show the signing certificate's SHA-256, which must match the one you noted in
 step 1, and list the pull requests merged since the previous release. The workflow fails if the

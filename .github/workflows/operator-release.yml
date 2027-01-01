@@ -6,6 +6,9 @@ name: Operator release
 # get the same version and are signed with the same release key. Runbook and the one-time
 # keystore setup: docs/operator/DEPLOY.md.
 #
+# Each release also carries queue-operator.apk and queue-display-tv.apk: copies of the versioned
+# APKs under fixed names, for the links https://github.com/<repo>/releases/latest/download/<name>.
+#
 # Boxes install a published release by themselves: the operator app the next time it is opened,
 # the TV display within six hours (docs/operator/DEPLOY.md, "Remote updates"). A pre-release (a
 # version with a suffix, e.g. operator-v2.1.0-rc.1) is never installed that way.
@@ -253,6 +256,15 @@ jobs:
           operator operator-release.apk pro.joaosousa.queue_management_system queue-operator
           app app-release.apk pro.joaosousa.queuedisplay.tv queue-display-tv
           EOF
+          # Byte-identical copies with no version in the name, so that
+          # releases/latest/download/<name> always answers the newest release that is not a
+          # pre-release. The update manifests and scripts/adb-install-latest.sh keep reading the
+          # versioned files.
+          for asset in queue-operator queue-display-tv; do
+            cp "dist/$asset-$VERSION_NAME.apk" "dist/$asset.apk"
+            cmp "dist/$asset-$VERSION_NAME.apk" "dist/$asset.apk"
+            (cd dist && sha256sum "$asset.apk" > "$asset.apk.sha256")
+          done
           cat dist/*.sha256
           echo "cert_sha256=$cert_sha256" >> "$GITHUB_OUTPUT"
 
@@ -291,6 +303,7 @@ jobs:
           | Operator (\`pro.joaosousa.queue_management_system\`) | \`queue-operator-$VERSION_NAME.apk\` | \`adb install -r queue-operator-$VERSION_NAME.apk\` | \`$(cut -d' ' -f1 "dist/queue-operator-$VERSION_NAME.apk.sha256")\` |
           | TV display (\`pro.joaosousa.queuedisplay.tv\`) | \`queue-display-tv-$VERSION_NAME.apk\` | \`adb install -r queue-display-tv-$VERSION_NAME.apk\` | \`$(cut -d' ' -f1 "dist/queue-display-tv-$VERSION_NAME.apk.sha256")\` |
 
+          - Always-newest links: \`queue-operator.apk\` and \`queue-display-tv.apk\` are copies of the two files above under fixed names, each with a \`.sha256\`, for \`releases/latest/download/<name>\`.
           - Boxes that run a self-updating build install this by themselves, unless this is a pre-release: the operator app the next time it is opened, the TV display within six hours (\`queue-operator-update.json\` and \`queue-display-tv-update.json\` are what they read).
           - Both are signed with the same key. Signing certificate SHA-256: \`$CERT_SHA256\`
           - Runbook: [docs/operator/DEPLOY.md](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/operator/DEPLOY.md). An app installed from a debug build or signed with another key has to be uninstalled first.

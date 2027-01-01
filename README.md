@@ -137,6 +137,9 @@ signed APKs, picks the next version from the Conventional Commits since the last
 
 - `queue-operator-<version>.apk`: the operator app (`android-tv/operator`).
 - `queue-display-tv-<version>.apk`: the TV display app (`android-tv/app`).
+- `queue-operator.apk` and `queue-display-tv.apk`: byte-identical copies of the two above with
+  fixed names, so `https://github.com/sousadax12/Queue-Management-System/releases/latest/download/queue-display-tv.apk`
+  always gives the newest release that is not a pre-release. Each has a `.sha256` too.
 
 Both are signed with the same key, from the four `OPERATOR_*` signing secrets; without them the
 run passes and publishes nothing. The one-time key setup, manual tags and installing a release on a
