@@ -79,7 +79,7 @@ describe('seed (emulator)', () => {
     expect(usedIn.docs.map((d) => d.id)).toEqual(['pl_saude_Rk42']);
   });
 
-  it('the CLI seeds 2 orgs, each with a site, 2 screens, 2 queues and a playlist, plus an unclaimed box', async () => {
+  it('the CLI seeds 2 orgs, each with a site, its screens, 2 queues and a playlist, plus an unclaimed box', async () => {
     const r = await runScript('seed.ts', []);
     expect(r.code, r.stderr).toBe(0);
     expect(r.stdout).toContain('Firestore emulator');
@@ -92,7 +92,10 @@ describe('seed (emulator)', () => {
     for (const org of orgs) {
       const sites = await db.collection('sites').where('orgId', '==', org).get();
       const site = sites.docs[0]!;
-      expect((await site.ref.collection('screens').get()).size).toBe(2);
+      const screens = Object.keys(fixtures).filter((p) =>
+        p.startsWith(`sites/${site.id}/screens/`),
+      );
+      expect((await site.ref.collection('screens').get()).size).toBe(screens.length);
       expect((await db.collection('queues').where('siteId', '==', site.id).get()).size).toBe(2);
       expect(
         (await db.collection('playlists').where('orgId', '==', org).get()).size,

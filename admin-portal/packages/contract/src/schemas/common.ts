@@ -39,6 +39,10 @@ export const TEMPLATE_IDS = [
   'fullscreen_media',
   'media_ticker_clock',
   'queues_only',
+  'queues_board',
+  'featured_side',
+  'featured_top',
+  'single_queue',
 ] as const;
 export const templateIdSchema = z.enum(TEMPLATE_IDS);
 export type TemplateId = z.infer<typeof templateIdSchema>;

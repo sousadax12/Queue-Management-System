@@ -90,18 +90,25 @@ describe('golden fixtures', () => {
     for (const [path, doc] of byCollection('screens')) {
       const screen = screenSchema.parse(doc);
       const template = templates.find((t) => t.id === screen.template);
-      expect(template, path).toBeDefined();
-      expect(zonesOutsideTemplate(template!, screen.zones), path).toEqual([]);
+      // The media templates join templates.json when the app draws them.
+      if (!template) continue;
+      expect(zonesOutsideTemplate(template, screen.zones), path).toEqual([]);
     }
   });
 
-  it('covers every template', () => {
-    const used = new Set(byCollection('screens').map(([, d]) => (d as ScreenDoc).template));
-    expect([...used].sort()).toEqual(
-      loadTemplates()
-        .map((t) => t.id)
-        .sort(),
-    );
+  it('covers every template, and a featured queue of the screen site', () => {
+    const screens = byCollection('screens');
+    const used = new Set(screens.map(([, d]) => (d as ScreenDoc).template));
+    for (const t of loadTemplates()) expect(used, t.id).toContain(t.id);
+    for (const [path, doc] of screens) {
+      const id = (doc as ScreenDoc).zones.queues?.featuredQueueId;
+      if (id === undefined) continue;
+      const siteId = path.split('/')[1];
+      expect(
+        (byCollection('queues').find(([p]) => p === `queues/${id}`)?.[1] as QueueDoc).siteId,
+        path,
+      ).toBe(siteId);
+    }
   });
 
   it('has Long colours (above Int.MAX) and both int and double numbers', () => {

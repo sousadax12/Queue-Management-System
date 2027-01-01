@@ -5,6 +5,11 @@ export const queuesZoneSchema = z.strictObject({
   /** Queues of the same site. Omitted = every queue of the site, ordered by name (TV invariant 7). */
   queueIds: z.array(docIdSchema).optional(),
   chime: z.boolean(),
+  /**
+   * The spotlight queue of `featured_side`, `featured_top` and `single_queue`: a queue of the same
+   * site. Omitted, or a queue that no longer exists = the first queue by name.
+   */
+  featuredQueueId: docIdSchema.optional(),
 });
 
 export const mediaZoneSchema = z.strictObject({

@@ -30,6 +30,11 @@ data class QueuesZone(
      */
     val queueIds: List<String>?,
     val chime: Boolean,
+    /**
+     * The spotlight queue of the featured layouts and `single_queue`. Null, or a queue that is
+     * gone, means the first queue by name.
+     */
+    val featuredQueueId: String? = null,
 ) {
     /** The queues this zone shows, picked from all of the site's [queues]. */
     fun select(queues: List<Queue>): List<Queue> {
@@ -37,7 +42,28 @@ data class QueuesZone(
         val byId = queues.associateBy { it.id }
         return ids.mapNotNull { byId[it] }
     }
+
+    /** What the layouts draw: this zone's queues by name. */
+    fun ordered(queues: List<Queue>): List<Queue> = select(queues).sortedWith(Queue.BY_NAME)
+
+    /** [ordered] with the spotlight queue taken out of the rest. */
+    fun arrange(queues: List<Queue>): QueueArrangement {
+        val sorted = ordered(queues)
+        val spotlight = sorted.firstOrNull { it.id == featuredQueueId } ?: sorted.firstOrNull()
+        return QueueArrangement(spotlight, sorted.filter { it !== spotlight })
+    }
+
+    companion object {
+        /** A screen that configures no queues zone shows every queue, like an omitted `queueIds`. */
+        val DEFAULT = QueuesZone(queueIds = null, chime = ScreenDefaults.QUEUES_CHIME)
+    }
 }
+
+/** The spotlight queue (null only when there are no queues) and the queues beside or below it. */
+data class QueueArrangement(val spotlight: Queue?, val others: List<Queue>)
+
+/** The [pageSize]-queue pages a layout turns through: always at least one, empty when there is nothing to show. */
+fun <T> List<T>.pages(pageSize: Int): List<List<T>> = if (isEmpty()) listOf(emptyList()) else chunked(pageSize)
 
 data class MediaZone(
     /** Null = nothing to play. */

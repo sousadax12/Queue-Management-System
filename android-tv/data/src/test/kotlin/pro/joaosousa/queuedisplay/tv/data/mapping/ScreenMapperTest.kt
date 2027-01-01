@@ -35,6 +35,23 @@ class ScreenMapperTest {
     }
 
     @Test
+    fun `featuredQueueId maps from the featured fixture and is null when omitted`() {
+        val side = ScreenMapper.map("site_lisboa_Wd2e", "scr_side_Gk7d", screens.getValue("sites/site_lisboa_Wd2e/screens/scr_side_Gk7d"))
+        assertEquals(TemplateId.FEATURED_SIDE, side.value!!.template)
+        assertEquals("q_consultas_Ma9v", side.value.zones.queues!!.featuredQueueId)
+        assertEquals(emptyList<ContractIssue>(), side.issues)
+        val top = ScreenMapper.map("site_lisboa_Wd2e", "scr_top_Fm2h", screens.getValue("sites/site_lisboa_Wd2e/screens/scr_top_Fm2h"))
+        assertNull(top.value!!.zones.queues!!.featuredQueueId)
+    }
+
+    @Test
+    fun `a featuredQueueId of the wrong type means the first queue by name and is reported`() {
+        val s = map(lobbyLeft + ("zones" to mapOf("queues" to mapOf("chime" to true, "featuredQueueId" to 7L))))
+        assertNull(s.value!!.zones.queues!!.featuredQueueId)
+        assertEquals(listOf("sites/site/screens/scr.zones.queues.featuredQueueId"), s.issues.map { it.path })
+    }
+
+    @Test
     fun `null or non-list queueIds also means every queue, never an empty list`() {
         listOf(null, "x", 42L, mapOf("a" to 1L)).forEach { bad ->
             val s = map(lobbyLeft + ("zones" to mapOf("queues" to mapOf("queueIds" to bad, "chime" to true))))

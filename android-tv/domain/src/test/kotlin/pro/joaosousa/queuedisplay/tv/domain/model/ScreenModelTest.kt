@@ -47,6 +47,41 @@ class ScreenModelTest {
     fun `template wire values round trip and unknown values are null`() {
         TemplateId.entries.forEach { assertEquals(it, TemplateId.fromWire(it.wire)) }
         assertNull(TemplateId.fromWire("carousel"))
-        assertEquals(TemplateId.QUEUES_MEDIA, TemplateId.FALLBACK)
+        assertEquals(TemplateId.QUEUES_ONLY, TemplateId.FALLBACK)
     }
+
+    @Test
+    fun `the spotlight is the featured queue, taken out of the others, which stay by name`() {
+        val zone = zoneFeaturing("q3")
+        val arranged = zone.arrange(queues)
+        assertEquals("q3", arranged.spotlight!!.id)
+        assertEquals(listOf("q2", "q1"), arranged.others.map { it.id })
+    }
+
+    @Test
+    fun `without a featured queue, or when it is gone, the spotlight is the first queue by name`() {
+        listOf(null, "deleted").forEach { featured ->
+            val arranged = zoneFeaturing(featured).arrange(queues)
+            assertEquals("q2", arranged.spotlight!!.id, "featured=$featured")
+            assertEquals(listOf("q1", "q3"), arranged.others.map { it.id }, "featured=$featured")
+        }
+    }
+
+    @Test
+    fun `no queues means no spotlight`() {
+        assertEquals(QueueArrangement(null, emptyList()), QueuesZone.DEFAULT.arrange(emptyList()))
+    }
+
+    @Test
+    fun `a screen with no queues zone shows every queue by name`() {
+        assertEquals(listOf("q2", "q1", "q3"), QueuesZone.DEFAULT.ordered(queues).map { it.id })
+    }
+
+    @Test
+    fun `pages hold at most the page size, and there is always one`() {
+        assertEquals(listOf(listOf(1, 2), listOf(3)), listOf(1, 2, 3).pages(2))
+        assertEquals(listOf(emptyList<Int>()), emptyList<Int>().pages(24))
+    }
+
+    private fun zoneFeaturing(featured: String?) = QueuesZone(queueIds = null, chime = true, featuredQueueId = featured)
 }

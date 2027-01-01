@@ -1,0 +1,176 @@
+package pro.joaosousa.queuedisplay.tv.ui.templates
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import pro.joaosousa.queuedisplay.tv.domain.model.Queue
+import pro.joaosousa.queuedisplay.tv.domain.model.QueuesZone
+import pro.joaosousa.queuedisplay.tv.domain.model.TemplateId
+import pro.joaosousa.queuedisplay.tv.ui.theme.QueueDisplayTheme
+import pro.joaosousa.queuedisplay.tv.ui.zones.ZoneTags
+
+/** What each queue layout shows, from the approved QUMS-35 plan (piece 2) and QUMS-31 (every queue on a display TV). */
+@RunWith(RobolectricTestRunner::class)
+class QueueLayoutsTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun show(
+        template: TemplateId,
+        queues: List<Queue>,
+        featured: String? = null,
+        safeArea: Int = 0,
+        ids: List<String>? = null,
+    ) {
+        val content = TemplateContent(queues, QueuesZone(ids, chime = true, featuredQueueId = featured), safeArea)
+        if (shown.value == null) {
+            RuntimeEnvironment.setQualifiers("w1280dp-h720dp-land-mdpi")
+            composeRule.setContent {
+                QueueDisplayTheme { shown.value?.let { (t, c) -> ScreenTemplates.forId(t).content(c, Modifier) } }
+            }
+        }
+        shown.value = template to content
+    }
+
+    // A test that shows several layouts swaps them in one composition: the rule sets content once.
+    private val shown = mutableStateOf<Pair<TemplateId, TemplateContent>?>(null)
+
+    private fun name(n: Int) = "Fila %02d".format(n)
+
+    private fun onScreen(n: Int) = composeRule.onAllNodesWithText(name(n)).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun `a default screen shows every queue of a 24-queue site`() {
+        show(TemplateId.QUEUES_ONLY, SampleQueues.numbered(24))
+        (1..24).forEach { composeRule.onNodeWithText(name(it)).assertIsDisplayed() }
+    }
+
+    @Test
+    fun `past 24 queues the grid turns to the next page every 10 seconds, and round again`() {
+        show(TemplateId.QUEUES_ONLY, SampleQueues.numbered(30))
+        assertEquals((1..24).toList(), (1..30).filter(::onScreen))
+
+        composeRule.mainClock.advanceTimeBy(9_000)
+        assertEquals((1..24).toList(), (1..30).filter(::onScreen))
+        composeRule.mainClock.advanceTimeBy(1_500)
+        assertEquals((25..30).toList(), (1..30).filter(::onScreen))
+
+        composeRule.mainClock.advanceTimeBy(10_000)
+        assertEquals((1..24).toList(), (1..30).filter(::onScreen))
+    }
+
+    @Test
+    fun `the board pages the same way`() {
+        show(TemplateId.QUEUES_BOARD, SampleQueues.numbered(25))
+        assertEquals((1..24).toList(), (1..25).filter(::onScreen))
+        composeRule.mainClock.advanceTimeBy(10_500)
+        assertEquals(listOf(25), (1..25).filter(::onScreen))
+    }
+
+    @Test
+    fun `featured beside puts the chosen queue in the spotlight and 8 of the others beside it`() {
+        show(TemplateId.FEATURED_SIDE, SampleQueues.numbered(12), featured = "n_06")
+
+        composeRule.onNode(hasText(name(6)) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))).assertIsDisplayed()
+        composeRule.onAllNodesWithText(name(6)).assertCountEquals(1)
+        assertEquals((1..12).filter { it != 6 }.take(8), (1..12).filter(::onScreen).filter { it != 6 })
+
+        composeRule.mainClock.advanceTimeBy(10_500)
+        assertEquals((1..12).filter { it != 6 }.drop(8), (1..12).filter(::onScreen).filter { it != 6 })
+        composeRule.onNode(hasText(name(6)) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))).assertIsDisplayed()
+    }
+
+    @Test
+    fun `featured above shows 6 of the others along the bottom`() {
+        show(TemplateId.FEATURED_TOP, SampleQueues.numbered(10), featured = "n_10")
+
+        composeRule.onNode(hasText(name(10)) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))).assertIsDisplayed()
+        assertEquals((1..6).toList(), (1..9).filter(::onScreen))
+        composeRule.mainClock.advanceTimeBy(10_500)
+        assertEquals((7..9).toList(), (1..9).filter(::onScreen))
+    }
+
+    @Test
+    fun `the spotlight is the first queue by name when none is chosen or the chosen one is gone`() {
+        listOf(null, "deleted").forEach { featured ->
+            show(TemplateId.FEATURED_SIDE, SampleQueues.numbered(3), featured = featured)
+            composeRule.onNode(hasText(name(1)) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))).assertIsDisplayed()
+            composeRule.onAllNodesWithText(name(1)).assertCountEquals(1)
+        }
+    }
+
+    @Test
+    fun `a featured layout with no other queue gives the spotlight the whole screen`() {
+        show(TemplateId.FEATURED_SIDE, SampleQueues.numbered(1))
+        val bounds = composeRule.onNodeWithTag(ZoneTags.SPOTLIGHT).getUnclippedBoundsInRoot()
+        assertEquals(1280.dp, bounds.width)
+        assertEquals(720.dp, bounds.height)
+    }
+
+    @Test
+    fun `featured beside gives the spotlight 64 percent of the width, and featured above 64 percent of the height`() {
+        show(TemplateId.FEATURED_SIDE, SampleQueues.numbered(4))
+        val side = composeRule.onNodeWithTag(ZoneTags.SPOTLIGHT).getUnclippedBoundsInRoot()
+        assertEquals(720.dp, side.height)
+        assertEquals((1280f - 720f / 135f) * 0.64f, side.width.value, 0.5f)
+    }
+
+    @Test
+    fun `featured above gives the spotlight 64 percent of the height`() {
+        show(TemplateId.FEATURED_TOP, SampleQueues.numbered(4))
+        val top = composeRule.onNodeWithTag(ZoneTags.SPOTLIGHT).getUnclippedBoundsInRoot()
+        assertEquals(1280.dp, top.width)
+        assertEquals((720f - 720f / 135f) * 0.64f, top.height.value, 0.5f)
+    }
+
+    @Test
+    fun `single queue shows only the spotlight`() {
+        show(TemplateId.SINGLE_QUEUE, SampleQueues.numbered(5), featured = "n_03")
+        composeRule.onNode(hasText(name(3)) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))).assertIsDisplayed()
+        assertEquals(listOf(3), (1..5).filter(::onScreen))
+    }
+
+    @Test
+    fun `the safe area insets every edge by its percentage`() {
+        show(TemplateId.SINGLE_QUEUE, SampleQueues.numbered(1), safeArea = 10)
+        val bounds = composeRule.onNodeWithTag(ZoneTags.SPOTLIGHT).getUnclippedBoundsInRoot()
+        assertEquals(128.dp, bounds.left)
+        assertEquals(72.dp, bounds.top)
+        assertEquals(1024.dp, bounds.width)
+        assertEquals(576.dp, bounds.height)
+    }
+
+    @Test
+    fun `a zone that lists queue ids shows only those`() {
+        show(TemplateId.QUEUES_ONLY, SampleQueues.numbered(4), ids = listOf("n_04", "n_02"))
+        assertEquals(listOf(2, 4), (1..4).filter(::onScreen))
+    }
+
+    @Test
+    fun `every layout says so when the site has no queue`() {
+        ScreenTemplates.drawn.forEach {
+            show(it.id, emptyList())
+            composeRule.onAllNodesWithTag(ZoneTags.NO_QUEUES).assertCountEquals(1)
+        }
+    }
+}
