@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -33,8 +34,8 @@ import pro.joaosousa.queuedisplay.tv.domain.model.Queue
  * Flutter `QueueWidget` (`lib/widgets/queue_widget.dart`): name 45 sp bold, number 70 sp bold.
  * Flutter mapped the icon but never drew it (design F12); here it sits before the name (design
  * Q7). On a narrow column the name shrinks to stay on one line (down to 36 sp), then to wrap only
- * between words (down to 28 sp); it takes at most two lines, then ends in an ellipsis. A one-word name
- * never wraps: at 28 sp it ends in an ellipsis.
+ * between words (down to 28 sp); it takes at most two lines, then ends in an ellipsis. A word too long for the tile at
+ * 28 sp breaks over the two lines at a syllable, with a hyphen.
  *
  * Shared by the operator's setup and home screens and the TV's queue layouts.
  *
@@ -67,9 +68,8 @@ fun QueueTile(queue: Queue, modifier: Modifier = Modifier, textStyle: TextStyle 
             key(scale) {
                 BasicText(
                     text = queue.name,
-                    style = textStyle.merge(TextStyle(color = foreground, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)),
-                    // A single word has no break between words, so it stays on one line and ends in an ellipsis.
-                    maxLines = if (queue.name.any(Char::isWhitespace)) 2 else 1,
+                    style = textStyle.merge(TextStyle(color = foreground, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, hyphens = Hyphens.Auto)),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     autoSize = nameSize,
                     modifier = Modifier.weight(1f, fill = false),

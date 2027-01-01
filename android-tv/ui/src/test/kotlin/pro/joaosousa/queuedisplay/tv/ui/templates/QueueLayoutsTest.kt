@@ -204,13 +204,15 @@ class QueueLayoutsTest {
         composeRule.onNode(hasText(number.toString()) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))),
     )
 
-    // A one-word name stays on one line in a small grid tile, at its smallest size.
+    // A word too long for a small grid tile is broken over two lines at a syllable, not cut.
     @Test
-    fun `a word too long for a small grid tile ends in an ellipsis instead of splitting`() {
-        val long = SampleQueues.numbered(1).single().copy(name = "Anatomopatologicamente")
+    fun `a word too long for a small grid tile breaks over two lines with nothing cut`() {
+        val long = SampleQueues.numbered(1).single().copy(name = "Anatomopatologicamente", number = 99)
         show(TemplateId.QUEUES_ONLY, listOf(long) + SampleQueues.numbered(29).map { it.copy(id = "x" + it.id) }, qualifiers = tv1080p)
         val layout = layoutOf(composeRule.onNodeWithText("Anatomopatologicamente"))
-        assertEquals("split over lines", 1, layout.lineCount)
+        assertEquals(2, layout.lineCount)
+        assertTrue("the name is cut", !layout.hasVisualOverflow)
+        assertNumberWhole("99", composeRule.onNodeWithText("99"))
         composeRule.onRoot().captureRoboImage("src/test/screenshots/queues_only_30_queues_long_word_1920x1080.png")
     }
 
