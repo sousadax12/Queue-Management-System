@@ -10,7 +10,11 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.tasks.await
 
-/** [OperatorAuth] over the Firebase Auth SDK. No anonymous sign-in, ever. */
+/**
+ * [OperatorAuth] over the Firebase Auth SDK. This operator login never signs in anonymously. The same
+ * `FirebaseAuth` also holds the box's anonymous pairing identity (`pairing/`), which the session treats as
+ * no login unless a phone has paired the box.
+ */
 class FirebaseOperatorAuth @Inject constructor(
     private val auth: FirebaseAuth,
 ) : OperatorAuth {

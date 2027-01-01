@@ -53,6 +53,8 @@ dependencies {
     implementation(libs.media3.ui.compose)
     // The YouTube player's WebView opts out of the Media Integrity API (LegacyVideoZone).
     implementation(libs.androidx.webkit)
+    // Encode only: the pairing QR code. Scanning is the phone's job.
+    implementation(libs.zxing.core)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

@@ -1,5 +1,7 @@
 package pro.joaosousa.queuedisplay.operator.session
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -10,13 +12,16 @@ import pro.joaosousa.queuedisplay.operator.FakeOperatorAuth.Companion.SITE
 import pro.joaosousa.queuedisplay.operator.FakeOperatorAuth.Companion.operatorClaims
 import pro.joaosousa.queuedisplay.operator.FakeOperatorAuth.Companion.roleLessClaims
 import pro.joaosousa.queuedisplay.operator.auth.AuthException
+import pro.joaosousa.queuedisplay.operator.pairing.FakeOperatorPairing
+import pro.joaosousa.queuedisplay.tv.data.pairing.BoxClaim
 import pro.joaosousa.queuedisplay.tv.domain.operator.OperatorScope
 import pro.joaosousa.queuedisplay.tv.domain.operator.StaffRole
 
 class OperatorSessionTest {
 
     private val auth = FakeOperatorAuth()
-    private val session = OperatorSession(auth)
+    private val pairing = FakeOperatorPairing()
+    private val session = OperatorSession(auth, pairing)
 
     private val operatorScope = OperatorScope(StaffRole.Operator, ORG, listOf(SITE))
 
@@ -31,15 +36,76 @@ class OperatorSessionTest {
     }
 
     @Test
-    fun `an anonymous user is signed out at start-up`() = runTest {
+    fun `an anonymous box nobody paired starts at the login form and keeps its identity`() = runTest {
         auth.restore("anon", claims = emptyMap(), anonymous = true)
 
         session.start()
 
         assertEquals(SessionState.SignedOut(), session.state.value)
-        assertEquals(1, auth.signOuts)
-        assertNull(auth.user)
+        assertEquals(0, auth.signOuts)
         assertEquals(emptyList<Boolean>(), auth.claimRequests)
+    }
+
+    @Test
+    fun `an anonymous box a phone paired starts as an operator of its site`() = runTest {
+        auth.restore("anon", claims = emptyMap(), anonymous = true)
+        pairing.claimOf("uid-anon").value = BoxClaim(ORG, SITE)
+
+        session.start()
+
+        assertEquals(SessionState.Ready(operatorScope, email = null, boxUid = "uid-anon"), session.state.value)
+        assertEquals(emptyList<Boolean>(), auth.claimRequests)
+    }
+
+    @Test
+    fun `a pairing completed from the login form opens setup`() = runTest {
+        session.start()
+
+        session.paired("uid-box", ORG, SITE)
+
+        assertEquals(SessionState.Ready(operatorScope, email = null, boxUid = "uid-box"), session.state.value)
+    }
+
+    @Test
+    fun `a pairing does not replace an email session`() = runTest {
+        auth.restore("op@example.com", operatorClaims())
+        session.start()
+
+        session.paired("uid-box", ORG, SITE)
+
+        assertEquals(SessionState.Ready(operatorScope, "op@example.com"), session.state.value)
+    }
+
+    @Test
+    fun `losing its site in the portal returns a paired box to the login form`() = runTest {
+        session.start()
+        session.paired("uid-box", ORG, SITE)
+        val following = launch { session.followClaim("uid-box") }
+        runCurrent()
+        pairing.claimOf("uid-box").value = BoxClaim(ORG, SITE)
+        runCurrent()
+
+        pairing.claimOf("uid-box").value = null
+        runCurrent()
+
+        assertEquals(SessionState.SignedOut(), session.state.value)
+        following.cancel()
+    }
+
+    @Test
+    fun `moving a paired box to another site changes what it operates`() = runTest {
+        session.start()
+        session.paired("uid-box", ORG, SITE)
+        val following = launch { session.followClaim("uid-box") }
+        pairing.claimOf("uid-box").value = BoxClaim(ORG, SITE)
+        runCurrent()
+
+        pairing.claimOf("uid-box").value = BoxClaim(ORG, "site_porto_Qx7a")
+        runCurrent()
+
+        val scope = OperatorScope(StaffRole.Operator, ORG, listOf("site_porto_Qx7a"))
+        assertEquals(SessionState.Ready(scope, email = null, boxUid = "uid-box"), session.state.value)
+        following.cancel()
     }
 
     @Test
@@ -110,7 +176,7 @@ class OperatorSessionTest {
                 if (forceRefresh) auth.claims(true) else roleLessClaims
         }
         auth.accounts["op@example.com"] = FakeOperatorAuth.Account("secret", operatorClaims())
-        val session = OperatorSession(stale)
+        val session = OperatorSession(stale, pairing)
 
         session.signIn("op@example.com", "secret")
 
@@ -177,6 +243,18 @@ class OperatorSessionTest {
 
         session.acknowledge()
         assertEquals(SessionState.SignedOut(), session.state.value)
+    }
+
+    @Test
+    fun `a wrong password keeps the identity of a box that is pairing`() = runTest {
+        auth.restore("anon", claims = emptyMap(), anonymous = true)
+        auth.accounts["op@example.com"] = FakeOperatorAuth.Account("secret", operatorClaims())
+
+        session.signIn("op@example.com", "wrong")
+
+        assertEquals(SessionState.SignedOut(LoginFailure.Known.WrongCredentials), session.state.value)
+        assertEquals(0, auth.signOuts)
+        assertEquals("uid-anon", auth.user?.uid)
     }
 
     @Test

@@ -68,7 +68,7 @@ pnpm grant-platform-admin --email you@example.com
 
 Against a real project, copy [`apps/web/.env.example`](apps/web/.env.example) to
 `apps/web/.env.local`, fill in the web config, and run `pnpm --filter @qms/web dev`. Enable
-**Google** and **Email/Password** sign-in in the Firebase console, and add the portal's domain to
+**Google** and **Email/Password** sign-in in the Firebase console (and **Anonymous**, which the Android apps' TV pairing uses), and add the portal's domain to
 **Authentication > Settings > Authorized domains**. Without the image's proxy (below), set
 `VITE_FIREBASE_AUTH_DOMAIN` to `<project>.firebaseapp.com` in `.env.local`.
 

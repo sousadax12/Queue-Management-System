@@ -24,6 +24,8 @@ val crashlyticsDebugCollection = providers.gradleProperty("crashlyticsCollection
 // Debug builds have no updater unless a test feed is given, e.g.
 // `-PtvUpdateFeedUrl=http://10.0.2.2:8765/releases.json` (README, "Try the self-updater on an emulator").
 val releasesFeedUrl = providers.gradleProperty("releasesFeedUrl").get()
+// The customer portal's address, in the pairing QR code (gradle.properties).
+val portalUrl = providers.gradleProperty("portalUrl").get()
 val debugUpdateFeedUrl = providers.gradleProperty("tvUpdateFeedUrl").orElse("").get()
 
 // Release signing and versioning, the same way as :operator (see its build file and docs/operator/DEPLOY.md). The TV
@@ -90,12 +92,14 @@ android {
         debug {
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$firebaseEmulatorHost\"")
             buildConfigField("String", "UPDATE_FEED_URL", "\"$debugUpdateFeedUrl\"")
+            buildConfigField("String", "PORTAL_URL", "\"$portalUrl\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = crashlyticsDebugCollection
         }
         release {
             // Release builds always use the real project.
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             buildConfigField("String", "UPDATE_FEED_URL", "\"$releasesFeedUrl\"")
+            buildConfigField("String", "PORTAL_URL", "\"$portalUrl\"")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
             // Unsigned without the release key (never the debug key).
             signingConfig = signingConfigs.findByName("release")
@@ -154,5 +158,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.hilt.android.testing)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
     kspTest(libs.hilt.compiler)
 }

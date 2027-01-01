@@ -16,8 +16,13 @@ sealed interface SessionState {
     /** Signed in, but the account can't operate anything. The account is already signed out. */
     data class NoAccess(val reason: NoAccessReason) : SessionState
 
-    /** Signed in with a usable [scope]. */
-    data class Ready(val scope: OperatorScope, val email: String?) : SessionState
+    /**
+     * Signed in with a usable [scope]: an account ([email]), or a box that a phone paired
+     * ([boxUid] is its anonymous identity, and the portal unpairs it).
+     */
+    data class Ready(val scope: OperatorScope, val email: String?, val boxUid: String? = null) : SessionState {
+        val paired: Boolean get() = boxUid != null
+    }
 
     /** Restoring a session failed (for example no network to refresh an expired token). */
     data class StartFailed(val message: String) : SessionState

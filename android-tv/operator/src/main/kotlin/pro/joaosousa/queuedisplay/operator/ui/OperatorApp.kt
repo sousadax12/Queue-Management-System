@@ -13,6 +13,7 @@ import pro.joaosousa.queuedisplay.operator.queues.QueuesUi
 import pro.joaosousa.queuedisplay.operator.session.SessionState
 import pro.joaosousa.queuedisplay.tv.domain.model.QueueDefaults
 import pro.joaosousa.queuedisplay.tv.domain.operator.QueueNumber
+import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
 
 /** What the signed-in screens can do. */
 interface QueueActions {
@@ -33,6 +34,9 @@ fun OperatorApp(
     onSignOut: () -> Unit,
     onAcknowledge: () -> Unit,
     onRetry: () -> Unit,
+    pairing: PairingState = PairingState.Starting,
+    portalUrl: String = "",
+    onRenewPairing: () -> Unit = {},
 ) {
     Surface(modifier = Modifier.fillMaxSize(), shape = RectangleShape) {
         when (state) {
@@ -50,6 +54,9 @@ fun OperatorApp(
                 noAccess = (state as? SessionState.NoAccess)?.reason,
                 onSubmit = onSignIn,
                 onDismissFailure = onAcknowledge,
+                pairing = pairing,
+                portalUrl = portalUrl,
+                onRenewPairing = onRenewPairing,
             )
             is SessionState.Ready -> when (queues.route) {
                 QueuesUi.Route.Loading -> CenteredSpinner()
@@ -57,7 +64,7 @@ fun OperatorApp(
                     queues = queues.queues,
                     onSelect = queueActions::select,
                     onRetry = queueActions::retry,
-                    onSignOut = onSignOut,
+                    onSignOut = onSignOut.takeUnless { state.paired },
                 )
                 QueuesUi.Route.Home -> HomeScreen(
                     queues = queues.queues,

@@ -24,6 +24,7 @@ import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.ORG_
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.SITE_A
 import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.SITE_B
 import pro.joaosousa.queuedisplay.operator.queues.QueuesUi.Route
+import pro.joaosousa.queuedisplay.operator.pairing.FakeOperatorPairing
 import pro.joaosousa.queuedisplay.operator.session.OperatorSession
 import pro.joaosousa.queuedisplay.tv.domain.operator.QueueNumber.Direction
 
@@ -32,7 +33,7 @@ class QueuesViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val auth = FakeOperatorAuth()
-    private val session = OperatorSession(auth)
+    private val session = OperatorSession(auth, FakeOperatorPairing())
     private val source = FakeQueueSource.fromFixtures()
     private val store = FakeSelectedQueueStore()
     private val chime = FakeChime()

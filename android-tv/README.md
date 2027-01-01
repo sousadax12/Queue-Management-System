@@ -15,10 +15,10 @@ See [Operator app](#operator-app) and [`docs/design/2026-11-21-native-operator-a
 
 | Module | What lives there |
 |---|---|
-| `:app` | `DisplayActivity`, the Hilt application and app-wide bindings. Later: boot receiver, kiosk, pairing and diagnostics UI. |
+| `:app` | `DisplayActivity`, the Hilt application and app-wide bindings. The unclaimed box's pairing screen. Later: boot receiver, kiosk and diagnostics UI. |
 | `:domain` | Pure Kotlin/JVM, no Android dependency: models, repository interfaces and logic (`ObserveDisplay`; later the scheduler, sync planner, chime detector, ...). |
-| `:data` | Firestore mappers and repositories (M2), the RSS headline feed for the ticker (`RssHeadlineRepository`) and the crash-report context (`CrashReporter`). Later: media cache and prefetch. |
-| `:ui` | Theme, templates, zones (`QueueTile` with its Font Awesome icon, `ClockZone`, `TickerZone`) and previews. Depends on `:domain`, never on `:data`. |
+| `:data` | Firestore mappers and repositories (M2), the RSS headline feed for the ticker (`RssHeadlineRepository`), the crash-report context (`CrashReporter`) and the pairing session (`PairingSession`). Later: media cache and prefetch. |
+| `:ui` | Theme, the pairing screen and its QR code (ZXing core, encode only), templates, zones (`QueueTile` with its Font Awesome icon, `ClockZone`, `TickerZone`) and previews. Depends on `:domain`, never on `:data`. |
 | `:operator` | The operator app: email/password sign-in, the claim-based session (`OperatorSession`) and its screens. Uses `:domain`, `:data` and `:ui`. |
 | `:update` | The self-updater both apps share: the release feed, the download and its SHA-256 check, the hand-over to `PackageInstaller`, and the receiver that reopens an app after its update. Its manifest adds the install permissions to both apps. |
 
@@ -89,17 +89,14 @@ You need Node 24+, pnpm and `firebase-tools`. All `pnpm` commands below run from
 
    On a real box, run `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:9099 tcp:9099` and build with `-PfirebaseEmulatorHost=127.0.0.1`.
 
-4. The box signs in anonymously, creates its `devices/{uid}` doc and shows **Not claimed yet** with its device id. Under the rules it can read nothing else until it's claimed. Claim it the way the portal will, with a pairing code for that uid:
-
-   ```bash
-   pnpm seed pairing-code --uid <device id>
-   ```
+4. The box signs in anonymously, creates its `devices/{uid}` doc and shows the **pairing screen**: a QR code of `<portalUrl>/pair/<CODE>` beside the code, split 3+3, and where to type it. Under the rules it can read nothing else until it's claimed. The address in the QR code is the `portalUrl` Gradle property ([`gradle.properties`](gradle.properties)); on an emulator pass `-PportalUrl=http://localhost:5173` (plain http is accepted only for localhost) and run `adb reverse tcp:5173 tcp:5173`. Claim it from the portal or its server (`POST /api/pair`) with the code on the screen, or the way the seed script does:
 
    ```bash
    pnpm seed claim <CODE> site_porto_3fKq scr_lobby_left_Q2mz
    ```
 
-   Within a second or two the screen lists the site's queues with their numbers, plus the site, screen, template and playlist it resolved.
+   The code rotates every 14 minutes. After 2 hours unpaired the box stops writing codes and shows **Press OK for a new pairing code**.
+   Within a second or two of being claimed the screen lists the site's queues with their numbers, plus the site, screen, template and playlist it resolved.
 
 5. Change a number and watch it update. The Flutter operator does this in real use. Against the emulator, an `owner` token skips the rules:
 
@@ -238,7 +235,7 @@ Because the Flutter builds were signed with throwaway debug keys, the first inst
 Signed releases are published by [`operator-release.yml`](../.github/workflows/operator-release.yml), on every merge to `main` that changes `android-tv/` and on `operator-v*` tags, together with the TV display app's APK; the release key, the per-box cutover and the rollback are in [`docs/operator/DEPLOY.md`](../docs/operator/DEPLOY.md).
 
 Operators sign in with an email/password account whose ID token has `email_verified: true` and the claims `{role, org, sites}` (`firestore.rules`).
-There is no anonymous sign-in: a restored anonymous session is signed out.
+The login screen also offers **pairing**: a QR code and code beside the form, as on the display app. A box a phone pairs reads its org and site from its `devices/{uid}` doc (the server marks it `operatorBox`), shows setup and home as for an operator of that site, and has no sign-out: removing the TV in the portal returns it to the login screen. Any other anonymous session is no login.
 An account without a usable role, org or sites, or with an unverified email, sees **No operator access** and is signed out.
 After sign-in, **setup** lists the queues of the account's scope (`orgId ==` the claim org, `siteId in` the claimed sites, as Flutter's `queuesQuery`) in a row of tiles: D-pad left/right moves the green highlight, select picks.
 **Home** is Flutter's layout at flex 1:3: the live queue column (each tile with its Font Awesome icon), and a black display area with the `HH:mm` clock top right and the RTP news ticker along the bottom (`https://www.rtp.pt/noticias/rss`, refreshed every 15 minutes, last good list kept, hidden until a fetch succeeds). The video slot (`HomeVideoSlot`) is empty until O5. D-pad right is +1 and left is −1 on the selected queue, wrapping 99 → 0 and 0 → 99, from the last known value; each press plays the chime at the queue's `soundVolume`.

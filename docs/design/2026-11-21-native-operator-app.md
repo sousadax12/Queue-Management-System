@@ -111,7 +111,7 @@ comment on the PR. This design answers each point:
 
 | PR #20 | This design |
 |---|---|
-| Signed in **anonymously** at start-up and read `sites` before login (D8), and kept a "Continuar sem conta" path. | **No anonymous auth anywhere.** Start-up mirrors F1: an anonymous session is signed out. Nothing touches Firestore before an email/password sign-in with a valid scope. |
+| Signed in **anonymously** at start-up and read `sites` before login (D8), and kept a "Continuar sem conta" path. | **No anonymous login.** Start-up mirrors F1: an anonymous session is no login. Since TV pairing (see "Pairing" below) the login form also signs in anonymously, but only as the box's own identity for `devices` and `pairingCodes`; it reads no queues until a phone pairs the box. |
 | A **site/screen picker before login** over an unscoped `sites` list (denied for everyone but platform admins). | **No site picker.** Sites come from the claims. Setup picks a **queue**, as Flutter does, from the claims-scoped query. Screens are a TV concept and stay out of the operator app. |
 | Queue query filtered by site only. | The query is built by a port of `OperatorScope` (F2): `orgId ==` **and** `siteId in`, unit-tested on the same cases as `test/operator_scope_test.dart`, and mirrored by a rules-test. |
 | Ignored the `org` claim and `email_verified`, did not force-refresh the token, and let a role-less account reach Home. | `OperatorScope.fromClaims` requires the org; the session checks `email_verified` (closing F4); the token is force-refreshed after sign-in; no scope → "No operator access" and sign out. |
@@ -272,7 +272,7 @@ upgrade path open.
 
 - **Session.** `OperatorSession` exposes `StateFlow<SessionState>`: `Starting`, `SignedOut`,
   `SigningIn`, `NoAccess(reason)` (no role, missing org/sites, **email not verified**),
-  `Ready(scope, email)`. It mirrors F1/F3 exactly: an anonymous user is signed out, the token
+  `Ready(scope, email)`. It mirrors F1/F3, except that an anonymous user is the box's pairing identity (see "Pairing"): signed out unless a phone paired it. The token
   is force-refreshed after sign-in, and a scope comes only from `OperatorScope.fromClaims`.
 - **Queues.** `OperatorQueueRepository.observe(scope): Flow<QueueResult>` builds the query
   from the scope (`orgId ==`, `siteId in` the first 30 sites; no filter for `platformAdmin`, as
@@ -401,3 +401,7 @@ marks a default the orchestrator chose, which the owner can override at any time
   site), Q7 (render the icon), Q8 (keep YouTube, muted), Q9 (remember the queue; boot start
   deferred), Q10 (unchanged), Q11 (retire Flutter in a separate PR after the pilot), Q12 (RTP
   hard-coded).
+
+## Pairing
+
+The login screen also offers pairing, as the TV display app does (TV design, "Auth and rules: what pairing needs"). While the form is on screen the box signs in anonymously, creates `devices/{uid}` with `info.app: operator`, and shows a QR code and a code from `pairingCodes`. When a customer pairs it from the portal, media-api sets its org and site and marks it `operatorBox`. The session then is `Ready` as an operator of that site (`SessionState.Ready.boxUid`), reading its scope from its device doc instead of claims, and has no sign-out: removing the TV in the portal returns the box to the login form. Email and password sign-in is unchanged. The anonymous identity shares the app's `FirebaseAuth`, so an email sign-in replaces it and the next logout starts a new one.
