@@ -6,10 +6,14 @@ import {
   getDoc,
   onSnapshot,
   query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useDb } from './context';
+import { screenDoc, tvScreenId } from './layouts';
 
 export interface TvRow {
   uid: string;
@@ -17,6 +21,12 @@ export interface TvRow {
   online: boolean;
   /** Epoch millis; null when the box has not reported yet. */
   lastSeenMs: number | null;
+  /** Operator TVs show one queue and have no layout; a box that reports no app is a display. */
+  app: 'display' | 'operator';
+  /** Null until the box has reported its version. */
+  appVersionCode: number | null;
+  siteId: string | null;
+  screenId: string | null;
 }
 
 /** A box reports every `heartbeatSec` (default 600) and counts as offline after 2.5 missed beats. */
@@ -29,8 +39,14 @@ export function toTvRow(uid: string, data: Record<string, unknown>, nowMs: numbe
   const heartbeat = (data.info as { heartbeatSec?: unknown } | undefined)?.heartbeatSec;
   const beatSec =
     typeof heartbeat === 'number' && heartbeat > 0 ? heartbeat : DEFAULT_HEARTBEAT_SEC;
+  const info = data.info as { app?: unknown; appVersionCode?: unknown } | undefined;
+  const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
   return {
     uid,
+    app: info?.app === 'operator' ? 'operator' : 'display',
+    appVersionCode: typeof info?.appVersionCode === 'number' ? info.appVersionCode : null,
+    siteId: str(data.siteId),
+    screenId: str(data.screenId),
     name: typeof data.name === 'string' && data.name !== '' ? data.name : 'TV',
     online: lastSeenMs !== null && nowMs - lastSeenMs <= OFFLINE_AFTER_BEATS * beatSec * 1000,
     lastSeenMs,
@@ -92,4 +108,70 @@ export async function readAccountName(db: Firestore, orgId: string): Promise<str
   const snap = await getDoc(doc(db, 'orgs', orgId));
   const name: unknown = snap.get('name');
   return typeof name === 'string' ? name : null;
+}
+
+/** What a screen says about its layout: its template and spotlight queue. */
+export interface ScreenLayout {
+  template: string;
+  featuredQueueId: string | null;
+}
+
+export type ScreenLayouts = Map<string, ScreenLayout>;
+
+/**
+ * The screens of a site by id, live; empty until the first read. The rules read `orgId` from each
+ * screen, so the query must filter on it to be allowed.
+ */
+export function useScreens(orgId: string, siteId: string | null): ScreenLayouts {
+  const db = useDb();
+  const [screens, setScreens] = useState<{ siteId: string; map: ScreenLayouts } | null>(null);
+  useEffect(() => {
+    if (siteId === null) return;
+    return onSnapshot(
+      query(collection(db, 'sites', siteId, 'screens'), where('orgId', '==', orgId)),
+      (snap) => {
+        const map: ScreenLayouts = new Map();
+        for (const d of snap.docs) {
+          const featured: unknown = d.get('zones.queues.featuredQueueId');
+          map.set(d.id, {
+            template: String(d.get('template') ?? ''),
+            featuredQueueId: typeof featured === 'string' ? featured : null,
+          });
+        }
+        setScreens({ siteId, map });
+      },
+      () => {
+        setScreens(null);
+      },
+    );
+  }, [db, orgId, siteId]);
+  return screens?.siteId === siteId ? screens.map : new Map<string, ScreenLayout>();
+}
+
+/**
+ * Writes the TV's own screen, then points the device at it: the rules need the screen to exist
+ * before `screenId` can name it.
+ */
+export async function saveTvLayout(
+  db: Firestore,
+  who: { orgId: string; uid: string },
+  tv: { uid: string; name: string; siteId: string },
+  choice: { template: Parameters<typeof screenDoc>[0]['template']; featuredQueueId: string | null },
+): Promise<void> {
+  const screenId = tvScreenId(tv.uid);
+  await setDoc(
+    doc(db, 'sites', tv.siteId, 'screens', screenId),
+    screenDoc({
+      orgId: who.orgId,
+      tvName: tv.name,
+      template: choice.template,
+      featuredQueueId: choice.featuredQueueId,
+      uid: who.uid,
+    }),
+  );
+  await updateDoc(doc(db, 'devices', tv.uid), {
+    screenId,
+    updatedAt: serverTimestamp(),
+    updatedBy: who.uid,
+  });
 }

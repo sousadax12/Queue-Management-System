@@ -17,6 +17,10 @@ describe('toTvRow', () => {
       name: 'Lobby TV',
       online: true,
       lastSeenMs: NOW - 1499_000,
+      app: 'display',
+      appVersionCode: null,
+      siteId: null,
+      screenId: null,
     });
   });
 
@@ -35,7 +39,27 @@ describe('toTvRow', () => {
       name: 'TV',
       online: false,
       lastSeenMs: null,
+      app: 'display',
+      appVersionCode: null,
+      siteId: null,
+      screenId: null,
     });
+  });
+
+  // Source: task goal, a layout only for display TVs (info.app display or absent) of a known version.
+  it('reads the app, its version, the site and the screen the box reports', () => {
+    const data = {
+      info: { app: 'operator', appVersionCode: 1013 },
+      siteId: 'site1',
+      screenId: 'scr_tv1',
+    };
+    expect(toTvRow('tv1', data, NOW)).toMatchObject({
+      app: 'operator',
+      appVersionCode: 1013,
+      siteId: 'site1',
+      screenId: 'scr_tv1',
+    });
+    expect(toTvRow('tv2', { info: { app: 'display' } }, NOW).app).toBe('display');
   });
 });
 

@@ -1,0 +1,141 @@
+import type { TemplateId } from '@qms/contract';
+import {
+  Alert,
+  Button,
+  Group,
+  Modal,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  UnstyledButton,
+} from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { useState } from 'react';
+import { useAuth } from '../auth/context';
+import { useDb } from '../data/context';
+import { type Layout, layoutOf, layoutsFor, spotlightOf } from '../data/layouts';
+import type { QueueRow } from '../data/queues';
+import { type ScreenLayout, type TvRow, saveTvLayout } from '../data/tvs';
+import { LayoutPreview } from './LayoutPreview';
+
+export const OLDER_APP_NOTE = 'Shows new layouts after it updates itself, within six hours';
+
+/** A TV's layout: the layouts its app draws, each sketched with the account's queues. */
+export function LayoutModal({
+  tv,
+  orgId,
+  current,
+  queues,
+  onClose,
+}: {
+  tv: TvRow;
+  orgId: string;
+  current: ScreenLayout | undefined;
+  queues: readonly QueueRow[];
+  onClose: () => void;
+}) {
+  const db = useDb();
+  const { state } = useAuth();
+  const phone = useMediaQuery('(max-width: 48em)');
+  const offered = layoutsFor(tv.appVersionCode);
+  const [template, setTemplate] = useState<TemplateId>(
+    offered.find((l) => l.id === current?.template)?.id ?? offered[0]?.id ?? 'queues_only',
+  );
+  const [featuredId, setFeaturedId] = useState<string | null>(current?.featuredQueueId ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const spotlight = spotlightOf(queues, featuredId);
+  const layout = layoutOf(template);
+  const uid = state.status === 'signedIn' ? state.user.uid : null;
+
+  const save = async () => {
+    if (uid === null || tv.siteId === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await saveTvLayout(
+        db,
+        { orgId, uid },
+        { uid: tv.uid, name: tv.name, siteId: tv.siteId },
+        { template, featuredQueueId: layout.featured ? (spotlight?.id ?? null) : null },
+      );
+      onClose();
+    } catch {
+      setError('Could not save the layout. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal opened onClose={onClose} title={`Layout of ${tv.name}`} fullScreen={phone} size="lg">
+      <Stack>
+        {offered.length === 0 ? (
+          <Text size="sm">{OLDER_APP_NOTE}.</Text>
+        ) : (
+          <>
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+              {offered.map((l: Layout) => (
+                <UnstyledButton
+                  key={l.id}
+                  aria-label={l.label}
+                  aria-pressed={template === l.id}
+                  onClick={() => {
+                    setTemplate(l.id);
+                  }}
+                  style={{
+                    padding: 8,
+                    borderRadius: 8,
+                    border: `2px solid ${template === l.id ? '#2D5B9F' : '#dee2e6'}`,
+                  }}
+                >
+                  <LayoutPreview template={l.id} queues={queues} spotlight={spotlight} />
+                  <Text fw={600} mt={4}>
+                    {l.label}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {l.blurb}
+                  </Text>
+                </UnstyledButton>
+              ))}
+            </SimpleGrid>
+            {layout.featured && (
+              <Select
+                label="Spotlight queue"
+                allowDeselect={false}
+                data={queues.map((q) => ({ value: q.id, label: q.name }))}
+                value={spotlight?.id ?? null}
+                onChange={setFeaturedId}
+                comboboxProps={{ withinPortal: true }}
+              />
+            )}
+            {offered.length < 5 && (
+              <Text size="xs" c="dimmed">
+                {OLDER_APP_NOTE}.
+              </Text>
+            )}
+          </>
+        )}
+        {error && (
+          <Alert color="red" variant="light">
+            {error}
+          </Alert>
+        )}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            loading={busy}
+            disabled={offered.length === 0 || queues.length === 0}
+            onClick={() => void save()}
+          >
+            Save
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

@@ -5,7 +5,15 @@
  */
 import { expect, test } from '@playwright/test';
 import { SEEDED_SCAN_CODE } from '../playwright.config';
-import { claimsOf, deviceOrg, seedBox, signInWithGoogle } from './support';
+import {
+  claimsOf,
+  deviceData,
+  deviceOrg,
+  screenOf,
+  seedBox,
+  signInWithGoogle,
+  starterSiteOf,
+} from './support';
 
 test('first Google sign-in sets up an account and lands on Your TVs', async ({ page }) => {
   await page.goto('/');
@@ -109,4 +117,48 @@ test('Remove sends a TV back to its pairing screen', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByTestId('tv-row')).toHaveCount(0);
   expect(await deviceOrg(box.uid)).toBeNull();
+});
+
+// Source: QUMS-35 piece 3, a TV's Layout button writes its own screen and points the device at it.
+test('Featured beside with a queue for a TV writes its own screen and points the TV at it', async ({
+  page,
+}) => {
+  const box = await seedBox(undefined, 1013);
+  await page.goto('/pair/' + box.code);
+  const email = await signInWithGoogle(page);
+  const siteId = await starterSiteOf(email);
+  await page.getByRole('button', { name: 'Add this TV' }).click();
+  await expect(page.getByRole('heading', { name: 'TV added' })).toBeVisible();
+
+  await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
+  await page.getByRole('button', { name: 'Add a queue' }).click();
+  await page.getByLabel('Name').fill('Pharmacy');
+  await page.getByRole('button', { name: 'Add queue' }).click();
+  await expect(page.getByTestId('queue-row')).toHaveCount(2);
+
+  await page.locator('nav').getByRole('link', { name: 'Your TVs' }).click();
+  const row = page.getByTestId('tv-row');
+  await expect(row.getByTestId('tv-layout')).toHaveText('Layout: Grid');
+  await row.getByRole('button', { name: /^Layout of/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Featured beside' }).click();
+  await dialog.getByLabel('Spotlight queue').click();
+  await page.getByRole('option', { name: 'Queue 1' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row.getByTestId('tv-layout')).toHaveText('Layout: Featured beside');
+
+  const device = await deviceData(box.uid);
+  expect(device.screenId).toBe(`scr_${box.uid}`);
+  const screen = await screenOf(siteId, `scr_${box.uid}`);
+  expect(screen).toMatchObject({
+    template: 'featured_side',
+    zones: { queues: { chime: true, featuredQueueId: expect.any(String) } },
+  });
+
+  // Remove deletes the TV's own screen with it.
+  await row.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByTestId('tv-row')).toHaveCount(0);
+  expect(await screenOf(siteId, `scr_${box.uid}`)).toEqual({});
 });

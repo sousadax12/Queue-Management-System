@@ -14,13 +14,20 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/context';
-import { type TvRow, lastSeenText, useTvs } from '../data/tvs';
+import { layoutOf } from '../data/layouts';
+import { useQueues, useStarterSite } from '../data/queues';
+import { type TvRow, lastSeenText, useScreens, useTvs } from '../data/tvs';
+import { LayoutModal } from './LayoutModal';
 
 /** The account's TVs: name, online state, last seen, Remove, and the way to add one. */
 export function TvsPage({ orgId }: { orgId: string }) {
   const tvs = useTvs(orgId);
   const { api } = useAuth();
+  const queues = useQueues(orgId);
+  const site = useStarterSite(orgId);
+  const screens = useScreens(orgId, site.status === 'ready' ? site.siteId : null);
   const [removing, setRemoving] = useState<TvRow | null>(null);
+  const [laying, setLaying] = useState<TvRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,20 +80,52 @@ export function TvsPage({ orgId }: { orgId: string }) {
                 <Text size="sm" c="dimmed">
                   {lastSeenText(tv.lastSeenMs, tvs.nowMs)}
                 </Text>
+                {tv.app === 'display' && (
+                  <Text size="sm" data-testid="tv-layout">
+                    Layout: {layoutOf(screens.get(tv.screenId ?? '')?.template).label}
+                  </Text>
+                )}
               </div>
-              <Button
-                variant="default"
-                size="xs"
-                onClick={() => {
-                  setError(null);
-                  setRemoving(tv);
-                }}
-              >
-                Remove
-              </Button>
+              <Group gap="xs" wrap="nowrap">
+                {tv.app === 'display' && tv.siteId !== null && (
+                  <Button
+                    variant="default"
+                    size="xs"
+                    disabled={queues.status !== 'ready'}
+                    aria-label={`Layout of ${tv.name}`}
+                    onClick={() => {
+                      setLaying(tv);
+                    }}
+                  >
+                    Layout
+                  </Button>
+                )}
+                <Button
+                  variant="default"
+                  size="xs"
+                  onClick={() => {
+                    setError(null);
+                    setRemoving(tv);
+                  }}
+                >
+                  Remove
+                </Button>
+              </Group>
             </Group>
           </Paper>
         ))}
+      {laying && queues.status === 'ready' && (
+        <LayoutModal
+          key={laying.uid}
+          tv={laying}
+          orgId={orgId}
+          current={screens.get(laying.screenId ?? '')}
+          queues={queues.rows}
+          onClose={() => {
+            setLaying(null);
+          }}
+        />
+      )}
       <Modal
         opened={removing !== null}
         onClose={() => {
