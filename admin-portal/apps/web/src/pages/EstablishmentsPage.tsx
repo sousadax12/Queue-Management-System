@@ -81,7 +81,7 @@ function Establishments({ orgId }: { orgId: string }) {
 
   return (
     <Stack maw={720}>
-      <Group justify="space-between" wrap="nowrap">
+      <Group justify="space-between">
         <Title order={2}>Establishments</Title>
         <Button
           onClick={() => {

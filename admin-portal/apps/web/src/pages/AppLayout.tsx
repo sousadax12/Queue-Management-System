@@ -16,18 +16,37 @@ export function AppLayout() {
   const email = auth.state.status === 'signedIn' ? auth.state.user.email : null;
   const customer = managesTvs(claims);
 
-  const links = (
+  // The phone bar fits five labels on one line only with a smaller font and tighter padding.
+  const bar = {
+    root: { padding: '0 4px', justifyContent: 'center' },
+    label: { fontSize: 12, whiteSpace: 'nowrap' },
+  } as const;
+  const links = (compact: boolean) => (
     <>
       <NavLink
+        styles={compact ? bar : undefined}
         component={Link}
         to="/"
         label={customer ? 'Your TVs' : 'Dashboard'}
         activeOptions={{ exact: true }}
       />
-      {customer && <NavLink component={Link} to="/queues" label="Queues" />}
-      {customer && <NavLink component={Link} to="/pair" label="Add a TV" />}
-      {isAdmin(claims) && <NavLink component={Link} to="/establishments" label="Establishments" />}
-      {isAdmin(claims) && <NavLink component={Link} to="/people" label="People" />}
+      {customer && (
+        <NavLink styles={compact ? bar : undefined} component={Link} to="/queues" label="Queues" />
+      )}
+      {customer && (
+        <NavLink styles={compact ? bar : undefined} component={Link} to="/pair" label="Add a TV" />
+      )}
+      {isAdmin(claims) && (
+        <NavLink
+          styles={compact ? bar : undefined}
+          component={Link}
+          to="/establishments"
+          label="Establishments"
+        />
+      )}
+      {isAdmin(claims) && (
+        <NavLink styles={compact ? bar : undefined} component={Link} to="/people" label="People" />
+      )}
     </>
   );
 
@@ -56,13 +75,13 @@ export function AppLayout() {
           </Group>
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="sm">{links}</AppShell.Navbar>
+      <AppShell.Navbar p="sm">{links(false)}</AppShell.Navbar>
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>
       <AppShell.Footer hiddenFrom="sm" pb="env(safe-area-inset-bottom)">
         <Group h={56} grow gap={0} wrap="nowrap">
-          {links}
+          {links(true)}
         </Group>
       </AppShell.Footer>
     </AppShell>
