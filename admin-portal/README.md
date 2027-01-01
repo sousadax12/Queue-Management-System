@@ -63,7 +63,7 @@ deletes the queues your TVs show. **Add a TV** opens the camera, or lets you typ
 code a TV shows. Admins and managers of the establishment get these three; admins also get **People**,
 where they invite an email as Admin or Manager (copy or share the `/invite/{id}` link), change roles,
 remove people and box sign-ins, and cancel invitations. The name in the header opens a menu to switch
-to another account you belong to, rename the establishment (admins) or leave it. Operator accounts keep the email form on the sign-in page. Grant a
+to another account you belong to, rename the establishment (admins) or leave it. Operator accounts, platform admins and people who set a password on an invitation link use the email form on the sign-in page. Grant a
 staff role from another terminal:
 
 ```bash
