@@ -160,6 +160,24 @@ export async function setQueueNumber(siteId: string, name: string, number: numbe
   await queue.ref.update({ number });
 }
 
+/** A link kept from before the portal's form, which the form would refuse (an admin write stands in). */
+export async function setQueueVideo(siteId: string, name: string, videoURL: string): Promise<void> {
+  const id = await queueIdOf(siteId, name);
+  await admin.db.doc(`queues/${id}`).update({ videoURL });
+}
+
+/** The id of a queue of `siteId` by name. */
+export async function queueIdOf(siteId: string, name: string): Promise<string> {
+  const snap = await admin.db
+    .collection('queues')
+    .where('siteId', '==', siteId)
+    .where('name', '==', name)
+    .get();
+  const [queue] = snap.docs;
+  if (!queue) throw new Error(`no queue ${name}`);
+  return queue.id;
+}
+
 /** A screen doc of a site, as the TV reads it. */
 export async function screenOf(siteId: string, screenId: string): Promise<Record<string, unknown>> {
   const snap = await admin.db.doc(`sites/${siteId}/screens/${screenId}`).get();

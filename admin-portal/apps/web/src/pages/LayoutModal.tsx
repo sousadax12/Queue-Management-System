@@ -1,6 +1,7 @@
 import type { TemplateId } from '@qms/contract';
 import {
   Alert,
+  Anchor,
   Button,
   Group,
   Modal,
@@ -117,18 +118,23 @@ export function LayoutModal({
             )}
             {layout.video && spotlight && (
               <Text size="sm" data-testid="layout-video-note">
-                {playable ? (
+                {video?.ok === false ? (
                   <>
-                    {spotlight.name}&apos;s video plays: {VIDEO_LABELS[playable]}.
+                    {spotlight.name}&apos;s saved link does not play on TVs. {video.reason}
+                  </>
+                ) : playable ? (
+                  <>
+                    {spotlight.name}&apos;s video plays: {VIDEO_LABELS[playable].replace(/\.$/, '')}
+                    .
                   </>
                 ) : (
                   <>
                     {spotlight.name} has no video link, so its number shows large in the video area.
                   </>
                 )}{' '}
-                <Link to="/queues" onClick={onClose}>
-                  {playable ? 'Change it on Queues' : 'Set it on Queues'}
-                </Link>
+                <Anchor component={Link} to="/queues" onClick={onClose}>
+                  {playable || video?.ok === false ? 'Change it on Queues' : 'Set it on Queues'}
+                </Anchor>
               </Text>
             )}
             {offered.length < LAYOUTS.length && (
