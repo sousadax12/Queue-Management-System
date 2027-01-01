@@ -123,7 +123,7 @@ export function LandingPage({
               </Button>
             </Group>
           </Stack>
-          <Paper radius="lg" p="md" bg="dark.8" aria-hidden>
+          <Paper radius="lg" p="md" bg="dark.8" aria-hidden style={{ alignSelf: 'center' }}>
             <Stack gap="sm">
               {TILES.map((tile) => (
                 <Group
