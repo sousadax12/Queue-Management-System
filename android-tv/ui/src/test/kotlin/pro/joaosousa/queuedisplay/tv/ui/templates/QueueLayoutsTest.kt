@@ -204,8 +204,7 @@ class QueueLayoutsTest {
         composeRule.onNode(hasText(number.toString()) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))),
     )
 
-    // Owner's ask: a name never splits inside a word in a small grid tile; a word too long for the
-    // tile at the smallest size ends in an ellipsis instead.
+    // A one-word name stays on one line in a small grid tile, at its smallest size.
     @Test
     fun `a word too long for a small grid tile ends in an ellipsis instead of splitting`() {
         val long = SampleQueues.numbered(1).single().copy(name = "Anatomopatologicamente")
@@ -215,11 +214,12 @@ class QueueLayoutsTest {
         composeRule.onRoot().captureRoboImage("src/test/screenshots/queues_only_30_queues_long_word_1920x1080.png")
     }
 
-    // Review finding: tiles on screen before queues were added kept the name size of their earlier, larger cell.
+    // Tiles composed for a 2-queue grid take the smaller size of a 30-queue grid.
     @Test
     fun `tiles already on screen resize their names and keep their numbers whole when the site grows from 2 to 30 queues`() {
         fun queues(count: Int) = SampleQueues.numbered(count).mapIndexed { i, q -> if (i < 2) q.copy(number = 99 - 22 * i) else q }
         show(TemplateId.QUEUES_ONLY, queues(2), qualifiers = tv1080p)
+        composeRule.waitForIdle()
         show(TemplateId.QUEUES_ONLY, queues(30), qualifiers = tv1080p)
         fun nameSize(n: Int) = layoutOf(composeRule.onNodeWithText(name(n))).layoutInput.style.fontSize
         assertEquals(nameSize(3), nameSize(1))
