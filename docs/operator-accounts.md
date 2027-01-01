@@ -63,7 +63,7 @@ FIREBASE_SERVICE_ACCOUNT="$(cat ~/keys/sa.json)" \
 ```
 
 It creates the user if it doesn't exist, sets `emailVerified: true`, sets the claims, and writes
-the `users/{uid}` mirror the portal reads. By default it generates a 24-character password and
+the `users/{uid}` mirror the portal reads and the account's membership (`members/{orgId}_{uid}`), so the person shows in the account's people. By default it generates a 24-character password and
 prints it **once**: pass it to whoever sets up the boxes over a private channel. To choose the
 password yourself, add `--prompt-password` (it asks twice without echoing; when stdin is not a
 terminal it reads the first line).
@@ -118,8 +118,8 @@ pnpm grant-org-admin --email owner@example.com --org <orgId> --site <siteId> --p
 pnpm grant-org-admin --email owner@example.com --org <orgId> --site <siteId> --project <id>
 ```
 
-It sets the claims `{role: orgAdmin, org, sites: []}` (other claims kept) and the `users/{uid}`
-mirror; sets the org's `starterSiteId` to the site when the org has none (an org whose starter site is another site is refused, since pairing would never use `--site`); and, when the site has
+It sets the claims `{role: orgAdmin, org, sites: []}` (other claims kept), the `users/{uid}`
+mirror and the membership (`members/{orgId}_{uid}`); sets the org's `starterSiteId` to the site when the org has none (an org whose starter site is another site is refused, since pairing would never use `--site`); and, when the site has
 no `defaultScreenId`, creates a `queues_only` screen like the sign-up starter screen and points
 the site at it. It changes `maxDevices` only when you pass `--max-devices <n>` (an org without one has no limit),
 and it never touches queues or other accounts. Like `grant-operator`, it marks the account's

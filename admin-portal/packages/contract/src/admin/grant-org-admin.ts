@@ -9,6 +9,7 @@ import { screenSchema } from '../schemas/screens.js';
 import { siteSchema } from '../schemas/sites.js';
 import { type CustomClaims, userSchema } from '../schemas/users.js';
 import { fromFirestore, toFirestore } from './codec.js';
+import { writeMembership } from './membership.js';
 import { GrantError } from './grant.js';
 
 export interface GrantOrgAdminInput {
@@ -175,6 +176,7 @@ export async function grantOrgAdmin(
   if (!existing.emailVerified) steps.push(`mark the email of ${email} as verified`);
   steps.push(`set claims of ${email} to orgAdmin of ${org}`);
   steps.push(`write the users/${existing.uid} mirror`);
+  steps.push(`write the membership of ${email} in ${org}`);
 
   const result = {
     uid: existing.uid,
@@ -221,6 +223,16 @@ export async function grantOrgAdmin(
     done.push(`set claims of ${email}`);
     await db.doc(paths.user(existing.uid)).set(toFirestore(user) as Record<string, unknown>);
     done.push(`wrote the users/${existing.uid} mirror`);
+    await writeMembership(db, {
+      orgId: org,
+      uid: existing.uid,
+      email,
+      displayName: existing.displayName ?? null,
+      role: 'orgAdmin',
+      sites: [],
+      by: input.by,
+    });
+    done.push(`wrote the membership of ${email}`);
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     throw new GrantError(

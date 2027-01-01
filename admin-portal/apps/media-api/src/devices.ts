@@ -5,13 +5,13 @@ import type { Deps } from './deps.js';
 import { ApiError } from './errors.js';
 
 /**
- * Sends a box of the caller's org back to its pairing screen: the same unassigned state the
+ * Sends a box of the caller's org (for a manager, of their sites) back to its pairing screen: the same unassigned state the
  * rules let org admins write. A box of another org looks the same as a box that does not exist.
  * The box's own screen (`scr_<uid>`, written by the portal's Layout button) goes with it.
  */
 export async function unpairDevice(
   { db }: Deps,
-  input: { uid: string; orgId: string; by: string },
+  input: { uid: string; orgId: string; by: string; sites?: string[] | null },
 ): Promise<void> {
   const ref = db.doc(paths.device(input.uid));
   await db.runTransaction(async (t) => {
@@ -20,6 +20,10 @@ export async function unpairDevice(
       throw new ApiError(404, 'device_not_found', 'No such TV in your account');
     }
     const siteId: unknown = snap.get('siteId');
+    // A manager sends back only the boxes of their own sites.
+    if (input.sites && !(typeof siteId === 'string' && input.sites.includes(siteId))) {
+      throw new ApiError(403, 'not_site_manager', 'You do not manage the site of that TV');
+    }
     if (typeof siteId === 'string' && siteId !== '') {
       t.delete(db.doc(paths.screen(siteId, `scr_${input.uid}`)));
     }

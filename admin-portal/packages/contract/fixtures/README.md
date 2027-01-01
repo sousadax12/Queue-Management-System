@@ -28,6 +28,8 @@ One file per collection, plus the legacy queues:
 | `devices.json`       | `devices/{uid}`               | Claimed with a screen, claimed on the default screen, unclaimed.  |
 | `pairingCodes.json`  | `pairingCodes/{code}`         | The unclaimed box's code, `K7M3QX`.                               |
 | `users.json`         | `users/{uid}`                 | Portal-only. Platform admin, two org admins, one operator.        |
+| `members.json`       | `members/{orgId}_{uid}`       | Written by media-api. An admin and an operator.                   |
+| `invites.json`       | `invites/{id}`                | Written by media-api. A pending manager invite.                   |
 
 Each file is a JSON object keyed by the **full document path**:
 

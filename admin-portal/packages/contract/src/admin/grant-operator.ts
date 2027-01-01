@@ -7,6 +7,7 @@ import { SERVER_TIMESTAMP } from '../encoding.js';
 import { docIdSchema } from '../schemas/common.js';
 import { type CustomClaims, type UserDoc, userSchema } from '../schemas/users.js';
 import { toFirestore } from './codec.js';
+import { writeMembership } from './membership.js';
 import { GrantError } from './grant.js';
 
 /** The roles `grant-operator` hands out: both act on the queues of some sites of one org. */
@@ -100,7 +101,7 @@ async function checkScope(db: Firestore, org: string, sites: readonly string[]):
 /**
  * Create (or update) an operator or manager account that `firestore.rules` v1 accepts: an
  * email/password user with `emailVerified: true` and the custom claims
- * `{role, org, sites}`, mirrored into `users/{uid}`.
+ * `{role, org, sites}`, mirrored into `users/{uid}` and written as a membership (`members/{orgId}_{uid}`).
  *
  * Refuses an unknown org, a site that doesn't exist or belongs to another org, an empty site
  * list, and an existing account that is an admin or belongs to another org. For an existing
@@ -204,5 +205,6 @@ export async function grantOperator(
   // re-running the script.
   await auth.setCustomUserClaims(uid, { ...previous, ...claims });
   await db.doc(paths.user(uid)).set(toFirestore(user) as Record<string, unknown>);
+  await writeMembership(db, { orgId: org, uid, email, displayName, role, sites, by: input.by });
   return { ...result, uid, generatedPassword };
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { userSchema } from '../../src/index.js';
+import { memberSchema, userSchema } from '../../src/index.js';
 import {
   GrantError,
   fromFirestore,
@@ -114,6 +114,20 @@ describe('grant-operator (emulator)', () => {
     // Idempotent.
     const again = await grant({ sites: [SITE_A2] });
     expect(again.previousRole).toBe('operator');
+  });
+
+  // Source: QUMS-48 part people-server, claims describe a membership, so a granted account has one.
+  it('writes the membership, and changes its role and sites when granted again', async () => {
+    const r = await grant({ email: 'Porto@Example.com' });
+    const path = `members/${ORG_A}_${r.uid}`;
+    expect(memberSchema.parse(fromFirestore((await db.doc(path).get()).data()))).toMatchObject({
+      email: 'porto@example.com',
+      role: 'operator',
+      sites: [SITE_A],
+      addedBy: 'test',
+    });
+    await grant({ role: 'manager' });
+    expect((await db.doc(path).get()).data()).toMatchObject({ role: 'manager', addedBy: 'test' });
   });
 
   it('refuses an unknown org, an unknown or foreign site, and an empty site list', async () => {

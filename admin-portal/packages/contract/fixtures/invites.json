@@ -1,0 +1,12 @@
+{
+  "invites/Zq3kV8mN1xT6wR0pYc5dHj2sLb9aEu4G": {
+    "orgId": "org_lojas_7Hq2",
+    "siteIds": ["site_porto_3fKq"],
+    "email": "gerente@lojas.example",
+    "role": "manager",
+    "invitedBy": "uid_lojas_admin_x81k",
+    "createdAt": { "__ts": "2026-11-20T10:00:00Z" },
+    "expiresAt": { "__ts": "2026-12-04T10:00:00Z" },
+    "status": "pending"
+  }
+}

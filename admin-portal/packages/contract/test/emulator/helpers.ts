@@ -36,6 +36,7 @@ export async function runScript(
   script:
     | 'seed.ts'
     | 'backfill-queues.ts'
+    | 'backfill-members.ts'
     | 'pre-cutover-audit.ts'
     | 'grant-platform-admin.ts'
     | 'grant-operator.ts'

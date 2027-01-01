@@ -8,7 +8,7 @@ rules_version = '2';
 //
 // Who is who:
 // - Staff and operators sign in with real accounts and carry custom claims set by media-api:
-//   {role, org, sites}. Roles: platformAdmin (every org), orgAdmin (one org), manager and
+//   {role, org, sites}, which describe the membership in use (members/{orgId}_{uid}). Roles: platformAdmin (every org), orgAdmin (one org), manager and
 //   operator (some sites of one org).
 // - TV boxes sign in anonymously. A box is scoped by its own devices/{uid} doc (siteId, orgId),
 //   which only staff can set.
@@ -263,6 +263,20 @@ service cloud.firestore {
     // Mirror of the claims, written by media-api only.
     match /users/{uid} {
       allow read: if request.auth.uid == uid || orgAdmin(d().get('orgId', null));
+      allow write: if false;
+    }
+
+    // Shared management (docs/design/2027-01-01-establishments-and-invites.md). Both are written
+    // by media-api only. A member reads their own membership in every account they belong to,
+    // whichever one their claims name; the account's admins read its members and its invites.
+    match /members/{m} {
+      allow read: if (authed() && !anon() && verified() && d().get('uid', null) == request.auth.uid)
+        || orgAdmin(d().get('orgId', null));
+      allow write: if false;
+    }
+
+    match /invites/{i} {
+      allow read: if orgAdmin(d().get('orgId', null));
       allow write: if false;
     }
   }

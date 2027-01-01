@@ -5,6 +5,8 @@ import {
   SERVER_TIMESTAMP,
   deviceCreateSchema,
   deviceSchema,
+  inviteSchema,
+  memberSchema,
   mediaSchema,
   orgSchema,
   pairingCodeIdSchema,
@@ -241,5 +243,49 @@ describe('users', () => {
     expect(
       userSchema.safeParse({ ...base, role: 'operator', orgId: 'org_x', sites: ['s'] }).success,
     ).toBe(true);
+  });
+});
+
+// QUMS-48 part people-server: the members and invites contract.
+describe('members', () => {
+  const member = clone<Obj>('members/org_clinica_K9xP_uid_clinica_operator_Z7tw');
+
+  it('needs sites for a manager or operator and none for an admin', () => {
+    expect(memberSchema.safeParse(member).success).toBe(true);
+    expect(memberSchema.safeParse({ ...member, sites: [] }).success).toBe(false);
+    expect(memberSchema.safeParse({ ...member, role: 'orgAdmin' }).success).toBe(false);
+    expect(memberSchema.safeParse({ ...member, role: 'orgAdmin', sites: [] }).success).toBe(true);
+  });
+
+  it('refuses platformAdmin and an uppercase email', () => {
+    expect(memberSchema.safeParse({ ...member, role: 'platformAdmin', sites: [] }).success).toBe(
+      false,
+    );
+    expect(memberSchema.safeParse({ ...member, email: 'Balcao@clinica.example' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('invites', () => {
+  const invite = clone<Obj>('invites/Zq3kV8mN1xT6wR0pYc5dHj2sLb9aEu4G');
+
+  it('accepts the four statuses and nothing else', () => {
+    for (const status of ['pending', 'accepted', 'declined', 'cancelled']) {
+      expect(inviteSchema.safeParse({ ...invite, status }).success).toBe(true);
+    }
+    expect(inviteSchema.safeParse({ ...invite, status: 'expired' }).success).toBe(false);
+  });
+
+  it('grants only Admin or Manager, with sites for a manager', () => {
+    expect(inviteSchema.safeParse({ ...invite, role: 'operator' }).success).toBe(false);
+    expect(inviteSchema.safeParse({ ...invite, siteIds: [] }).success).toBe(false);
+    expect(inviteSchema.safeParse({ ...invite, role: 'orgAdmin', siteIds: [] }).success).toBe(true);
+  });
+
+  it('stores the email lowercased', () => {
+    expect(inviteSchema.safeParse({ ...invite, email: 'Gerente@lojas.example' }).success).toBe(
+      false,
+    );
   });
 });

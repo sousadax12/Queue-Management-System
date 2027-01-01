@@ -1,6 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { screenSchema, userSchema } from '../../src/index.js';
+import { memberSchema, screenSchema, userSchema } from '../../src/index.js';
 import {
   GrantError,
   fromFirestore,
@@ -55,6 +55,13 @@ describe('grant-org-admin (emulator)', () => {
       orgId: ORG_B,
       sites: [],
       updatedBy: 'script:grant-org-admin',
+    });
+
+    expect(memberSchema.parse(fromFirestore(await get(`members/${ORG_B}_${uid}`)))).toMatchObject({
+      email: OWNER,
+      role: 'orgAdmin',
+      sites: [],
+      addedBy: 'script:grant-org-admin',
     });
 
     const org = await get(`orgs/${ORG_B}`);
