@@ -132,6 +132,7 @@ function People({ orgId }: { orgId: string }) {
               />
               <Select
                 label="Role"
+                miw={260}
                 data={ROLE_CHOICES}
                 value={role}
                 allowDeselect={false}
