@@ -16,14 +16,17 @@ import { randomUUID } from 'node:crypto';
 const admin = connect(resolveTarget());
 
 /** An unpaired box that has just reported in, and a code it is showing (the TV's side of pairing). */
-export async function seedBox(code?: string): Promise<{ uid: string; code: string }> {
+export async function seedBox(
+  code?: string,
+  appVersionCode = 21,
+): Promise<{ uid: string; code: string }> {
   const uid = `e2e-${randomUUID()}`;
   await admin.db.doc(`devices/${uid}`).set({
     info: {
       model: 'MiBOX',
       sdkInt: 30,
-      appVersion: '0.6.0 (21)',
-      appVersionCode: 21,
+      appVersion: `0.6.0 (${appVersionCode})`,
+      appVersionCode,
       heartbeatSec: 600,
       decoders: [],
       maxDisplay: '1920x1080',
@@ -124,4 +127,14 @@ export async function setQueueNumber(siteId: string, name: string, number: numbe
   const [queue] = snap.docs;
   if (!queue) throw new Error(`no queue ${name}`);
   await queue.ref.update({ number });
+}
+
+/** A screen doc of a site, as the TV reads it. */
+export async function screenOf(siteId: string, screenId: string): Promise<Record<string, unknown>> {
+  const snap = await admin.db.doc(`sites/${siteId}/screens/${screenId}`).get();
+  return snap.data() ?? {};
+}
+
+export async function deviceData(uid: string): Promise<Record<string, unknown>> {
+  return (await admin.db.doc(`devices/${uid}`).get()).data() ?? {};
 }

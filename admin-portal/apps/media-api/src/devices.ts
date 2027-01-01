@@ -7,6 +7,7 @@ import { ApiError } from './errors.js';
 /**
  * Sends a box of the caller's org back to its pairing screen: the same unassigned state the
  * rules let org admins write. A box of another org looks the same as a box that does not exist.
+ * The box's own screen (`scr_<uid>`, written by the portal's Layout button) goes with it.
  */
 export async function unpairDevice(
   { db }: Deps,
@@ -17,6 +18,10 @@ export async function unpairDevice(
     const snap = await t.get(ref);
     if (!snap.exists || snap.get('orgId') !== input.orgId) {
       throw new ApiError(404, 'device_not_found', 'No such TV in your account');
+    }
+    const siteId: unknown = snap.get('siteId');
+    if (typeof siteId === 'string' && siteId !== '') {
+      t.delete(db.doc(paths.screen(siteId, `scr_${input.uid}`)));
     }
     t.update(ref, {
       orgId: null,

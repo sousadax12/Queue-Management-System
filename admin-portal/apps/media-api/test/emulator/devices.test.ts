@@ -44,6 +44,18 @@ describe('DELETE /api/devices/{uid}', () => {
     expect(device.accountName).toBeUndefined();
   });
 
+  // Source: task goal, Remove also deletes the TV's own screen.
+  it('deletes the box’s own screen and leaves the site’s other screens', async () => {
+    const { app, a } = await setup();
+    const siteId = (await readDoc('devices/aBox'))?.siteId as string;
+    const screen = { orgId: a.orgId, name: 'Lobby', template: 'featured_side' };
+    await db.doc(`sites/${siteId}/screens/scr_aBox`).set(screen);
+    await db.doc(`sites/${siteId}/screens/scr_other`).set(screen);
+    expect((await call(app, 'DELETE', '/api/devices/aBox', { token: a.token })).status).toBe(204);
+    expect(await readDoc(`sites/${siteId}/screens/scr_aBox`)).toBeNull();
+    expect(await readDoc(`sites/${siteId}/screens/scr_other`)).not.toBeNull();
+  });
+
   it('frees a slot of the account’s TV limit', async () => {
     const { app, clock, a } = await setup();
     for (const [i, code] of ['H8N4RY', 'P9T2WZ'].entries()) {

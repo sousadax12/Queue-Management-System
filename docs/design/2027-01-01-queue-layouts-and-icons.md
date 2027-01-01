@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted (2027-01-01). Pieces 1 and 2 built; piece 3 not yet.** The owner asked for several
+**Accepted (2027-01-01). All three pieces built.** The owner asked for several
 templates for the queues on a display TV, and for more icons. The plan has three pieces because
 the portal may offer a layout only after a TV release draws it.
 
@@ -67,6 +67,12 @@ and the two look alike.
 2. **tv-layouts** (`feat(android-tv)`): this document's contract and display app work. Built:
    goldens per layout at 1920x1080 and 1280x720 with 1, 4, 12 queues and one past a page.
    A default-screen TV now shows every queue, where before it showed the debug list.
-3. **layout-picker** (`feat(admin-portal)`): each display TV on Your TVs gets a Layout button that
-   writes `sites/{site}/screens/scr_<deviceUid>` and the device's `screenId`, offering the layouts
-   its app version draws. Not built; needs piece 2 released.
+3. **layout-picker** (`feat(admin-portal)`): each display TV on Your TVs shows its layout and gets a
+   Layout button. Built: the modal (full screen on phones) sketches each layout its app draws with
+   the account's real queues, and a spotlight select for the featured ones. Save writes
+   `sites/{site}/screens/scr_<deviceUid>` (name from the TV, `zones.queues {chime: true,
+   featuredQueueId}`, 1080, safe area 5%), then the device's `screenId`, in that order. An app older
+   than a layout's `minVersionCode` is offered none and the modal says it shows new layouts after it
+   updates itself, within six hours. Remove (media-api) deletes the TV's own screen. Operator TVs
+   have no layout. The portal keeps its own copy of the layout list, held equal to
+   `templates.json` by a test, because the portal's image is built without `android-tv/`.
