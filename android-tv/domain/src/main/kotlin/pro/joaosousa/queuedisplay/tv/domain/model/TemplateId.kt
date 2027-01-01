@@ -13,6 +13,9 @@ enum class TemplateId(val wire: String) {
     FEATURED_SIDE("featured_side"),
     FEATURED_TOP("featured_top"),
     SINGLE_QUEUE("single_queue"),
+    QUEUES_VIDEO("queues_video"),
+    FEATURED_VIDEO("featured_video"),
+    VIDEO_STRIP("video_strip"),
     ;
 
     companion object {

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted (2027-01-01). Piece 1 built; pieces 2 to 4 not yet.** The owner asked for videos on the
+**Accepted (2027-01-01). Pieces 1 and 2 built; pieces 3 and 4 not yet.** The owner asked for videos on the
 queue screens: YouTube playlists, or videos that repeat. The epic is
 [#79](https://github.com/sousadax12/Queue-Management-System/issues/79). The work is split into
 pieces because piece 1 helps operator TVs with no app release, while the portal may offer a video
@@ -44,17 +44,33 @@ Read on 2027-01-01 (Portugal version of the terms):
 
 ## The video layouts
 
-Piece 2 draws these; none exists yet.
+Piece 2 draws these on display TVs (`minVersionCode` 1014 in `android-tv/contract/templates.json`,
+the release that draws them; the portal offers none of them until piece 3).
 
 | Template | Drawing |
 | --- | --- |
-| `queues_video` | Every queue in a column on the left quarter, the video on the rest |
-| `featured_video` | The spotlight queue large on the left, its own video on the right |
-| `video_strip` | The video large across the top, the queue numbers in a strip below (up to 6 before pages turn) |
+| `queues_video` | Every queue as a row in a column on the left quarter (12 to a page, turning every 10 s as the board does), the video on the other three quarters |
+| `featured_video` | The spotlight queue's tile on the left 36%, its own video on the right 64% |
+| `video_strip` | The video across the top 78%, every queue's tile in a strip below (6 to a page) |
 
-Each will have one video area using `LegacyVideoZone` and nothing drawn over it. A spotlight queue with
-no link will show its number large instead. Video files will get a Media3 cache keyed by URL (up to 1 GB),
-so they play offline after one full play. YouTube will be unmuted when the queue's switch is on.
+Each has exactly one video area, which plays the spotlight queue's own `videoURL` through the shared
+`LegacyVideoZone`, and nothing is drawn over it. The spotlight queue is
+`zones.queues.featuredQueueId`, else the first queue by name (`QueuesZone.videoQueue`). A spotlight
+queue with no playable link shows its number large in the area instead of a black hole.
+
+- **Sound.** `LegacyVideoZone` unmutes the YouTube page when `videoVolume` is 1, in the display and
+  the operator app alike; a change of the switch starts the player again. If the WebView blocks
+  autoplay with sound, the page mutes the player and plays on (`onAutoplayBlocked`), so the worst case
+  is the muted video of before. Whether a given box allows it is a check on that box.
+- **Offline.** Direct video files (not HLS or DASH, which are segmented and may be live) read through a
+  Media3 `CacheDataSource` keyed by URL, on a `SimpleCache` in `filesDir/video-cache`, least recently
+  used out past 1 GB. A looping file plays offline after one full play. YouTube is never cached, so it
+  stays black offline and retries as before. Nothing revalidates a cached file, so a file replaced
+  at the same link keeps playing the old copy on every TV that cached it: a changed video needs a new link.
+
+The plan also described two other ways to pick the queue, rotating through the queues with a link and
+following the queue whose number changed last. The answer chose the spotlight queue and the contract has
+no field to pick a mode, so they are not built.
 
 ## Contract
 
@@ -73,8 +89,10 @@ so they play offline after one full play. YouTube will be unmuted when the queue
 - Before saving, `youtube.com/shorts/ID`, `/embed/ID` and `/live/ID` become
   `https://www.youtube.com/watch?v=ID` (a `list` parameter is kept), so TVs already out there
   play them.
-- The Video sound switch writes `videoVolume` 1 or 0. Today a TV plays YouTube muted whatever the
-  switch says, and only piece 2 unmutes it, so the switch's help says so.
+- The Video sound switch writes `videoVolume` 1 or 0. A TV plays YouTube muted whatever the
+  switch says until it runs piece 2's release, so the switch's help says video files and YouTube
+  play their sound when on and a TV plays YouTube muted until its app is updated, true before and
+  after the update.
 - Only changed fields are written. An operator TV plays a new link within seconds, with no app
   update.
 
@@ -84,12 +102,13 @@ so they play offline after one full play. YouTube will be unmuted when the queue
    link and Video sound switch on the add and edit form, a rights and ads hint, a video glyph on a
    list row. Unit tests (labels, rewrite, form mapping) and Playwright on the emulators (set a
    playlist, set a file link, clear it, refuse `http://`).
-2. **tv-video-layouts** (`feat(android-tv)`, independent review): the three layouts above.
+2. **tv-video-layouts** (`feat(android-tv)`, independent review): the three layouts above, the
+   file cache and the YouTube sound switch. Built. Goldens at 1920x1080 and 1280x720 with 1, 4 and 12
+   queues, unit tests of the queue choice, a MockWebServer test of the cache and the registry tests.
 3. **layout-video-picker** (`feat(admin-portal)`, independent review): the Layout window offers the
    video layouts to TVs whose app draws them and says which queue's video plays.
 4. **upload-plan** (#83): a read-only plan for uploading own video files.
 
 ## Out of scope
 
-Uploading files (piece 4 plans it), per-screen playlists, video on a schedule, a video with
-sound from YouTube before piece 2, caching YouTube, a Portuguese UI.
+Uploading files (piece 4 plans it), per-screen playlists, video on a schedule, caching YouTube, a Portuguese UI.

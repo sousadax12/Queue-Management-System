@@ -558,7 +558,7 @@ function QueueModal({
                   <Switch
                     mt="xs"
                     label="Video sound"
-                    description="Video files play their sound when on. YouTube plays muted on operator TVs."
+                    description="Video files and YouTube play their sound when on. A TV plays YouTube muted until its app is updated."
                     checked={field.value}
                     onChange={(e) => {
                       field.onChange(e.currentTarget.checked);

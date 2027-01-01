@@ -47,12 +47,13 @@ class LegacyVideoZoneTest {
     }
 
     private var url by mutableStateOf("")
+    private var volume by mutableStateOf(0.0)
 
     private fun setZone(initialUrl: String) {
         url = initialUrl
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                LegacyVideoZone(videoUrl = url, videoVolume = 0.0, modifier = Modifier.size(640.dp, 360.dp))
+                LegacyVideoZone(videoUrl = url, videoVolume = volume, modifier = Modifier.size(640.dp, 360.dp))
             }
         }
     }
@@ -129,6 +130,26 @@ class LegacyVideoZoneTest {
         assertPlaying(LegacyVideoZoneTags.YOUTUBE)
         assertNotSame(first, webView())
         assertTrue(shadowOf(first).wasDestroyCalled())
+    }
+
+    private fun loadedPage(): String = shadowOf(webView()).lastLoadDataWithBaseURL.data
+
+    @Test
+    fun `a youtube queue with sound off plays muted, and with sound on plays unmuted`() {
+        setZone(YOUTUBE)
+        val muted = webView()
+        assertTrue("mute: 1" in loadedPage())
+
+        volume = 1.0
+        compose.waitForIdle()
+        val unmuted = webView()
+        assertNotSame(muted, unmuted)
+        assertTrue("mute: 0" in loadedPage())
+        assertTrue(shadowOf(muted).wasDestroyCalled())
+
+        volume = 0.0
+        compose.waitForIdle()
+        assertTrue("mute: 1" in loadedPage())
     }
 
     @Test

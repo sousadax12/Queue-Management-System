@@ -52,7 +52,7 @@ class QueueLayoutsTest {
         ids: List<String>? = null,
         qualifiers: String = "w1280dp-h720dp-land-mdpi",
     ) {
-        val content = TemplateContent(queues, QueuesZone(ids, chime = true, featuredQueueId = featured), safeArea)
+        val content = TemplateContent(queues, QueuesZone(ids, chime = true, featuredQueueId = featured), safeArea, VideoPlaceholder)
         if (shown.value == null) {
             RuntimeEnvironment.setQualifiers(qualifiers)
             composeRule.setContent {
@@ -260,5 +260,143 @@ class QueueLayoutsTest {
     fun `a long name on a board row shrinks and wraps whole instead of ending in an ellipsis`() {
         show(TemplateId.FEATURED_SIDE, SampleQueues.numbered(3).mapIndexed { i, q -> if (i == 2) q.copy(name = "Urgência e cuidados continuados") else q })
         assertTrue("the name is cut", !layoutOf(composeRule.onNodeWithText("Urgência e cuidados continuados")).hasVisualOverflow)
+    }
+
+    // The approved layouts plan of QUMS-52: one video area per video layout, playing the spotlight queue's own link.
+
+    private fun videoBounds() = composeRule.onNodeWithTag(ZoneTags.VIDEO).getUnclippedBoundsInRoot()
+
+    private fun assertVideoOf(n: Int) {
+        composeRule.onAllNodesWithTag(ZoneTags.VIDEO).assertCountEquals(1)
+        composeRule.onNode(hasText("Video of ${name(n)}") and hasAnyAncestor(hasTestTag(ZoneTags.VIDEO))).assertIsDisplayed()
+    }
+
+    @Test
+    fun `queues and video lists every queue in the left quarter and plays the spotlight queue's video on the rest`() {
+        show(TemplateId.QUEUES_VIDEO, SampleQueues.numbered(12).withVideo(), featured = "n_05")
+        assertEquals((1..12).toList(), (1..12).filter(::onScreen))
+        assertVideoOf(5)
+
+        val column = composeRule.onNodeWithTag(ZoneTags.OTHERS).getUnclippedBoundsInRoot()
+        val video = videoBounds()
+        val gap = 720f / 135f
+        assertEquals((1280f - gap) * 0.25f, column.width.value, 0.5f)
+        assertEquals(1280f - gap - column.width.value, video.width.value, 0.5f)
+        assertEquals(720.dp, video.height)
+        assertTrue("the video starts where the column ends", video.left >= column.right)
+    }
+
+    // A few queues must not get rows so tall that the icon, number and padding leave a name no room to break between words.
+    private fun assertNamesBreakOnlyBetweenWords(queues: List<Queue>) {
+        queues.forEach { queue ->
+            val layout = layoutOf(composeRule.onNodeWithText(queue.name))
+            val text = layout.layoutInput.text.text
+            assertTrue("${queue.name} is cut", !layout.hasVisualOverflow)
+            (0 until layout.lineCount - 1).forEach { line ->
+                val end = layout.getLineEnd(line)
+                assertTrue("${queue.name} breaks inside a word", text[end - 1] == ' ' || text[end] == ' ')
+            }
+        }
+    }
+
+    @Test
+    fun `queues and video with a few queues breaks names only between words, at 720p`() {
+        listOf(1, 4, 6).forEach { count ->
+            val queues = SampleQueues.take(count).withVideo()
+            show(TemplateId.QUEUES_VIDEO, queues)
+            assertNamesBreakOnlyBetweenWords(queues)
+        }
+    }
+
+    @Test
+    fun `queues and video with a few queues breaks names only between words, at 1080p`() {
+        listOf(1, 4, 6).forEach { count ->
+            val queues = SampleQueues.take(count).withVideo()
+            show(TemplateId.QUEUES_VIDEO, queues, qualifiers = tv1080p)
+            assertNamesBreakOnlyBetweenWords(queues)
+        }
+    }
+
+    @Test
+    fun `queues and video turns the column's pages like the board, 12 to a page`() {
+        show(TemplateId.QUEUES_VIDEO, SampleQueues.numbered(13).withVideo())
+        assertEquals((1..12).toList(), (1..13).filter(::onScreen))
+        composeRule.mainClock.advanceTimeBy(10_500)
+        assertEquals(listOf(13), (1..13).filter(::onScreen))
+        assertVideoOf(1)
+    }
+
+    @Test
+    fun `spotlight and video gives the spotlight tile 36 percent of the width and its own video the rest`() {
+        show(TemplateId.FEATURED_VIDEO, SampleQueues.numbered(5).withVideo(), featured = "n_03")
+        composeRule.onNode(hasText(name(3)) and hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT))).assertIsDisplayed()
+        assertVideoOf(3)
+        assertEquals(listOf(3), (1..5).filter(::onScreen))
+
+        val gap = 720f / 135f
+        val tile = composeRule.onNodeWithTag(ZoneTags.SPOTLIGHT).getUnclippedBoundsInRoot()
+        val video = videoBounds()
+        assertEquals((1280f - gap) * 0.36f, tile.width.value, 0.5f)
+        assertEquals(1280f - gap - tile.width.value, video.width.value, 0.5f)
+        assertTrue(video.left >= tile.right)
+    }
+
+    @Test
+    fun `video with a strip puts the video over the top 78 percent and 6 queues in the strip below`() {
+        show(TemplateId.VIDEO_STRIP, SampleQueues.numbered(8).withVideo(), featured = "n_07")
+        assertVideoOf(7)
+        assertEquals((1..6).toList(), (1..8).filter(::onScreen))
+
+        val gap = 720f / 135f
+        val video = videoBounds()
+        val strip = composeRule.onNodeWithTag(ZoneTags.OTHERS).getUnclippedBoundsInRoot()
+        assertEquals(1280.dp, video.width)
+        assertEquals((720f - gap) * 0.78f, video.height.value, 0.5f)
+        assertTrue("the strip starts where the video ends", strip.top >= video.bottom)
+
+        composeRule.mainClock.advanceTimeBy(10_500)
+        assertEquals(listOf(7, 8), (1..8).filter(::onScreen))
+    }
+
+    @Test
+    fun `a chosen queue with no link shows its number large in the video area, never a black hole`() {
+        listOf(TemplateId.QUEUES_VIDEO, TemplateId.FEATURED_VIDEO, TemplateId.VIDEO_STRIP).forEach { template ->
+            val queues = SampleQueues.numbered(3).withVideo(without = setOf("n_02"))
+            show(template, queues, featured = "n_02")
+            composeRule.onAllNodesWithText("Video of ${name(2)}").assertCountEquals(0)
+            val number = composeRule.onNode(hasText("2") and hasAnyAncestor(hasTestTag(ZoneTags.VIDEO)))
+            number.assertIsDisplayed()
+            assertTrue(template.wire, number.getUnclippedBoundsInRoot().height > videoBounds().height * 0.3f)
+        }
+    }
+
+    @Test
+    fun `a link the player rejects shows the number too`() {
+        show(TemplateId.FEATURED_VIDEO, SampleQueues.numbered(2).map { it.copy(videoUrl = "ftp://example.com/a.mp4") })
+        composeRule.onAllNodesWithTag(ZoneTags.VIDEO_NUMBER).assertCountEquals(1)
+    }
+
+    @Test
+    fun `nothing of the layout is drawn over the video area`() {
+        listOf(TemplateId.QUEUES_VIDEO, TemplateId.FEATURED_VIDEO, TemplateId.VIDEO_STRIP).forEach { template ->
+            show(template, SampleQueues.numbered(6).withVideo())
+            val video = videoBounds()
+            val queueNodes = composeRule.onAllNodes(hasAnyAncestor(hasTestTag(ZoneTags.OTHERS)) or hasAnyAncestor(hasTestTag(ZoneTags.SPOTLIGHT)) or hasTestTag(ZoneTags.SPOTLIGHT) or hasTestTag(ZoneTags.OTHERS))
+                .fetchSemanticsNodes()
+            queueNodes.forEach { node ->
+                val b = node.boundsInRoot
+                val disjoint = b.right <= video.left.value || b.left >= video.right.value || b.bottom <= video.top.value || b.top >= video.bottom.value
+                assertTrue("${template.wire}: $b overlaps the video $video", disjoint)
+            }
+        }
+    }
+
+    @Test
+    fun `the video layouts say so when the site has no queue`() {
+        listOf(TemplateId.QUEUES_VIDEO, TemplateId.FEATURED_VIDEO, TemplateId.VIDEO_STRIP).forEach { template ->
+            show(template, emptyList())
+            composeRule.onNodeWithTag(ZoneTags.NO_QUEUES).assertIsDisplayed()
+            composeRule.onAllNodesWithTag(ZoneTags.VIDEO).assertCountEquals(0)
+        }
     }
 }

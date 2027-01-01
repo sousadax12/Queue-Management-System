@@ -38,6 +38,8 @@ import pro.joaosousa.queuedisplay.tv.ui.zones.QueueIcon
 import pro.joaosousa.queuedisplay.tv.ui.zones.QueueTile
 import pro.joaosousa.queuedisplay.tv.ui.zones.WholeWordsAutoSize
 import pro.joaosousa.queuedisplay.tv.ui.zones.ZoneTags
+import pro.joaosousa.queuedisplay.tv.ui.zones.video.LegacyVideo
+import pro.joaosousa.queuedisplay.tv.ui.zones.video.classifyLegacyVideoUrl
 
 /** How long a page of queues stays before the next one turns in. */
 internal const val PAGE_MILLIS = 10_000L
@@ -46,12 +48,21 @@ internal const val GRID_PAGE_SIZE = 24
 internal const val BOARD_PAGE_SIZE = 24
 internal const val BESIDE_PAGE_SIZE = 8
 internal const val ABOVE_PAGE_SIZE = 6
+internal const val COLUMN_PAGE_SIZE = 12
+internal const val STRIP_PAGE_SIZE = 6
 
 /** Up to this many queues the board is one column; past it, two. */
 private const val BOARD_SINGLE_COLUMN_MAX = 6
 
 /** The share of the width (beside) or height (above) the spotlight queue takes. */
 private const val SPOTLIGHT_SHARE = 0.64f
+
+/** The share of the width the queue column takes beside the video, and the tile on `featured_video`. */
+private const val COLUMN_SHARE = 0.25f
+private const val FEATURED_VIDEO_TILE_SHARE = 0.36f
+
+/** The share of the height the video takes above the strip of `video_strip`. */
+private const val VIDEO_STRIP_VIDEO_SHARE = 0.78f
 
 // The size a QueueTile has at scale 1, in dp, with a name that wraps to two lines: a tile is scaled to
 // fit its cell from it, so a wrapped name never pushes the number out of the tile.
@@ -148,6 +159,86 @@ internal fun FeaturedAbove(content: TemplateContent, modifier: Modifier = Modifi
                 Row(Modifier.testTag(ZoneTags.OTHERS), Arrangement.spacedBy(gap)) {
                     page.forEach { Tile(it, cellWidth, othersHeight) }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Every queue as a row in a column on the left quarter, 12 to a page, and the spotlight queue's
+ * video on the other three quarters.
+ */
+@Composable
+internal fun QueuesBesideVideo(content: TemplateContent, modifier: Modifier = Modifier) {
+    val queues = content.zone.ordered(content.queues)
+    Stage(content, modifier, queues.isEmpty()) { width, height, gap ->
+        val columnWidth = (width - gap) * COLUMN_SHARE
+        val videoWidth = width - gap - columnWidth
+        val rows = min(queues.size, COLUMN_PAGE_SIZE)
+        // A few queues keep rows of a full page's height: a row's icon, number and padding grow with it,
+        // and in a quarter-width column taller rows leave a name too little room to break between words.
+        val rowHeight = (height - gap * (COLUMN_PAGE_SIZE - 1)) / COLUMN_PAGE_SIZE
+        Row(Modifier.fillMaxSize(), Arrangement.spacedBy(gap)) {
+            Paged(queues, COLUMN_PAGE_SIZE) { page ->
+                Column(Modifier.size(columnWidth, height).testTag(ZoneTags.OTHERS), Arrangement.spacedBy(gap, Alignment.CenterVertically)) {
+                    page.forEach { BoardRow(it, columnWidth, rowHeight) }
+                }
+            }
+            VideoArea(content, content.zone.videoQueue(content.queues)!!, videoWidth, height)
+        }
+    }
+}
+
+/** The spotlight queue's tile on the left 36% of the width, its own video on the right 64%. */
+@Composable
+internal fun FeaturedBesideVideo(content: TemplateContent, modifier: Modifier = Modifier) {
+    val spotlight = content.zone.videoQueue(content.queues)
+    Stage(content, modifier, spotlight == null) { width, height, gap ->
+        val tileWidth = (width - gap) * FEATURED_VIDEO_TILE_SHARE
+        Row(Modifier.fillMaxSize(), Arrangement.spacedBy(gap)) {
+            Spotlight(spotlight!!, tileWidth, height)
+            VideoArea(content, spotlight, width - gap - tileWidth, height)
+        }
+    }
+}
+
+/** The spotlight queue's video across the top 78% of the height, every queue's tile in a strip below, 6 to a page. */
+@Composable
+internal fun VideoAboveStrip(content: TemplateContent, modifier: Modifier = Modifier) {
+    val queues = content.zone.ordered(content.queues)
+    Stage(content, modifier, queues.isEmpty()) { width, height, gap ->
+        val videoHeight = (height - gap) * VIDEO_STRIP_VIDEO_SHARE
+        val stripHeight = height - gap - videoHeight
+        val columns = min(queues.size, STRIP_PAGE_SIZE)
+        val cellWidth = (width - gap * (columns - 1)) / columns
+        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(gap)) {
+            VideoArea(content, content.zone.videoQueue(content.queues)!!, width, videoHeight)
+            Paged(queues, STRIP_PAGE_SIZE) { page ->
+                Row(Modifier.testTag(ZoneTags.OTHERS), Arrangement.spacedBy(gap)) {
+                    page.forEach { Tile(it, cellWidth, stripHeight) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The one video area of a video layout: [queue]'s own link, with nothing drawn over it (YouTube's
+ * rules). A queue with no playable link shows its number large instead, never a black hole.
+ */
+@Composable
+private fun VideoArea(content: TemplateContent, queue: Queue, width: Dp, height: Dp) {
+    val playable = classifyLegacyVideoUrl(queue.videoUrl).let { it is LegacyVideo.Direct || it is LegacyVideo.YouTube }
+    Box(Modifier.size(width, height).testTag(ZoneTags.VIDEO)) {
+        if (playable) {
+            content.video(queue, Modifier.fillMaxSize())
+        } else {
+            Box(Modifier.fillMaxSize().background(Color(queue.backgroundColor.toInt())), Alignment.Center) {
+                BasicText(
+                    text = queue.number.toString(),
+                    style = TextStyle(color = Color(queue.foregroundColor.toInt()), fontSize = (min(width.value, height.value) * 0.6f).sp, fontWeight = FontWeight.Bold),
+                    modifier = Modifier.testTag(ZoneTags.VIDEO_NUMBER),
+                )
             }
         }
     }

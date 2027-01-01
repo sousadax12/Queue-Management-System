@@ -40,7 +40,9 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.compose.ContentFrame
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -56,15 +58,16 @@ object LegacyVideoZoneTags {
 /**
  * The legacy video area (design F9): the selected queue's `videoURL`, looping, on black.
  *
- * - Direct URLs play in Media3 ExoPlayer at [videoVolume] (0..1; the portal writes 0 or 1).
- * - YouTube links play in the IFrame player in a WebView, always muted, as Flutter did: a
- *   single video on its own, a playlist in order and then again from its start.
+ * - Direct URLs play in Media3 ExoPlayer at [videoVolume] (0..1; the portal writes 0 or 1). A direct
+ *   file is cached on disk ([VideoFileCache]), so it keeps looping offline after one full play.
+ * - YouTube links play in the IFrame player in a WebView: a single video on its own, a playlist
+ *   in order and then again from its start. It is muted, as Flutter did, unless [videoVolume] is 1.
  * - Empty, rejected (malformed, no YouTube id) and failing URLs leave the area black. Errors are
  *   kept inside the zone, so the rest of the screen carries on. A failed YouTube player is
  *   started again after a pause ([youTubeRetryDelayMillis]); a playlist then starts over.
  *
  * Pass the **live** queue values: a new [videoUrl] tears the old player down and starts the new
- * one, and a new [videoVolume] applies in place. Players are released when the zone leaves the
+ * one, and a new [videoVolume] applies in place (a YouTube player starts again when it crosses 1). Players are released when the zone leaves the
  * composition and whenever the lifecycle drops below STARTED; they start again on the way back.
  */
 @Composable
@@ -83,7 +86,8 @@ fun LegacyVideoZone(videoUrl: String, videoVolume: Double, modifier: Modifier = 
             key(video) {
                 when (video) {
                     is LegacyVideo.Direct -> DirectVideo(video, videoVolume)
-                    is LegacyVideo.YouTube -> YouTubeVideo(video)
+                    // The page's sound is set when it loads, so the other sound setting is a new player.
+                    is LegacyVideo.YouTube -> key(videoVolume >= 1.0) { YouTubeVideo(video, unmuted = videoVolume >= 1.0) }
                     LegacyVideo.None, is LegacyVideo.Rejected -> Unit
                 }
             }
@@ -98,7 +102,13 @@ private fun DirectVideo(video: LegacyVideo.Direct, volume: Double) {
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     var failed by remember { mutableStateOf(false) }
     DisposableEffect(video) {
-        val exo = ExoPlayer.Builder(context).build()
+        val builder = ExoPlayer.Builder(context)
+        if (video.format == LegacyVideo.Format.Progressive) {
+            // Adaptive streams are live or segment-by-segment: only a single file is worth keeping whole.
+            val cached = VideoFileCache.shared(context).dataSourceFactory(DefaultDataSource.Factory(context))
+            builder.setMediaSourceFactory(DefaultMediaSourceFactory(cached))
+        }
+        val exo = builder.build()
         exo.addListener(
             object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
@@ -143,7 +153,7 @@ internal fun LegacyVideo.Direct.toMediaItem(): MediaItem =
         .build()
 
 @Composable
-private fun YouTubeVideo(video: LegacyVideo.YouTube) {
+private fun YouTubeVideo(video: LegacyVideo.YouTube, unmuted: Boolean) {
     // A player that fails (YouTube error, no network, renderer killed for memory) is torn down
     // and a fresh one started after a growing pause. A counter screen runs for days with nobody
     // to reopen the app, so a failure must not leave the area black for good.
@@ -165,7 +175,7 @@ private fun YouTubeVideo(video: LegacyVideo.YouTube) {
     AndroidView(
         factory = { context ->
             try {
-                youTubeWebView(context, video, onPlaying = { failures = 0 }, onError = onFailed)
+                youTubeWebView(context, video, unmuted, onPlaying = { failures = 0 }, onError = onFailed)
             } catch (e: RuntimeException) {
                 // No WebView provider on this box (it throws on construction): stay black.
                 onFailed()
@@ -208,6 +218,7 @@ internal val YOUTUBE_MEDIA_INTEGRITY: WebViewMediaIntegrityApiStatusConfig =
 private fun youTubeWebView(
     context: android.content.Context,
     video: LegacyVideo.YouTube,
+    unmuted: Boolean,
     onPlaying: () -> Unit,
     onError: () -> Unit,
 ): WebView = WebView(context).apply {
@@ -262,7 +273,7 @@ private fun youTubeWebView(
         override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     }
     val origin = "https://${context.packageName}"
-    loadDataWithBaseURL(origin, youTubePlayerPage(video, origin), "text/html", "utf-8", null)
+    loadDataWithBaseURL(origin, youTubePlayerPage(video, origin, muted = !unmuted), "text/html", "utf-8", null)
 }
 
 private fun WebView.releaseQuietly() {
