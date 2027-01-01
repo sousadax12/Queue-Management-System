@@ -319,7 +319,7 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
   "updatedAt": "<serverTimestamp>", "updatedBy": "<portal uid>" }
 ```
 
-`devices/{uid}`: the TV creates it and writes `status`/`lastSeenAt`/`info`. **Only the portal** writes `orgId`, `siteId`, `screenId`, `name`, `identifyUntil`, `updatedAt` and `updatedBy`. The rules reject a TV create that includes any of `orgId`, `siteId`, `screenId`, `name` or `identifyUntil`. Claiming sets `orgId` + `siteId` + `screenId` together, and unassigning clears all three, which sends the box back to the pairing screen.
+`devices/{uid}`: the TV creates it and writes `status`/`lastSeenAt`/`info`. **Only the portal** writes `orgId`, `siteId`, `screenId`, `name`, `identifyUntil`, `updatedAt` and `updatedBy`, and only media-api writes `accountName`. The rules reject a TV create that includes any of `orgId`, `siteId`, `screenId`, `name`, `identifyUntil` or `accountName`. Claiming sets `orgId` + `siteId` + `screenId` together, and unassigning clears all three, which sends the box back to the pairing screen.
 
 ```json
 {
@@ -333,6 +333,7 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
 }
 ```
 
+- **`accountName`** (string, optional) is the name of the account a phone paired the box into. media-api writes it with `identifyUntil` on `POST /api/pair` and removes it when the box is removed.
 - **`info.appVersionCode`** (int, C6) is the app's `versionCode`. The portal uses it, not the `appVersion` string, to filter templates.
 - **`info.heartbeatSec`** (int, C5) is the heartbeat interval this box uses, default **600**. The portal shows a box as offline after `2.5 × heartbeatSec` without a new `lastSeenAt`.
 - **Write budget (C5).** The TV writes `status`, `info` and `lastSeenAt` in **one update per heartbeat**, plus one on sync-complete and one on a new error (at most one error write per heartbeat interval). It **never writes per played item**: `status.nowPlaying` and `status.pendingItems` are whatever they were at the last of those writes. That's about 150 writes per box per day.
@@ -379,9 +380,9 @@ The portal is the **writer** of everything below except `devices/*.status`/`info
   A user whose sign-in provider is `anonymous` never gets a staff role, even if a claim were present. A signed-in user with no role can read and write nothing.
 - **Flutter operator:** it signs in anonymously today. Locking down writes to `queues.number` means the operator signs in with the existing (unused) `LoginScreen` and gets an `operator` claim. That's a matching Flutter change, tracked with rules hardening (#6). After the TV pilot the portal's operator console takes over advancing (portal A11).
 - **Pairing flow and the rules it needs:**
-  1. The TV signs in anonymously and creates `devices/{uid}` with only `info`, `status` and `lastSeenAt` (no `orgId`, `siteId`, `screenId`, `name` or `identifyUntil`, which the create rule rejects). When the `lastSeenAt` server timestamp of that create (or of the start-up heartbeat, if the doc already exists) comes back on its `devices/{uid}` listener, the TV records the offset between the server clock and its own.
+  1. The TV signs in anonymously and creates `devices/{uid}` with only `info`, `status` and `lastSeenAt` (no `orgId`, `siteId`, `screenId`, `name`, `identifyUntil` or `accountName`, which the create rule rejects). When the `lastSeenAt` server timestamp of that create (or of the start-up heartbeat, if the doc already exists) comes back on its `devices/{uid}` listener, the TV records the offset between the server clock and its own.
   2. It generates a random 6-character code from an unambiguous alphabet (no 0/O/1/I) and creates `pairingCodes/{code}` = `{uid, createdAt: serverTimestamp(), expiresAt}` with a plain `set()`. It can't use a transaction, because TVs can't read codes. Rule: create only if the caller is anonymous, `uid` is the caller, `createdAt == request.time` and the keys are exactly those three. A `set()` on an existing code counts as an update, which is denied, so **`PERMISSION_DENIED` on create means "collision": the TV retries with a new code** (C4). The rules don't need `!exists(...)`.
-  3. The admin enters the code in the portal. media-api (`POST /api/pair`, Admin SDK) reads `pairingCodes/{code}`; browsers cannot, since customer sign-up made every customer an org admin. It treats the code as expired if `createdAt` is more than 15 minutes old, then **in one transaction** sets `devices/{uid}.orgId`/`siteId`/`screenId`/`name` and deletes the code. Claiming puts the box into the claimer's org.
+  3. The admin enters the code in the portal. media-api (`POST /api/pair`, Admin SDK) reads `pairingCodes/{code}`; browsers cannot, since customer sign-up made every customer an org admin. It treats the code as expired if `createdAt` is more than 15 minutes old, then **in one transaction** sets `devices/{uid}.orgId`/`siteId`/`screenId`/`name`, `identifyUntil` 60 s ahead and `accountName`, and deletes the code. Claiming puts the box into the claimer's org.
   4. The TV is listening to `devices/{uid}`, so it switches to the screen within seconds, and deletes its code if it's still there. A `PERMISSION_DENIED` on that delete means the portal already deleted it, so it counts as done.
   5. While unclaimed, the TV shows a new code **before the old one expires**: it rotates every 14 minutes, measured on the monotonic clock (`elapsedRealtime`) from the confirmed create. It leaves rotated-out codes for TTL to remove, which saves a write per rotation.
 - **Rules shape.** The org-aware rules are drafted in the portal design's [Rules shape](2026-11-15-admin-portal.md#rules-shape-input-to-6), and #6 owns the final file and its tests. The device paths it gives the TV:
@@ -509,7 +510,7 @@ Firestore (devices → site → screen → playlist) ──► ConfigRepository 
    - offline with no cache → "Waiting for network" plus the code.
 4. **Render.** Resolve the screen (`screenId` or the site's `defaultScreenId`) and render its template from cache straight away. Zones fill in as data arrives, and the media zone plays ready items or the fallback image.
 5. **Online again.** Listeners catch up, the chime ignores the catch-up burst, and prefetch resumes.
-6. **Identify.** When the portal sets `identifyUntil` in the future, the box shows a full-screen banner with its name and code, so an installer can match boxes to screens.
+6. **Identify.** While `identifyUntil` is in the future, the box shows a banner at the top naming the account it was added to (`accountName`), for at most 60 s. media-api sets both when a phone pairs the box, so whoever set it up can tell if a stranger scanned its code first. `identifyUntil` is a server time: the box compares it with the server clock it learned while pairing, or its own clock after a restart.
 7. **Watchdogs.**
    - An uncaught-exception handler schedules a relaunch with `AlarmManager`, or lock-task mode keeps the app up (D8-C).
    - An optional daily restart at `site.maintenanceHour`.

@@ -28,6 +28,7 @@ import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
 import pro.joaosousa.queuedisplay.operator.queues.QueueError
 import pro.joaosousa.queuedisplay.operator.queues.QueueListState
 import pro.joaosousa.queuedisplay.tv.domain.model.Queue
+import pro.joaosousa.queuedisplay.tv.ui.pairing.AccountBanner
 
 
 /**
@@ -132,6 +133,13 @@ class HomeScreenshotTest {
     @Test
     fun setupOnAPairedBox() = captureScreen("setup_paired") {
         SetupScreen(queues = QueueListState.Data(listOf(BALCAO, CONSULTAS)), onSelect = {}, onRetry = {}, onSignOut = null)
+    }
+
+    // The approved plan: for 60 seconds after pairing the TV names the account it was added to.
+    @Test
+    fun setupOnABoxAPhoneJustPaired() = captureScreen("setup_paired_account") {
+        SetupScreen(queues = QueueListState.Data(listOf(BALCAO, CONSULTAS)), onSelect = {}, onRetry = {}, onSignOut = null)
+        AccountBanner("Clínica Exemplo")
     }
 
     @Test

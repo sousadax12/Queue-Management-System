@@ -1,8 +1,8 @@
 package pro.joaosousa.queuedisplay.tv.domain.model
 
 /**
- * `devices/{uid}` as the TV reads it. Only the portal sets [siteId], [screenId], [name]
- * and [identifyUntilEpochMillis]. The TV reads no `orgId` (C10).
+ * `devices/{uid}` as the TV reads it. Only the portal sets [siteId], [screenId], [name],
+ * [identifyUntilEpochMillis] and [accountName]. The TV reads no `orgId` (C10).
  */
 data class Device(
     val uid: String,
@@ -13,6 +13,8 @@ data class Device(
     val name: String?,
     /** When in the future, the box flashes its identity banner. */
     val identifyUntilEpochMillis: Long?,
+    /** The name of the account a phone paired this box into; the identity banner names it. */
+    val accountName: String? = null,
 ) {
     val isClaimed: Boolean get() = siteId != null
 

@@ -67,6 +67,7 @@ class SiteAndDeviceMapperTest {
         assertTrue(d.isClaimed)
         assertNull(d.screenId)
         assertEquals(Instant.parse("2026-11-15T09:42:07Z").toEpochMilli(), d.identifyUntilEpochMillis)
+        assertEquals("Clínica Exemplo", d.accountName)
     }
 
     @Test

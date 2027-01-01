@@ -30,6 +30,7 @@ import pro.joaosousa.queuedisplay.operator.queues.FakeQueueSource.Companion.ANAL
 import pro.joaosousa.queuedisplay.operator.ui.TestTags
 import pro.joaosousa.queuedisplay.tv.data.pairing.BoxClaim
 import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
+import pro.joaosousa.queuedisplay.tv.ui.pairing.PairingTags
 
 /**
  * The operator box's pairing (task spec, question 1 "both"): the login screen offers a pairing code
@@ -87,6 +88,20 @@ class PairingFlowTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(TestTags.EMAIL).fetchSemanticsNodes().isNotEmpty() }
 
         composeRule.onNodeWithTag(TestTags.PAIRING_CODE).assertTextEquals("N4P 8RW")
+    }
+
+    // The approved plan: the TV names the account it was added to for 60 seconds after pairing.
+    @Test
+    fun aPairedBoxNamesTheAccountOverSetupUntilTheBannerEnds() {
+        pairing.noticeOf("uid-box").value = "Clínica Exemplo"
+        pairing.shown.value = PairingState.Paired("uid-box", ORG, SITE)
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(TestTags.setupTile(ANALISES)).fetchSemanticsNodes().isNotEmpty() }
+
+        composeRule.onNodeWithTag(PairingTags.ACCOUNT_NAME).assertTextEquals("Clínica Exemplo")
+
+        pairing.noticeOf("uid-box").value = null
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag(PairingTags.ACCOUNT_NAME).assertCountEquals(0)
     }
 
     @Test

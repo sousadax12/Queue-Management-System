@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import pro.joaosousa.queuedisplay.tv.data.DataModule
 import pro.joaosousa.queuedisplay.tv.domain.model.Device
@@ -16,17 +17,20 @@ import pro.joaosousa.queuedisplay.tv.domain.model.Site
 import pro.joaosousa.queuedisplay.tv.domain.repository.ConfigRepository
 import pro.joaosousa.queuedisplay.tv.domain.repository.DeviceRepository
 
-/** Replaces Firebase in Robolectric tests: an unclaimed box with no backend. */
+/** Replaces Firebase in Robolectric tests: an unclaimed box with no backend, until a test sets [device]. */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [DataModule::class])
 object FakeDataModule {
     const val UID = "test-uid"
 
+    /** The box's `devices/{uid}`; null is a box nobody has claimed. */
+    val device = MutableStateFlow<Device?>(null)
+
     @Provides
     fun deviceRepository(): DeviceRepository = object : DeviceRepository {
         override suspend fun signIn() = UID
         override suspend fun registerIfMissing(uid: String, info: DeviceInfo, freeBytes: Long) = Unit
-        override fun device(uid: String): Flow<Device?> = flowOf(null)
+        override fun device(uid: String): Flow<Device?> = device
     }
 
     @Provides

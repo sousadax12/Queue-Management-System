@@ -38,6 +38,7 @@ class PairingSession @Inject constructor(
     private val gateway: PairingGateway,
     private val clock: PairingClock,
     private val random: Random,
+    private val serverClock: ServerClock,
 ) {
     /**
      * The states of one pairing, ending with [PairingState.Paired] when `devices/{uid}` gains a site.
@@ -54,6 +55,7 @@ class PairingSession @Inject constructor(
             val after = clock.elapsedMillis()
             server - (before + after) / 2
         }
+        serverClock.learn(serverClockOffset)
 
         val lastCode = LastCode()
         val rotation = launch { rotate(uid, serverClockOffset, renew, lastCode) }

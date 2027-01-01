@@ -14,6 +14,7 @@ import pro.joaosousa.queuedisplay.operator.session.SessionState
 import pro.joaosousa.queuedisplay.tv.domain.model.QueueDefaults
 import pro.joaosousa.queuedisplay.tv.domain.operator.QueueNumber
 import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
+import pro.joaosousa.queuedisplay.tv.ui.pairing.AccountBanner
 
 /** What the signed-in screens can do. */
 interface QueueActions {
@@ -37,7 +38,9 @@ fun OperatorApp(
     pairing: PairingState = PairingState.Starting,
     portalUrl: String = "",
     onRenewPairing: () -> Unit = {},
+    accountNotice: String? = null,
 ) {
+    // The Surface's content is a Box: the banner lies over whichever screen is showing.
     Surface(modifier = Modifier.fillMaxSize(), shape = RectangleShape) {
         when (state) {
             SessionState.Starting -> CenteredSpinner()
@@ -77,6 +80,7 @@ fun OperatorApp(
                 )
             }
         }
+        AccountBanner(accountNotice)
     }
 }
 

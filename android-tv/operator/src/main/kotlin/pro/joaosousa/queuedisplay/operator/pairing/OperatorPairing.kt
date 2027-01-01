@@ -21,8 +21,10 @@ import pro.joaosousa.queuedisplay.tv.data.pairing.BoxClaim
 import pro.joaosousa.queuedisplay.tv.data.pairing.FirestorePairingGateway
 import pro.joaosousa.queuedisplay.tv.data.pairing.PairingClock
 import pro.joaosousa.queuedisplay.tv.data.pairing.PairingSession
+import pro.joaosousa.queuedisplay.tv.data.pairing.ServerClock
 import pro.joaosousa.queuedisplay.tv.data.repository.FirestoreDeviceRepository
 import pro.joaosousa.queuedisplay.tv.domain.model.DeviceInfo
+import pro.joaosousa.queuedisplay.tv.domain.pairing.AccountNotice
 import pro.joaosousa.queuedisplay.tv.domain.pairing.PairingState
 
 /**
@@ -41,6 +43,9 @@ interface OperatorPairing {
 
     /** The claim on `devices/{uid}`, live: null while the box has no site. */
     fun claim(uid: String): Flow<BoxClaim?>
+
+    /** The account the banner names after a phone paired the box as [uid], while it is up; see [AccountNotice]. */
+    fun accountNotice(uid: String): Flow<String?>
 }
 
 /**
@@ -55,12 +60,14 @@ class FirestoreOperatorPairing @Inject constructor(
     reporter: ContractIssueReporter,
     clock: PairingClock,
     random: Random,
+    private val serverClock: ServerClock,
     @ApplicationContext private val context: Context,
 ) : OperatorPairing {
 
     // Built here, not injected: `:data` binds the device repository and the gateway to the login's app.
     private val gateway = FirestorePairingGateway(db)
-    private val session = PairingSession(FirestoreDeviceRepository(auth, db, reporter), gateway, clock, random)
+    private val devices = FirestoreDeviceRepository(auth, db, reporter)
+    private val session = PairingSession(devices, gateway, clock, random, serverClock)
 
     override suspend fun restore(): String? {
         // Releases before the box had an app of its own kept its anonymous user in the login's Auth.
@@ -76,6 +83,8 @@ class FirestoreOperatorPairing @Inject constructor(
     override fun run(renew: Flow<Unit>): Flow<PairingState> = session.run(info(), ::freeBytes, renew)
 
     override fun claim(uid: String): Flow<BoxClaim?> = gateway.claim(uid)
+
+    override fun accountNotice(uid: String): Flow<String?> = AccountNotice.of(devices.device(uid), serverClock::nowMillis)
 
     // `app: operator` is what makes media-api mark the box `operatorBox` when a phone pairs it, which is
     // what lets the rules accept this box's queue-number writes.
