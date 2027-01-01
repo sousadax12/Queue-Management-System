@@ -5,7 +5,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
   onSnapshot,
   query,
   serverTimestamp,
@@ -71,6 +70,7 @@ export interface QueueForm {
 
 export interface QueueRow {
   id: string;
+  siteId: string;
   name: string;
   icon: number;
   backgroundColor: number;
@@ -142,6 +142,7 @@ export function toQueueRow(id: string, data: Record<string, unknown>): QueueRow 
   const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback);
   return {
     id,
+    siteId: typeof data.siteId === 'string' ? data.siteId : '',
     name: typeof data.name === 'string' ? data.name : '',
     icon: num(data.icon, QUEUE_DEFAULTS.icon),
     backgroundColor: num(data.backgroundColor, QUEUE_DEFAULTS.backgroundColor),
@@ -159,28 +160,39 @@ export function sortQueues(rows: QueueRow[]): QueueRow[] {
   return [...rows].sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id));
 }
 
-/** Names are unique within the account, ignoring case and surrounding spaces. */
-export function nameTaken(name: string, rows: QueueRow[], selfId?: string): boolean {
+/**
+ * Names are unique within an establishment, ignoring case and surrounding spaces: only the queues
+ * of `siteId` count. Rules cannot check it, so the form does.
+ */
+export function nameTaken(
+  name: string,
+  rows: QueueRow[],
+  siteId: string,
+  selfId?: string,
+): boolean {
   const key = name.trim().toLowerCase();
-  return rows.some((r) => r.id !== selfId && r.name.trim().toLowerCase() === key);
+  return rows.some(
+    (r) => r.siteId === siteId && r.id !== selfId && r.name.trim().toLowerCase() === key,
+  );
 }
 
 export type QueueList =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: QueueRow[] };
 
 /**
- * The account's queues, live. A manager's rules match only queries that name their
- * establishment, so `siteId` narrows the query; an admin passes null for the whole account.
+ * The queues of the account, live; a manager's rules match only queries that name their
+ * establishments, so `scope` narrows it, and an admin passes null for the whole account.
  */
-export function useQueues(orgId: string, siteId: string | null = null): QueueList {
+export function useQueues(orgId: string, scope: string[] | null = null): QueueList {
   const db = useDb();
   const [state, setState] = useState<QueueList>({ status: 'loading' });
+  const key = scope?.join(',') ?? null;
   useEffect(() => {
     return onSnapshot(
       query(
         collection(db, 'queues'),
         where('orgId', '==', orgId),
-        ...(siteId === null ? [] : [where('siteId', '==', siteId)]),
+        ...(key === null ? [] : [where('siteId', 'in', key.split(','))]),
       ),
       (snap) => {
         setState({
@@ -192,48 +204,8 @@ export function useQueues(orgId: string, siteId: string | null = null): QueueLis
         setState({ status: 'error' });
       },
     );
-  }, [db, orgId, siteId]);
+  }, [db, orgId, key]);
   return state;
-}
-
-export type StarterSite =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'none' }
-  | { status: 'ready'; siteId: string };
-
-/**
- * The establishment new queues and TVs go into: a manager's own, else the one sign-up made.
- * `none` means the org doc has no starterSiteId.
- */
-export function useEstablishmentSite(
-  orgId: string,
-  managerSite: string | null = null,
-): StarterSite {
-  const db = useDb();
-  const [site, setSite] = useState<StarterSite>({ status: 'loading' });
-  useEffect(() => {
-    if (managerSite !== null) return;
-    let live = true;
-    getDoc(doc(db, 'orgs', orgId))
-      .then((snap) => {
-        const id: unknown = snap.get('starterSiteId');
-        if (live) {
-          setSite(
-            typeof id === 'string' && id !== ''
-              ? { status: 'ready', siteId: id }
-              : { status: 'none' },
-          );
-        }
-      })
-      .catch(() => {
-        if (live) setSite({ status: 'error' });
-      });
-    return () => {
-      live = false;
-    };
-  }, [db, orgId, managerSite]);
-  return managerSite === null ? site : { status: 'ready', siteId: managerSite };
 }
 
 export async function createQueue(

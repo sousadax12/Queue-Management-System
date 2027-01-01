@@ -13,12 +13,13 @@ never clashes with the other packages' emulators, which `pnpm -r test:emulator` 
 fixture plus the Flutter-era legacy queues before each test, and signs in as one persona per
 role:
 
-| Persona                                                                       | Token                                                          |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `platform`, `adminA`, `adminB`, `operatorB`                                   | Claims taken from `users.json` (the media-api mirror)          |
-| `managerA`, `operatorA`                                                       | `manager` / `operator` of org A's site                         |
-| `tvA`, `tvB`, `tvUnclaimed`                                                   | Anonymous, scoped by their `devices/{uid}` fixture             |
-| `anonNoDevice`, `anonForged`, `noRole`, `unknownRole`, `unverified`, unauthed | Outsiders: can read and write nothing (except a box's own doc) |
+| Persona                                                                       | Token                                                           |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `platform`, `adminA`, `adminB`, `operatorB`                                   | Claims taken from `users.json` (the media-api mirror)           |
+| `managerA`, `operatorA`                                                       | `manager` / `operator` of org A's site                          |
+| `managerBoth`                                                                 | `manager` of both establishments of org A (`SITE_A`, `SITE_A2`) |
+| `tvA`, `tvB`, `tvUnclaimed`                                                   | Anonymous, scoped by their `devices/{uid}` fixture              |
+| `anonNoDevice`, `anonForged`, `noRole`, `unknownRole`, `unverified`, unauthed | Outsiders: can read and write nothing (except a box's own doc)  |
 
 Staff and operator personas sign in with `email_verified: true`: the rules ignore the role of an
 account whose email is not verified (`unverified` holds a real operator claim and gets nothing).

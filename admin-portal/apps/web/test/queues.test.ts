@@ -1,6 +1,6 @@
 /**
  * The Queues page writes the contract's queue doc (QUMS-30): colours as unsigned ARGB, the
- * TVs' order for the list, and names unique within the account.
+ * TVs' order for the list, and names unique within an establishment.
  */
 import { queueSchema } from '@qms/contract';
 import { describe, expect, it } from 'vitest';
@@ -15,8 +15,15 @@ import {
   toQueueRow,
 } from '../src/data/queues';
 
-const row = (id: string, name: string): QueueRow =>
-  toQueueRow(id, { name, icon: 0xf007, backgroundColor: 4281162655, number: 3, soundVolume: 0 });
+const row = (id: string, name: string, siteId = 'site_1'): QueueRow =>
+  toQueueRow(id, {
+    siteId,
+    name,
+    icon: 0xf007,
+    backgroundColor: 4281162655,
+    number: 3,
+    soundVolume: 0,
+  });
 
 describe('formFields', () => {
   it('writes the default blue as unsigned ARGB and a trimmed name', () => {
@@ -113,11 +120,16 @@ describe('sortQueues', () => {
   });
 });
 
+// Source: task goal, "queue names are unique per establishment".
 describe('nameTaken', () => {
-  const rows = [row('q1', 'Queue 1'), row('q2', 'Pharmacy')];
+  const rows = [row('q1', 'Queue 1'), row('q2', 'Pharmacy'), row('q3', 'Lab', 'site_2')];
   it('ignores case and spaces, but not the queue being edited', () => {
-    expect(nameTaken(' pharmacy ', rows)).toBe(true);
-    expect(nameTaken('Pharmacy', rows, 'q2')).toBe(false);
-    expect(nameTaken('Lab', rows)).toBe(false);
+    expect(nameTaken(' pharmacy ', rows, 'site_1')).toBe(true);
+    expect(nameTaken('Pharmacy', rows, 'site_1', 'q2')).toBe(false);
+    expect(nameTaken('Cafe', rows, 'site_1')).toBe(false);
+  });
+  it('only counts the queues of the establishment it is asked about', () => {
+    expect(nameTaken('Lab', rows, 'site_1')).toBe(false);
+    expect(nameTaken('Lab', rows, 'site_2')).toBe(true);
   });
 });

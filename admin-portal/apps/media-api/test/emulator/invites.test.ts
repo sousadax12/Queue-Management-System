@@ -158,6 +158,21 @@ describe('GET /api/invites/:id', () => {
     expect(JSON.stringify(r.json)).not.toContain('gerente');
   });
 
+  // Source: review finding, an Admin manages every establishment of the account.
+  it('names the account, not one establishment, for an Admin invite', async () => {
+    const { app, admin } = await setup();
+    const made = await call(app, 'POST', '/api/invites', {
+      token: admin.token,
+      body: { email: 'chefe@gmail.com', role: 'orgAdmin' },
+    });
+    const r = await call(app, 'GET', `/api/invites/${made.json?.id as string}`);
+    expect(r.json).toMatchObject({
+      role: 'orgAdmin',
+      accountName: 'Talho Santos',
+      establishments: [],
+    });
+  });
+
   it('reports expired and cancelled, and knows no other id', async () => {
     const { app, clock, admin } = await setup();
     const made = await call(app, 'POST', '/api/invites', {

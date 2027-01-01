@@ -11,6 +11,7 @@ import { z } from 'zod';
 import type { AuthState } from './auth/context';
 import { PORTAL_ROLES, isAdmin, managesTvs, requireRole, safeRedirect } from './auth/guard';
 import { AppLayout } from './pages/AppLayout';
+import { EstablishmentsPage } from './pages/EstablishmentsPage';
 import { HomePage } from './pages/HomePage';
 import { InvitationsPage } from './pages/InvitationsPage';
 import { InvitePage } from './pages/InvitePage';
@@ -130,6 +131,13 @@ const queuesRoute = createRoute({
   component: QueuesPage,
 });
 
+const establishmentsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/establishments',
+  beforeLoad: requireAdmin,
+  component: EstablishmentsPage,
+});
+
 const peopleRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/people',
@@ -145,7 +153,14 @@ export const routeTree = rootRoute.addChildren([
   noAccessRoute,
   inviteRoute,
   invitationsRoute,
-  appRoute.addChildren([dashboardRoute, queuesRoute, peopleRoute, pairRoute, pairConfirmRoute]),
+  appRoute.addChildren([
+    dashboardRoute,
+    queuesRoute,
+    establishmentsRoute,
+    peopleRoute,
+    pairRoute,
+    pairConfirmRoute,
+  ]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

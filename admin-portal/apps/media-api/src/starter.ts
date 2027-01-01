@@ -31,6 +31,42 @@ export interface StarterInput {
   locale: string;
 }
 
+export interface SiteDocsInput {
+  orgId: string;
+  screenId: string;
+  name: string;
+  timeZone: string;
+  locale: string;
+  by: string;
+}
+
+/** An establishment and its default screen, which shows every queue of the site. */
+export function buildSiteDocs(input: SiteDocsInput): { site: SiteDoc; screen: ScreenDoc } {
+  const audit = { updatedAt: SERVER_TIMESTAMP, updatedBy: input.by };
+  return {
+    site: siteSchema.parse({
+      orgId: input.orgId,
+      name: input.name,
+      timeZone: input.timeZone,
+      locale: input.locale,
+      defaultScreenId: input.screenId,
+      ticker: { feedUrls: [], speedDpPerSec: 60, refreshMinutes: 15 },
+      chime: { enabled: true, volume: 1 },
+      maintenanceHour: 3,
+      ...audit,
+    }),
+    screen: screenSchema.parse({
+      orgId: input.orgId,
+      name: 'Main screen',
+      template: 'queues_only',
+      zones: { queues: { chime: true } },
+      maxVideoHeight: 1080,
+      safeAreaPercent: 5,
+      ...audit,
+    }),
+  };
+}
+
 export interface StarterDocs {
   org: OrgDoc;
   site: SiteDoc;
@@ -55,25 +91,13 @@ export function buildStarterDocs(input: StarterInput): StarterDocs {
       maxDevices: SIGNUP_MAX_DEVICES,
       ...audit,
     }),
-    site: siteSchema.parse({
+    ...buildSiteDocs({
       orgId: ids.org,
+      screenId: ids.screen,
       name: input.accountName,
       timeZone: input.timeZone,
       locale: input.locale,
-      defaultScreenId: ids.screen,
-      ticker: { feedUrls: [], speedDpPerSec: 60, refreshMinutes: 15 },
-      chime: { enabled: true, volume: 1 },
-      maintenanceHour: 3,
-      ...audit,
-    }),
-    screen: screenSchema.parse({
-      orgId: ids.org,
-      name: 'Main screen',
-      template: 'queues_only',
-      zones: { queues: { chime: true } },
-      maxVideoHeight: 1080,
-      safeAreaPercent: 5,
-      ...audit,
+      by: input.uid,
     }),
     queue: queueSchema.parse({
       ...QUEUE_DEFAULTS,

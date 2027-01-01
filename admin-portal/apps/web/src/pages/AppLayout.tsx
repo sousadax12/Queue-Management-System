@@ -16,19 +16,34 @@ export function AppLayout() {
   const email = auth.state.status === 'signedIn' ? auth.state.user.email : null;
   const customer = managesTvs(claims);
 
-  const links = (
-    <>
-      <NavLink
-        component={Link}
-        to="/"
-        label={customer ? 'Your TVs' : 'Dashboard'}
-        activeOptions={{ exact: true }}
-      />
-      {customer && <NavLink component={Link} to="/queues" label="Queues" />}
-      {customer && <NavLink component={Link} to="/pair" label="Add a TV" />}
-      {isAdmin(claims) && <NavLink component={Link} to="/people" label="People" />}
-    </>
-  );
+  // The phone bar fits five labels on one line only with a smaller font and tighter padding.
+  const bar = {
+    root: { padding: '0 4px', justifyContent: 'center' },
+    body: { flex: 'none' },
+    label: { fontSize: 12, whiteSpace: 'nowrap' },
+  } as const;
+  const links = (compact: boolean) => {
+    const styles = compact ? bar : undefined;
+    return (
+      <>
+        <NavLink
+          styles={styles}
+          component={Link}
+          to="/"
+          label={customer ? 'Your TVs' : 'Dashboard'}
+          activeOptions={{ exact: true }}
+        />
+        {customer && <NavLink styles={styles} component={Link} to="/queues" label="Queues" />}
+        {customer && <NavLink styles={styles} component={Link} to="/pair" label="Add a TV" />}
+        {isAdmin(claims) && (
+          <NavLink styles={styles} component={Link} to="/establishments" label="Establishments" />
+        )}
+        {isAdmin(claims) && (
+          <NavLink styles={styles} component={Link} to="/people" label="People" />
+        )}
+      </>
+    );
+  };
 
   return (
     <AppShell
@@ -55,13 +70,13 @@ export function AppLayout() {
           </Group>
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="sm">{links}</AppShell.Navbar>
+      <AppShell.Navbar p="sm">{links(false)}</AppShell.Navbar>
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>
       <AppShell.Footer hiddenFrom="sm" pb="env(safe-area-inset-bottom)">
         <Group h={56} grow gap={0} wrap="nowrap">
-          {links}
+          {links(true)}
         </Group>
       </AppShell.Footer>
     </AppShell>

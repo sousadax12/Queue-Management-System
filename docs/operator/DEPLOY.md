@@ -348,7 +348,8 @@ Run these one at a time. `$BUILD_TOOLS` is your newest `$ANDROID_HOME/build-tool
 
 8. **Pair the box from the portal.** The login screen shows a QR code and a code beside the
    form. In the portal, sign in as the account's admin, open **Add a TV** and scan or type the
-   code. The box then shows the queues of the account's starter site and names the account for
+   code. The box then shows the queues of the establishment it was paired into (the
+   account's first one unless you pick another) and names the account for
    a minute. This is how a box joins an account; it needs no password on the box. An account
    the portal does not manage yet (a hand-made org with no admin) first needs one:
    `pnpm grant-org-admin` ([operator accounts](../operator-accounts.md#make-an-existing-account-an-org-admin)).

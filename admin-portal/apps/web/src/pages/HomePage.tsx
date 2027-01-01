@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { managerSiteOf, managesTvs } from '../auth/guard';
+import { scopeOf, managesTvs } from '../auth/guard';
 import { DashboardPage } from './DashboardPage';
 import { TvsPage } from './TvsPage';
 
@@ -9,7 +9,7 @@ const appRoute = getRouteApi('/app');
 export function HomePage() {
   const { claims } = appRoute.useRouteContext();
   return managesTvs(claims) ? (
-    <TvsPage orgId={claims.org} managerSite={managerSiteOf(claims)} />
+    <TvsPage orgId={claims.org} scope={scopeOf(claims)} />
   ) : (
     <DashboardPage />
   );

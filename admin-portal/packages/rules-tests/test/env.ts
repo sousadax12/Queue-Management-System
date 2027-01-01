@@ -50,6 +50,8 @@ const EMULATOR = {
 export const ORG_A = 'org_lojas_7Hq2';
 export const SITE_A = 'site_porto_3fKq';
 export const SCREEN_A = 'scr_lobby_left_Q2mz';
+/** A second establishment of org A; the fixtures have one, so tests that need it seed it. */
+export const SITE_A2 = 'site_porto_norte_Q1';
 export const QUEUE_A = 'q_balcao_a_P4tc';
 export const PLAYLIST_A_ORGWIDE = 'pl_promo_nov_Zx81';
 export const MEDIA_A = 'md_bunny_8f2c';
@@ -75,6 +77,7 @@ export const UID = {
   // Not in the fixtures (no users/{uid} mirror): only their claims matter to the rules.
   managerA: 'uid_lojas_manager_R5st',
   operatorA: 'uid_lojas_operator_W2qa',
+  managerBoth: 'uid_lojas_manager_both_T9ze',
   noRole: 'uid_no_role_J8kd',
   unknownRole: 'uid_unknown_role_E3np',
   unverified: 'uid_unverified_op_H6vb',
@@ -118,6 +121,11 @@ export const PERSONAS = {
   managerA: {
     uid: UID.managerA,
     token: password({ role: 'manager', org: ORG_A, sites: [SITE_A] }, 'm@x.test'),
+  },
+  /** A manager of both establishments of org A. */
+  managerBoth: {
+    uid: UID.managerBoth,
+    token: password({ role: 'manager', org: ORG_A, sites: [SITE_A, SITE_A2] }, 'mb@x.test'),
   },
   operatorA: {
     uid: UID.operatorA,

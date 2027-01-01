@@ -39,7 +39,7 @@ const CLAIM_MESSAGE: Partial<Record<ClaimErrorCode, string>> = {
 
 /**
  * Pairs the box behind `code` into a site of the caller's org (the account's starter site unless
- * `siteId` names one): the contract's claim transaction on the
+ * `siteId` names one; the caller has checked they manage it): the contract's claim transaction on the
  * Admin SDK, with the account's limits checked in the same transaction so two quick pairings
  * cannot both take the last slot.
  */
@@ -62,6 +62,10 @@ export async function pairBox(
   }
   const siteSnap = await db.doc(paths.site(siteId)).get();
   const site = siteSnap.exists ? siteSchema.safeParse(fromFirestore(siteSnap.data())) : null;
+  // A site of another account looks the same as one that does not exist.
+  if (input.siteId !== undefined && (!site?.success || site.data.orgId !== input.orgId)) {
+    throw new ApiError(404, 'site_not_found', 'That establishment is not in your account');
+  }
   if (!site?.success || site.data.orgId !== input.orgId || site.data.defaultScreenId === null) {
     throw new ApiError(409, 'no_starter_site', 'This account has no site to pair TVs into');
   }

@@ -66,7 +66,8 @@ describe('a manager pairs and unpairs TVs of their own sites', () => {
     const other = await signedUp(app, await person('other@x.test'));
     await seedBox(clock, { uid: 'box1', code: 'K7M3QX' });
     const r = await pair(app, admin.token, 'K7M3QX', other.siteId);
-    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect(r.status).toBe(404);
+    expect(r.json?.error).toBe('site_not_found');
     expect((await readDoc('devices/box1'))?.orgId).toBeUndefined();
   });
 
@@ -100,5 +101,34 @@ describe('a manager pairs and unpairs TVs of their own sites', () => {
     expect(
       (await call(app, 'DELETE', '/api/devices/box1', { token: await op.token() })).status,
     ).toBe(403);
+  });
+
+  // Source: task goal, "Invites pick establishments for a Manager"; "/api/pair takes siteId, checks the caller manages it".
+  it('a manager of two sites must name which one, and pairs into either', async () => {
+    const { app, clock, admin } = await setup();
+    const both = await joined(app, admin, await person('two@santos.test'), {
+      role: 'manager',
+      siteIds: [admin.siteId, 'site_second'],
+    });
+    await seedBox(clock, { uid: 'box1', code: 'K7M3QX' });
+    const unnamed = await pair(app, both, 'K7M3QX');
+    expect(unnamed.status).toBe(400);
+    expect(unnamed.json?.error).toBe('site_required');
+    expect((await pair(app, both, 'K7M3QX', 'site_second')).json).toMatchObject({
+      siteId: 'site_second',
+    });
+  });
+
+  // Source: task goal, "keeps the account's TV limit" across establishments.
+  it('the account’s TV limit counts boxes in every establishment', async () => {
+    const { app, clock, admin } = await setup();
+    const sites = [admin.siteId, 'site_second', admin.siteId, 'site_second'];
+    const codes = ['K7M3QX', 'H8N4RY', 'P9T2WZ', 'C5D6EF'];
+    const results: number[] = [];
+    for (const [i, code] of codes.entries()) {
+      await seedBox(clock, { uid: `box${i}`, code });
+      results.push((await pair(app, admin.token, code, sites[i])).status);
+    }
+    expect(results).toEqual([200, 200, 200, 403]);
   });
 });

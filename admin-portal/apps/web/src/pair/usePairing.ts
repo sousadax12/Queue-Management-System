@@ -9,13 +9,16 @@ export type PairingState =
   | { status: 'paired'; tv: PairedTv }
   | { status: 'failed'; message: string };
 
-/** Pairs the TV behind a scanned link, a typed code or a bare code, one attempt at a time. */
+/**
+ * Pairs the TV behind a scanned link, a typed code or a bare code, one attempt at a time, into
+ * the establishment named (or the server's default when there is only one).
+ */
 export function usePairing() {
   const { api } = useAuth();
   const [state, setState] = useState<PairingState>({ status: 'idle' });
   const inFlight = useRef(false);
 
-  const pair = async (text: string) => {
+  const pair = async (text: string, siteId?: string) => {
     if (inFlight.current) return;
     // The TV shows its code split 3+3, so a typed code may hold a space.
     const code = parsePairingQr(text.replace(/\s+/g, ''));
@@ -29,7 +32,7 @@ export function usePairing() {
     inFlight.current = true;
     setState({ status: 'pairing' });
     try {
-      setState({ status: 'paired', tv: await api.pair(code) });
+      setState({ status: 'paired', tv: await api.pair(code, siteId) });
     } catch (err) {
       setState({
         status: 'failed',

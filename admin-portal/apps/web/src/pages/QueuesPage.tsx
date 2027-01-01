@@ -19,11 +19,11 @@ import {
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { getRouteApi } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { useAuth } from '../auth/context';
-import { managerSiteOf, managesTvs } from '../auth/guard';
+import { managesTvs, scopeOf } from '../auth/guard';
 import { useDb } from '../data/context';
 import {
   MAX_QUEUE_NAME,
@@ -41,9 +41,10 @@ import {
   resetQueue,
   updateQueue,
   useQueues,
-  useEstablishmentSite,
 } from '../data/queues';
+import { type Establishment, useEstablishments } from '../data/establishment';
 import { VIDEO_LABELS, checkVideoLink } from '../data/video';
+import { EstablishmentSelect } from './EstablishmentSelect';
 import { Glyph } from './Glyph';
 import { IconPicker } from './IconPicker';
 
@@ -86,14 +87,12 @@ const appRoute = getRouteApi('/app');
 export function QueuesPage() {
   const { claims } = appRoute.useRouteContext();
   // requireTvManager already sent everyone else away.
-  return managesTvs(claims) ? (
-    <Queues orgId={claims.org} managerSite={managerSiteOf(claims)} />
-  ) : null;
+  return managesTvs(claims) ? <Queues orgId={claims.org} scope={scopeOf(claims)} /> : null;
 }
 
-function Queues({ orgId, managerSite }: { orgId: string; managerSite: string | null }) {
-  const queues = useQueues(orgId, managerSite);
-  const site = useEstablishmentSite(orgId, managerSite);
+function Queues({ orgId, scope }: { orgId: string; scope: string[] | null }) {
+  const queues = useQueues(orgId, scope);
+  const establishments = useEstablishments(orgId, scope);
   const db = useDb();
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<QueueRow | null>(null);
@@ -103,7 +102,8 @@ function Queues({ orgId, managerSite }: { orgId: string; managerSite: string | n
   const rows = queues.status === 'ready' ? queues.rows : [];
   // The live row, so the form's "Now at" follows a TV moving the number.
   const editingRow = editing && editing !== 'new' ? rows.find((q) => q.id === editing) : undefined;
-  const siteId = site.status === 'ready' ? site.siteId : null;
+  const sites = establishments.status === 'ready' ? establishments.sites : [];
+  const several = sites.length > 1;
 
   const remove = async (queue: QueueRow) => {
     setBusy(true);
@@ -122,7 +122,7 @@ function Queues({ orgId, managerSite }: { orgId: string; managerSite: string | n
     <Stack>
       <Group justify="space-between" wrap="nowrap">
         <Title order={2}>Queues</Title>
-        {siteId && (
+        {sites.length > 0 && (
           <Button
             onClick={() => {
               setEditing('new');
@@ -132,20 +132,20 @@ function Queues({ orgId, managerSite }: { orgId: string; managerSite: string | n
           </Button>
         )}
       </Group>
-      {(queues.status === 'loading' || site.status === 'loading') && (
+      {(queues.status === 'loading' || establishments.status === 'loading') && (
         <Loader size="sm" aria-label="Loading your queues" />
       )}
-      {(queues.status === 'error' || site.status === 'error') && (
+      {(queues.status === 'error' || establishments.status === 'error') && (
         <Alert color="red" variant="light">
           Could not load your queues. Check your connection and reload.
         </Alert>
       )}
-      {site.status === 'none' && (
+      {establishments.status === 'ready' && sites.length === 0 && (
         <Alert color="red" variant="light">
-          Your account has no site to put queues in yet. Contact support.
+          Your account has no establishment to put queues in yet. Contact support.
         </Alert>
       )}
-      {queues.status === 'ready' && siteId && rows.length === 0 && (
+      {queues.status === 'ready' && sites.length > 0 && rows.length === 0 && (
         <Paper withBorder p="lg">
           <Stack align="flex-start">
             <Text c="dimmed">No queues yet. TVs show the queues you add here.</Text>
@@ -159,64 +159,20 @@ function Queues({ orgId, managerSite }: { orgId: string; managerSite: string | n
           </Stack>
         </Paper>
       )}
-      {rows.map((q) => (
-        <Paper key={q.id} withBorder p="md" data-testid="queue-row">
-          <Group justify="space-between" align="center" wrap="nowrap">
-            <Group wrap="nowrap" style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  background: argbToHex(q.backgroundColor),
-                  color: argbToHex(q.foregroundColor),
-                  width: 44,
-                  height: 44,
-                  flex: 'none',
-                  borderRadius: 8,
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontSize: 20,
-                }}
-              >
-                <Glyph codePoint={q.icon} />
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <Group gap="xs" wrap="nowrap">
-                  <Text fw={600} truncate>
-                    {q.name}
-                  </Text>
-                  {q.videoURL.trim() !== '' && (
-                    <span role="img" aria-label="Has a video" title="Has a video">
-                      <Glyph codePoint={0xf03d} />
-                    </span>
-                  )}
-                </Group>
-                <Text size="sm" c="dimmed">
-                  {q.sound ? 'Sound on' : 'Sound off'}
-                </Text>
-              </div>
-            </Group>
-            <Group wrap="nowrap" gap="md">
-              <Text fw={700} size="xl" aria-label={`Number ${q.number}`} data-testid="queue-number">
-                {q.number}
-              </Text>
-              <Button
-                variant="default"
-                size="xs"
-                aria-label={`Edit ${q.name}`}
-                onClick={() => {
-                  setEditing(q.id);
-                }}
-              >
-                Edit
-              </Button>
-            </Group>
-          </Group>
-        </Paper>
-      ))}
-      {editing !== null && siteId && (editing === 'new' || editingRow) && (
+      {queues.status === 'ready' &&
+        sites.map((site) => (
+          <SiteQueues
+            key={site.id}
+            heading={several && rows.length > 0 ? site.name : null}
+            rows={rows.filter((q) => q.siteId === site.id)}
+            onEdit={setEditing}
+          />
+        ))}
+      {editing !== null && sites.length > 0 && (editing === 'new' || editingRow) && (
         <QueueModal
           key={editing}
           orgId={orgId}
-          siteId={siteId}
+          sites={sites}
           editing={editingRow ?? null}
           rows={rows}
           onClose={() => {
@@ -265,6 +221,78 @@ function Queues({ orgId, managerSite }: { orgId: string; managerSite: string | n
   );
 }
 
+/** One establishment's queues; its name heads them only when the account has several. */
+function SiteQueues({
+  heading,
+  rows,
+  onEdit,
+}: {
+  heading: string | null;
+  rows: QueueRow[];
+  onEdit: (id: string) => void;
+}) {
+  if (heading === null && rows.length === 0) return null;
+  return (
+    <Stack gap="xs" data-testid="establishment-queues">
+      {heading !== null && <Title order={4}>{heading}</Title>}
+      {heading !== null && rows.length === 0 && <Text c="dimmed">No queues here yet.</Text>}
+      {rows.map((q) => (
+        <Paper key={q.id} withBorder p="md" data-testid="queue-row">
+          <Group justify="space-between" align="center" wrap="nowrap">
+            <Group wrap="nowrap" style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  background: argbToHex(q.backgroundColor),
+                  color: argbToHex(q.foregroundColor),
+                  width: 44,
+                  height: 44,
+                  flex: 'none',
+                  borderRadius: 8,
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontSize: 20,
+                }}
+              >
+                <Glyph codePoint={q.icon} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <Group gap="xs" wrap="nowrap">
+                  <Text fw={600} truncate>
+                    {q.name}
+                  </Text>
+                  {q.videoURL.trim() !== '' && (
+                    <span role="img" aria-label="Has a video" title="Has a video">
+                      <Glyph codePoint={0xf03d} />
+                    </span>
+                  )}
+                </Group>
+                <Text size="sm" c="dimmed">
+                  {q.sound ? 'Sound on' : 'Sound off'}
+                </Text>
+              </div>
+            </Group>
+            <Group wrap="nowrap" gap="md">
+              <Text fw={700} size="xl" aria-label={`Number ${q.number}`} data-testid="queue-number">
+                {q.number}
+              </Text>
+              <Button
+                variant="default"
+                size="xs"
+                aria-label={`Edit ${q.name}`}
+                onClick={() => {
+                  onEdit(q.id);
+                }}
+              >
+                Edit
+              </Button>
+            </Group>
+          </Group>
+        </Paper>
+      ))}
+    </Stack>
+  );
+}
+
 interface FormValues extends Omit<QueueForm, 'foregroundColor'> {
   /** `null` follows the background: white or black, whichever reads better. */
   foregroundColor: string | null;
@@ -277,14 +305,14 @@ const TEXT_COLOURS = [
 
 function QueueModal({
   orgId,
-  siteId,
+  sites,
   editing: live,
   rows,
   onClose,
   onDelete,
 }: {
   orgId: string;
-  siteId: string;
+  sites: Establishment[];
   /** The queue's live row: only its number is read after the form opens. */
   editing: QueueRow | null;
   rows: QueueRow[];
@@ -300,6 +328,8 @@ function QueueModal({
   const [resetting, setResetting] = useState(false);
   const [picking, setPicking] = useState(false);
   const [otherLabel, setOtherLabel] = useState<string | null>(null);
+  // A queue stays in its establishment; a new one goes where the person picks.
+  const [siteId, setSiteId] = useState(editing?.siteId ?? sites[0]?.id ?? '');
   const initial = editing ? formOf(editing) : NEW_QUEUE_FORM;
   const schema = useMemo(
     () =>
@@ -310,7 +340,7 @@ function QueueModal({
           .min(1, 'Enter a name')
           .max(MAX_QUEUE_NAME, `Use ${MAX_QUEUE_NAME} characters or fewer`)
           .refine(
-            (n) => !nameTaken(n, rows, editing?.id),
+            (n) => !nameTaken(n, rows, siteId, editing?.id),
             'You already have a queue with this name',
           ),
         icon: z.number(),
@@ -325,7 +355,7 @@ function QueueModal({
         }),
         videoSound: z.boolean(),
       }),
-    [rows, editing],
+    [rows, editing, siteId],
   );
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -338,6 +368,10 @@ function QueueModal({
     },
   });
   const { errors, isSubmitting } = form.formState;
+  // The name's uniqueness depends on the establishment, so picking another re-checks it.
+  useEffect(() => {
+    if (form.getValues('name') !== '') void form.trigger('name');
+  }, [siteId, form]);
   const [name, icon, background, foreground, videoURL] = useWatch({
     control: form.control,
     name: ['name', 'icon', 'backgroundColor', 'foregroundColor', 'videoURL'],
@@ -398,6 +432,9 @@ function QueueModal({
         noValidate
       >
         <Stack>
+          {sites.length > 1 && !editing && (
+            <EstablishmentSelect sites={sites} value={siteId} onChange={setSiteId} />
+          )}
           <TextInput
             label="Name"
             data-autofocus

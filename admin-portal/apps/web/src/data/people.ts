@@ -10,18 +10,25 @@ export interface MemberRow {
   email: string;
   displayName: string | null;
   role: MemberRole;
+  /** Establishments of a manager or box sign-in; empty for an admin. */
+  sites: string[];
 }
 
 export interface InviteRow {
   id: string;
   email: string;
   role: InviteRole;
+  /** Establishments a manager is invited to; empty for an admin. */
+  siteIds: string[];
   expiresAtMs: number;
 }
 
 export type Live<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: T[] };
 
 const byEmail = (a: { email: string }, b: { email: string }) => a.email.localeCompare(b.email);
+
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
 const MEMBER_ROLES: readonly string[] = ['orgAdmin', 'manager', 'operator'];
 
@@ -34,6 +41,7 @@ export function toMemberRow(data: Record<string, unknown>): MemberRow | null {
     email,
     displayName: typeof displayName === 'string' && displayName !== '' ? displayName : null,
     role: role as MemberRole,
+    sites: strings(data.sites),
   };
 }
 
@@ -48,7 +56,7 @@ export function toInviteRow(
   const { email, role } = data;
   if (data.status !== 'pending' || expiresAtMs === null || expiresAtMs <= nowMs) return null;
   if (typeof email !== 'string' || (role !== 'orgAdmin' && role !== 'manager')) return null;
-  return { id, email, role, expiresAtMs };
+  return { id, email, role, siteIds: strings(data.siteIds), expiresAtMs };
 }
 
 /** The account's people, live. Only admins may read them: the rules need the query to name the account. */
@@ -99,4 +107,9 @@ export const ROLE_NAMES: Record<MemberRole, string> = { ...ROLE_LABELS, operator
 
 export function inviteLink(origin: string, id: string): string {
   return `${origin}/invite/${id}`;
+}
+
+/** "Porto, Lisboa": the names of the establishments, in the order given; a removed one is skipped. */
+export function siteNames(ids: readonly string[], names: ReadonlyMap<string, string>): string {
+  return ids.flatMap((id) => names.get(id) ?? []).join(', ');
 }

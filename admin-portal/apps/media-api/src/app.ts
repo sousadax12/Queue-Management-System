@@ -16,7 +16,8 @@ import { changeMember, memberPatchSchema, removeMember, toResponse } from './mem
 import { describeMe, switchActive } from './me.js';
 import { type Env, activeOf, orgAdminOf, requireVerifiedUser, staffOf } from './auth.js';
 import type { Deps } from './deps.js';
-import { unpairDevice } from './devices.js';
+import { moveDevice, unpairDevice } from './devices.js';
+import { createSite, siteRequestSchema } from './sites.js';
 import { ApiError } from './errors.js';
 import { pairBox } from './pair.js';
 import { RateLimiter } from './rate-limit.js';
@@ -56,6 +57,7 @@ const pairBodySchema = z.strictObject({
   code: z.string().max(200),
   siteId: docIdSchema.optional(),
 });
+const moveBodySchema = z.strictObject({ siteId: docIdSchema });
 const activeBodySchema = z.strictObject({ orgId: docIdSchema });
 
 async function jsonBody(req: Request): Promise<unknown> {
@@ -137,6 +139,30 @@ export function createApp(deps: Deps): Hono<Env> {
       screenId: r.screenId,
       name: r.name,
     });
+  });
+
+  app.post('/api/devices/:uid/move', verified, async (c) => {
+    const caller = c.get('caller');
+    const staff = staffOf(caller);
+    const body = moveBodySchema.safeParse(await jsonBody(c.req.raw));
+    if (!body.success) throw new ApiError(400, 'bad_request', body.error.message);
+    const moved = await moveDevice(deps, {
+      uid: c.req.param('uid'),
+      siteId: body.data.siteId,
+      orgId: staff.orgId,
+      by: caller.uid,
+      sites: staff.role === 'manager' ? staff.sites : null,
+    });
+    return c.json(moved);
+  });
+
+  app.post('/api/sites', verified, async (c) => {
+    const caller = c.get('caller');
+    const orgId = orgAdminOf(caller);
+    const input = siteRequestSchema.safeParse(await jsonBody(c.req.raw));
+    if (!input.success) throw new ApiError(400, 'bad_request', input.error.message);
+    const created = await createSite(deps, staffOf(caller), caller.uid, input.data);
+    return c.json({ orgId, ...created }, 201);
   });
 
   app.delete('/api/devices/:uid', verified, async (c) => {

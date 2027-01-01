@@ -13,9 +13,12 @@ export function managesTvs(claims: CustomClaims): claims is CustomClaims & { org
   );
 }
 
-/** The establishment a manager's queries must name; admins and operators are not narrowed. */
-export function managerSiteOf(claims: CustomClaims): string | null {
-  return claims.role === 'manager' ? (claims.sites[0] ?? null) : null;
+/**
+ * The establishments a manager's queries must name; admins and operators are not narrowed (null),
+ * because the rules only match a manager's query when it names their establishments.
+ */
+export function scopeOf(claims: CustomClaims): string[] | null {
+  return claims.role === 'manager' ? claims.sites : null;
 }
 
 /** Only an account's admins manage its people. */
