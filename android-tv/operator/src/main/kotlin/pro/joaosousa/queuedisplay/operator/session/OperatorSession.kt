@@ -80,8 +80,9 @@ class OperatorSession @Inject constructor(
                 resolveAfterSignIn(user)
             } catch (e: AuthException) {
                 // Sign-in may have succeeded and only the token refresh failed: don't keep a
-                // half-checked session around.
-                auth.signOut()
+                // half-checked session around. A box's anonymous pairing identity is not one:
+                // dropping it on a typo would orphan the device document its code belongs to.
+                if (auth.currentUser()?.isAnonymous != true) auth.signOut()
                 SessionState.SignedOut(LoginFailure.from(e))
             }
         }

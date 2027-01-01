@@ -246,6 +246,18 @@ class OperatorSessionTest {
     }
 
     @Test
+    fun `a wrong password keeps the identity of a box that is pairing`() = runTest {
+        auth.restore("anon", claims = emptyMap(), anonymous = true)
+        auth.accounts["op@example.com"] = FakeOperatorAuth.Account("secret", operatorClaims())
+
+        session.signIn("op@example.com", "wrong")
+
+        assertEquals(SessionState.SignedOut(LoginFailure.Known.WrongCredentials), session.state.value)
+        assertEquals(0, auth.signOuts)
+        assertEquals("uid-anon", auth.user?.uid)
+    }
+
+    @Test
     fun `a failed token refresh after sign-in signs out and reports the error`() = runTest {
         auth.accounts["op@example.com"] = FakeOperatorAuth.Account("secret", operatorClaims())
         auth.claimsFailure = AuthException("network-request-failed", "A network error occurred")
