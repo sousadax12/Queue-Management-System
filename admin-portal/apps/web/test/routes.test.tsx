@@ -77,6 +77,17 @@ describe('route guard', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
+  it('sends staff away from the Queues page, which only customers have', async () => {
+    const manager = signedIn({
+      kind: 'staff',
+      claims: { role: 'manager', org: 'org_a', sites: ['site_1'] },
+    });
+    const { router } = renderAt('/queues', manager);
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('link', { name: 'Queues' })).not.toBeInTheDocument();
+  });
+
   it("says why a new customer's account could not be set up, and offers to try again", async () => {
     const { acts } = renderAt(
       '/',

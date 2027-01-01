@@ -1,6 +1,16 @@
 import { expect, type Page } from '@playwright/test';
 import { connect, createPairingCode, resolveTarget } from '@qms/contract/admin';
 import { Timestamp } from 'firebase-admin/firestore';
+import { deleteApp, initializeApp } from 'firebase/app';
+import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
+import {
+  collection,
+  connectFirestoreEmulator,
+  getDocs,
+  getFirestore,
+  query,
+  where,
+} from 'firebase/firestore';
 import { randomUUID } from 'node:crypto';
 
 const admin = connect(resolveTarget());
@@ -72,4 +82,46 @@ export async function signInWithGoogle(
   await handler.locator('#sign-in').click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   return email;
+}
+
+/** The site sign-up made for a customer. */
+export async function starterSiteOf(email: string): Promise<string> {
+  const org = (await claimsOf(email))?.org as string;
+  const snap = await admin.db.doc(`orgs/${org}`).get();
+  return snap.get('starterSiteId') as string;
+}
+
+/** What a TV of `siteId` reads: the display's own query, signed in anonymously like a paired box. */
+export async function queuesReadByTv(
+  siteId: string,
+  orgId: string,
+): Promise<Record<string, unknown>[]> {
+  const app = initializeApp({ projectId: 'demo-qms', apiKey: 'demo-key' }, `tv-${randomUUID()}`);
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, {
+    disableWarnings: true,
+  });
+  const db = getFirestore(app);
+  const [host = '', port = ''] = (process.env.FIRESTORE_EMULATOR_HOST ?? '').split(':');
+  connectFirestoreEmulator(db, host, Number(port));
+  try {
+    const { user } = await signInAnonymously(auth);
+    await admin.db.doc(`devices/${user.uid}`).set({ orgId, siteId, lastSeenAt: Timestamp.now() });
+    const snap = await getDocs(query(collection(db, 'queues'), where('siteId', '==', siteId)));
+    return snap.docs.map((d) => d.data());
+  } finally {
+    await deleteApp(app);
+  }
+}
+
+/** What the operator TV does: sets a queue's number (the Admin SDK stands in for its write). */
+export async function setQueueNumber(siteId: string, name: string, number: number): Promise<void> {
+  const snap = await admin.db
+    .collection('queues')
+    .where('siteId', '==', siteId)
+    .where('name', '==', name)
+    .get();
+  const [queue] = snap.docs;
+  if (!queue) throw new Error(`no queue ${name}`);
+  await queue.ref.update({ number });
 }
