@@ -8,9 +8,16 @@ and password. Under `firestore.rules` v1 an account only works if:
 - it has the custom claims `{role, org, sites}`: `role` is `operator` or `manager`, `org` is
   the org id, and `sites` lists the sites whose queues it may see and advance.
 
-Until the portal manages accounts (media-api, A4), the `grant-operator` CLI creates them. It
-lives in [`admin-portal/packages/contract`](../admin-portal/packages/contract), beside
-`grant-platform-admin`, and uses the Admin SDK.
+**Pairing is the way a box joins an account.** The native operator app shows a pairing code at
+its login screen; an admin adds it in the portal (**Add a TV**), and the box needs no password.
+The shared operator account below is kept only for boxes that cannot pair: the Flutter operator
+app, which has no pairing screen until it is cut over, and any box where pairing is not possible.
+Once every box of an account is paired, reset the shared account's password in the Firebase
+console so that no box can sign in with it.
+
+The `grant-operator` CLI creates these accounts. It lives in
+[`admin-portal/packages/contract`](../admin-portal/packages/contract), beside
+`grant-platform-admin` and `grant-org-admin`, and uses the Admin SDK.
 
 ## Before you start: backfill the queues
 
@@ -95,10 +102,54 @@ verified, because the rules ignore unverified accounts.
 A box that is already signed in picks up new claims on its next ID-token refresh (at most an
 hour), or right away when the operator signs out and in again.
 
+## Make an existing account an org admin
+
+An org set up by hand, before the portal, has operator accounts but no admin, no pairing site
+and no default screen, so nobody sees **Your TVs** and a box cannot pair into it (pairing
+answers `no_starter_site`). `grant-org-admin` fixes that for an account that already exists,
+the org and one of its sites:
+
+```bash
+cd admin-portal
+pnpm grant-org-admin --email owner@example.com --org <orgId> --site <siteId> --project <id> --dry-run
+pnpm grant-org-admin --email owner@example.com --org <orgId> --site <siteId> --project <id>
+```
+
+It sets the claims `{role: orgAdmin, org, sites: []}` (other claims kept) and the `users/{uid}`
+mirror; sets the org's `starterSiteId` to the site when the org has none; and, when the site has
+no `defaultScreenId`, creates a `queues_only` screen like the sign-up starter screen and points
+the site at it. It leaves `maxDevices` unset (no TV limit) unless you pass `--max-devices <n>`,
+and it never touches queues or other accounts. It is safe to run twice.
+
+| Option              | What it does                                                     |
+| ------------------- | ---------------------------------------------------------------- |
+| `--email <email>`   | Required. An account that already exists.                        |
+| `--org <orgId>`     | Required. Must exist.                                            |
+| `--site <siteId>`   | Required. Must belong to `--org`; new boxes pair into it.        |
+| `--max-devices <n>` | Set the org's TV limit. Omitted: the limit is left as it is.     |
+| `--leave-org`       | Allow an account that already works for another org; see below.  |
+| `--dry-run`         | Check everything, print the steps, write nothing.                |
+| `--project <id>`    | A real project. Without it the CLI targets the emulators.        |
+| `--production`      | Also required for the production project (`santos-1b6f6`).       |
+| `--by <who>`        | `updatedBy` on what it writes. Default `script:grant-org-admin`. |
+
+It refuses a missing account, org or site, a site of another org, and a platform admin. An
+account that already works for **another org** needs `--leave-org`. When that account admins the
+other org, the flag also sends every TV of that org back to its pairing screen, as
+`DELETE /api/devices/:uid` does for one TV (the box's own screen is removed too), because those
+TVs would otherwise stay in an org nobody administers. The dry run lists them.
+
+Everything is checked before anything is written. The writes run in this order: the TVs, the
+screen, the site, the org, then the claims and the mirror. If one fails, the error lists what
+was already written; run it again to finish. The new admin picks up the role when they sign out
+and in again. Then pair each box as above.
+
 ## Tests
 
 - `admin-portal/packages/contract/test/emulator/grant-operator.emulator.test.ts`: the CLI and
   its checks, on the Auth and Firestore emulators.
+- `admin-portal/packages/contract/test/emulator/grant-org-admin.emulator.test.ts`:
+  `grant-org-admin`: each write, each refusal, the dry run, `--leave-org` and a failure partway.
 - `admin-portal/packages/rules-tests/test/operator-account.test.ts`: an account the CLI creates
   signs in through the web SDK and runs the operator queue query against the real
   `firestore.rules`. It can advance its own site's queues and is denied another site's or

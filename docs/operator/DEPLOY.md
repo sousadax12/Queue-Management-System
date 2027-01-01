@@ -345,10 +345,17 @@ Run these one at a time. `$BUILD_TOOLS` is your newest `$ANDROID_HOME/build-tool
    adb shell am start -n pro.joaosousa.queue_management_system/pro.joaosousa.queuedisplay.operator.OperatorActivity
    ```
 
-8. **Sign in** with the site's operator account, created with `pnpm grant-operator`
-   ([operator accounts](../operator-accounts.md)). Type the email with the remote, Enter, the
-   password, Enter. **No operator access** means the account has no claims or an unverified
-   email: re-run `grant-operator` for it.
+8. **Pair the box from the portal.** The login screen shows a QR code and a code beside the
+   form. In the portal, sign in as the account's admin, open **Add a TV** and scan or type the
+   code. The box then shows the queues of the account's starter site and names the account for
+   a minute. This is how a box joins an account; it needs no password on the box. An account
+   the portal does not manage yet (a hand-made org with no admin) first needs one:
+   `pnpm grant-org-admin` ([operator accounts](../operator-accounts.md#make-an-existing-account-an-org-admin)).
+   Only a box that cannot pair (no camera or keyboard at hand to use the portal, or an account
+   the portal cannot reach) signs in instead, with the site's shared operator account created
+   with `pnpm grant-operator`: type the email with the remote, Enter, the password, Enter.
+   **No operator access** means the account has no claims or an unverified email: re-run
+   `grant-operator` for it.
 9. **Pick the queue** this box drives: left/right moves the highlight, select picks it.
 10. **Check that it works.** Press right on the remote: the number goes up by one and the chime
     plays. Check that the new number shows on a display of that queue (another box, the TV

@@ -19,7 +19,8 @@
     "backfill:queues": "pnpm --filter @qms/contract backfill:queues",
     "audit:pre-cutover": "pnpm --filter @qms/contract audit:pre-cutover",
     "grant-platform-admin": "pnpm --filter @qms/contract grant-platform-admin",
-    "grant-operator": "pnpm --filter @qms/contract grant-operator"
+    "grant-operator": "pnpm --filter @qms/contract grant-operator",
+    "grant-org-admin": "pnpm --filter @qms/contract grant-org-admin"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
