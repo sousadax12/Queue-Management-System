@@ -24,7 +24,7 @@ test('a customer lists, adds, edits, resets and deletes queues, and a TV reads t
   await page.getByRole('button', { name: 'Add a queue' }).click();
   await page.getByLabel('Name').fill('Pharmacy');
   await page.getByRole('button', { name: 'Stethoscope' }).click();
-  await page.getByLabel('Background').fill('#FAB005');
+  await page.getByRole('button', { name: 'Colour #FAB005' }).click();
   await page.getByRole('button', { name: 'Add queue' }).click();
   await expect(page.getByTestId('queue-row')).toHaveCount(2);
   const row = page.getByTestId('queue-row').filter({ hasText: 'Pharmacy' });

@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   ColorInput,
+  ColorSwatch,
   Group,
   Loader,
   Modal,
@@ -282,19 +283,22 @@ const TEXT_COLOURS = [
 function QueueModal({
   orgId,
   siteId,
-  editing,
+  editing: live,
   rows,
   onClose,
   onDelete,
 }: {
   orgId: string;
   siteId: string;
+  /** The queue's live row: only its number is read after the form opens. */
   editing: QueueRow | null;
   rows: QueueRow[];
   onClose: () => void;
   onDelete: (queue: QueueRow) => void;
 }) {
   const db = useDb();
+  // The row as opened, so Save writes only what this person changed, not another admin's edit.
+  const [editing] = useState(live);
   const { state } = useAuth();
   const phone = useMediaQuery('(max-width: 48em)');
   const [error, setError] = useState<string | null>(null);
@@ -427,17 +431,37 @@ function QueueModal({
             control={form.control}
             name="backgroundColor"
             render={({ field }) => (
-              <ColorInput
-                label="Background"
-                format="hex"
-                swatches={[...QUEUE_SWATCHES]}
-                swatchesPerRow={8}
-                error={errors.backgroundColor?.message}
-                value={field.value}
-                onChange={(v) => {
-                  field.onChange(v.toUpperCase());
-                }}
-              />
+              <Stack gap="xs">
+                <Group gap="xs">
+                  {QUEUE_SWATCHES.map((hex) => (
+                    <ColorSwatch
+                      key={hex}
+                      component="button"
+                      type="button"
+                      color={hex}
+                      aria-label={`Colour ${hex}`}
+                      aria-pressed={field.value.toUpperCase() === hex}
+                      onClick={() => {
+                        field.onChange(hex);
+                      }}
+                      style={{
+                        cursor: 'pointer',
+                        outline: field.value.toUpperCase() === hex ? '2px solid #2D5B9F' : 'none',
+                        outlineOffset: 2,
+                      }}
+                    />
+                  ))}
+                </Group>
+                <ColorInput
+                  label="Background"
+                  format="hex"
+                  error={errors.backgroundColor?.message}
+                  value={field.value}
+                  onChange={(v) => {
+                    field.onChange(v.toUpperCase());
+                  }}
+                />
+              </Stack>
             )}
           />
           <div>
@@ -474,16 +498,16 @@ function QueueModal({
             icon={icon}
             background={background}
             foreground={textHex}
-            number={editing?.number ?? 0}
+            number={live?.number ?? 0}
           />
           {editing && (
             <Group justify="space-between">
-              <Text size="sm">Now at {editing.number}</Text>
+              <Text size="sm">Now at {live?.number ?? 0}</Text>
               <Button
                 variant="default"
                 size="xs"
                 loading={resetting}
-                disabled={editing.number === 0}
+                disabled={live?.number === 0}
                 onClick={() => void reset(editing)}
               >
                 Reset to 0
@@ -498,7 +522,7 @@ function QueueModal({
           <Group justify={editing ? 'space-between' : 'flex-end'}>
             {editing && (
               <Button
-                variant="default"
+                variant="light"
                 color="red"
                 onClick={() => {
                   onDelete(editing);
