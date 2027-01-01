@@ -15,16 +15,16 @@ import { useState } from 'react';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/context';
 import { layoutOf } from '../data/layouts';
-import { useQueues, useStarterSite } from '../data/queues';
+import { useQueues, useEstablishmentSite } from '../data/queues';
 import { type TvRow, lastSeenText, useScreens, useTvs } from '../data/tvs';
 import { LayoutModal } from './LayoutModal';
 
-/** The account's TVs: name, online state, last seen, Remove, and the way to add one. */
-export function TvsPage({ orgId }: { orgId: string }) {
-  const tvs = useTvs(orgId);
+/** The establishment's TVs: name, online state, last seen, Remove, and the way to add one. */
+export function TvsPage({ orgId, managerSite }: { orgId: string; managerSite: string | null }) {
   const { api } = useAuth();
-  const queues = useQueues(orgId);
-  const site = useStarterSite(orgId);
+  const tvs = useTvs(orgId, managerSite);
+  const queues = useQueues(orgId, managerSite);
+  const site = useEstablishmentSite(orgId, managerSite);
   const screens = useScreens(orgId, site.status === 'ready' ? site.siteId : null);
   const [removing, setRemoving] = useState<TvRow | null>(null);
   const [laying, setLaying] = useState<TvRow | null>(null);

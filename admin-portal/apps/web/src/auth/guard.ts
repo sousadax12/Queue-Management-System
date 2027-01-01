@@ -5,8 +5,21 @@ import type { AuthState } from './context';
 /** Roles that may open the portal shell. Pages narrow this further as they arrive. */
 export const PORTAL_ROLES: readonly Role[] = ROLES;
 
-/** An account admin owns TVs; managers and operators of a site, and platform admins, do not. */
-export function isCustomer(claims: CustomClaims): claims is CustomClaims & { org: string } {
+/** An account's admins and the managers of its establishment manage its TVs and queues; operators and platform admins do not. */
+export function managesTvs(claims: CustomClaims): claims is CustomClaims & { org: string } {
+  return (
+    claims.org !== null &&
+    (claims.role === 'orgAdmin' || (claims.role === 'manager' && claims.sites.length > 0))
+  );
+}
+
+/** The establishment a manager's queries must name; admins and operators are not narrowed. */
+export function managerSiteOf(claims: CustomClaims): string | null {
+  return claims.role === 'manager' ? (claims.sites[0] ?? null) : null;
+}
+
+/** Only an account's admins manage its people. */
+export function isAdmin(claims: CustomClaims): claims is CustomClaims & { org: string } {
   return claims.role === 'orgAdmin' && claims.org !== null;
 }
 

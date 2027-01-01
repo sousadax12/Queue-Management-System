@@ -1,7 +1,8 @@
 import { AppShell, Badge, Button, Group, NavLink, Text } from '@mantine/core';
 import { Link, Outlet, getRouteApi } from '@tanstack/react-router';
 import { ROLE_LABELS, useAuth } from '../auth/context';
-import { isCustomer } from '../auth/guard';
+import { isAdmin, managesTvs } from '../auth/guard';
+import { EstablishmentMenu } from './EstablishmentMenu';
 
 const appRoute = getRouteApi('/app');
 
@@ -13,7 +14,7 @@ export function AppLayout() {
   const { claims } = appRoute.useRouteContext();
   const auth = useAuth();
   const email = auth.state.status === 'signedIn' ? auth.state.user.email : null;
-  const customer = isCustomer(claims);
+  const customer = managesTvs(claims);
 
   const links = (
     <>
@@ -25,6 +26,7 @@ export function AppLayout() {
       />
       {customer && <NavLink component={Link} to="/queues" label="Queues" />}
       {customer && <NavLink component={Link} to="/pair" label="Add a TV" />}
+      {isAdmin(claims) && <NavLink component={Link} to="/people" label="People" />}
     </>
   );
 
@@ -37,7 +39,11 @@ export function AppLayout() {
     >
       <AppShell.Header pt="env(safe-area-inset-top)" h="calc(56px + env(safe-area-inset-top))">
         <Group h="56" px="md" justify="space-between" wrap="nowrap">
-          <Text fw={700}>Queue Management</Text>
+          {customer ? (
+            <EstablishmentMenu claims={claims} />
+          ) : (
+            <Text fw={700}>Queue Management</Text>
+          )}
           <Group gap="sm" wrap="nowrap">
             {!customer && <Badge variant="light">{ROLE_LABELS[claims.role]}</Badge>}
             <Text size="sm" c="dimmed" visibleFrom="sm">

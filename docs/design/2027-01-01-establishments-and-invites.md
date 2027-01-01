@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted, part 1 built (2027-01-01).** Epic #74, part 1 is #75. The plan was approved before it
+**Accepted, parts 1 and 2 built (2027-01-01).** Epic #74, part 1 is #75, part 2 is #76. The plan was approved before it
 was built; this document records it, with the contract part 1 builds.
 
 ## Context
@@ -79,10 +79,34 @@ A first sign-in with a waiting invite gets no account of its own: `POST /api/acc
 - Sign-up names the starter site after the account, as the backfill does for older accounts.
 - `grant-operator` and `grant-org-admin` write the membership with the claims.
 
+### Choices made while building the portal (part 2)
+
+- **Managers get the same three pages as admins** (Your TVs, Queues, Add a TV), without People. The
+  rules only match a manager's query when it names their establishment, so their device and queue
+  queries filter on `siteId` as well as `orgId`; admins keep the account-wide query.
+- **The header names the establishment** (its site's name, live) and opens a menu: switch to another
+  account, rename (admins), leave. Switching is `POST /api/me/active` then a token refresh, so the
+  claims, and with them every listener, follow. Leaving signs the person out, because the server
+  revoked their sessions.
+- **Renaming writes the site and, for an admin, the account's name together.** Each account has one
+  establishment until part 3, and the switcher and the invite page show the account's name.
+- **`/invite/{id}` is open to anyone with the link.** It names who invites, the establishment and the
+  role, then offers Google or a password for the invited address (Firebase sends the verification
+  email, which returns to the link). Accept switches to the establishment; a wrong address gets the
+  server's refusal and a way to sign in with another.
+- **A first sign-in with waiting invitations** is not given an account of its own: the portal lists
+  them beside "Start my own account" (`ownAccount: true`). Declining every invitation sets one up.
+- **Each page load asks for a fresh token once.** A cached token keeps the old claims for up to an
+  hour; the refresh makes a removed or demoted person's next load follow the server. A refusal of the
+  session (401) while setting up signs them out.
+- **People** reads `members` and `invites` live (admin-only rules), shows box sign-ins apart from
+  people with a warning on Remove that boxes still signed in with one stop, and gives each pending
+  invite Copy link, Share (where the phone offers a share sheet) and Cancel.
+
 ## Pieces
 
 1. **people-server** (this part): contract, rules, media-api, backfill, this document.
-2. **people-portal:** People page, `/invite/{id}` page with Google or password sign-in for that
+2. **people-portal** (built): People page, `/invite/{id}` page with Google or password sign-in for that
    email, the switcher, Manager access to Your TVs, Queues and Add a TV.
 3. **several-establishments:** pick the establishment when pairing or adding a queue.
 4. **invite-emails:** send invites through a mail service, only if the link proves not enough.

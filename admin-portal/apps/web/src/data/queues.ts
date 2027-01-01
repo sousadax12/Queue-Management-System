@@ -154,13 +154,20 @@ export function nameTaken(name: string, rows: QueueRow[], selfId?: string): bool
 export type QueueList =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: QueueRow[] };
 
-/** The account's queues, live. */
-export function useQueues(orgId: string): QueueList {
+/**
+ * The account's queues, live. A manager's rules match only queries that name their
+ * establishment, so `siteId` narrows the query; an admin passes null for the whole account.
+ */
+export function useQueues(orgId: string, siteId: string | null = null): QueueList {
   const db = useDb();
   const [state, setState] = useState<QueueList>({ status: 'loading' });
   useEffect(() => {
     return onSnapshot(
-      query(collection(db, 'queues'), where('orgId', '==', orgId)),
+      query(
+        collection(db, 'queues'),
+        where('orgId', '==', orgId),
+        ...(siteId === null ? [] : [where('siteId', '==', siteId)]),
+      ),
       (snap) => {
         setState({
           status: 'ready',
@@ -171,7 +178,7 @@ export function useQueues(orgId: string): QueueList {
         setState({ status: 'error' });
       },
     );
-  }, [db, orgId]);
+  }, [db, orgId, siteId]);
   return state;
 }
 
@@ -181,11 +188,18 @@ export type StarterSite =
   | { status: 'none' }
   | { status: 'ready'; siteId: string };
 
-/** The site new queues go into: the one sign-up made. `none` means the org doc has no starterSiteId. */
-export function useStarterSite(orgId: string): StarterSite {
+/**
+ * The establishment new queues and TVs go into: a manager's own, else the one sign-up made.
+ * `none` means the org doc has no starterSiteId.
+ */
+export function useEstablishmentSite(
+  orgId: string,
+  managerSite: string | null = null,
+): StarterSite {
   const db = useDb();
   const [site, setSite] = useState<StarterSite>({ status: 'loading' });
   useEffect(() => {
+    if (managerSite !== null) return;
     let live = true;
     getDoc(doc(db, 'orgs', orgId))
       .then((snap) => {
@@ -204,8 +218,8 @@ export function useStarterSite(orgId: string): StarterSite {
     return () => {
       live = false;
     };
-  }, [db, orgId]);
-  return site;
+  }, [db, orgId, managerSite]);
+  return managerSite === null ? site : { status: 'ready', siteId: managerSite };
 }
 
 export async function createQueue(

@@ -1,0 +1,222 @@
+import { Alert, Button, Group, Menu, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { ApiError, type Me } from '../api';
+import { useAuth } from '../auth/context';
+import { isAdmin, managerSiteOf } from '../auth/guard';
+import { useDb } from '../data/context';
+import {
+  MAX_ESTABLISHMENT_NAME,
+  renameEstablishment,
+  useEstablishmentName,
+} from '../data/establishment';
+import { ROLE_NAMES } from '../data/people';
+import { useEstablishmentSite } from '../data/queues';
+import type { CustomClaims } from '@qms/contract';
+
+const failure = (err: unknown) =>
+  err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
+
+/**
+ * The header's name for the establishment in use. Its menu switches to another account the
+ * person belongs to, renames the establishment (admins) and leaves it.
+ */
+export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: string } }) {
+  const auth = useAuth();
+  const { api } = auth;
+  const db = useDb();
+  const navigate = useNavigate();
+  const uid = auth.state.status === 'signedIn' ? auth.state.user.uid : null;
+  const site = useEstablishmentSite(claims.org, managerSiteOf(claims));
+  const siteId = site.status === 'ready' ? site.siteId : null;
+  const name = useEstablishmentName(siteId);
+  const admin = isAdmin(claims);
+
+  const [me, setMe] = useState<Me | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.me().then(
+      (m) => {
+        if (live) setMe(m);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, claims.org, claims.role]);
+
+  const [dialog, setDialog] = useState<'rename' | 'leave' | null>(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+
+  const label =
+    name ?? me?.memberships.find((m) => m.orgId === claims.org)?.accountName ?? 'Queue Management';
+  const others = me?.memberships.filter((m) => m.orgId !== claims.org) ?? [];
+
+  const switchTo = async (orgId: string) => {
+    setSwitchError(null);
+    try {
+      await api.switchActive(orgId);
+      await auth.refresh();
+      await navigate({ to: '/' });
+    } catch (err) {
+      setSwitchError(failure(err));
+    }
+  };
+
+  const rename = async () => {
+    if (siteId === null || uid === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await renameEstablishment(db, { orgId: claims.org, siteId, uid, admin }, draft.trim());
+      setDialog(null);
+    } catch {
+      setError('Could not rename. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leave = async () => {
+    if (uid === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.removeMember(uid);
+      // The server revoked this sign-in's sessions, so the person signs in again.
+      await auth.signOut();
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === 'last_admin'
+          ? `You are the only admin of ${label}, so you cannot leave. Make someone else an admin first.`
+          : failure(err),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Menu position="bottom-start" withinPortal>
+        <Menu.Target>
+          <Button
+            variant="subtle"
+            color="dark"
+            size="compact-md"
+            fw={700}
+            data-testid="establishment"
+          >
+            {label}
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {others.length > 0 && <Menu.Label>Switch to</Menu.Label>}
+          {others.map((m) => (
+            <Menu.Item key={m.orgId} onClick={() => void switchTo(m.orgId)}>
+              {m.accountName} · {ROLE_NAMES[m.role]}
+            </Menu.Item>
+          ))}
+          {others.length > 0 && <Menu.Divider />}
+          {admin && (
+            <Menu.Item
+              onClick={() => {
+                setDraft(name ?? '');
+                setError(null);
+                setDialog('rename');
+              }}
+            >
+              Rename this establishment
+            </Menu.Item>
+          )}
+          <Menu.Item
+            color="red"
+            onClick={() => {
+              setError(null);
+              setDialog('leave');
+            }}
+          >
+            Leave this establishment
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      {switchError && (
+        <Text size="xs" c="red">
+          {switchError}
+        </Text>
+      )}
+      <Modal
+        opened={dialog === 'rename'}
+        onClose={() => {
+          setDialog(null);
+        }}
+        title="Rename this establishment"
+      >
+        <Stack>
+          <TextInput
+            label="Name"
+            value={draft}
+            maxLength={MAX_ESTABLISHMENT_NAME}
+            onChange={(e) => {
+              setDraft(e.currentTarget.value);
+            }}
+          />
+          {error && (
+            <Alert color="red" variant="light">
+              {error}
+            </Alert>
+          )}
+          <Group justify="flex-end">
+            <Button
+              variant="default"
+              onClick={() => {
+                setDialog(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button loading={busy} disabled={draft.trim() === ''} onClick={() => void rename()}>
+              Save
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+      <Modal
+        opened={dialog === 'leave'}
+        onClose={() => {
+          setDialog(null);
+        }}
+        title={`Leave ${label}?`}
+      >
+        <Stack>
+          <Text size="sm">
+            You lose access to its TVs and queues, and sign in again afterwards. Someone there can
+            invite you back.
+          </Text>
+          {error && (
+            <Alert color="red" variant="light">
+              {error}
+            </Alert>
+          )}
+          <Group justify="flex-end">
+            <Button
+              variant="default"
+              onClick={() => {
+                setDialog(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button color="red" loading={busy} onClick={() => void leave()}>
+              Leave
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </>
+  );
+}

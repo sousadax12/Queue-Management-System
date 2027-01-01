@@ -67,8 +67,11 @@ export function lastSeenText(lastSeenMs: number | null, nowMs: number): string {
 export type TvList =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: TvRow[]; nowMs: number };
 
-/** The account's boxes, live. Re-evaluates online state every 30 s without a new read. */
-export function useTvs(orgId: string): TvList {
+/**
+ * The account's boxes, live; a manager's rules need the query to name their establishment, so
+ * `siteId` narrows it. Re-evaluates online state every 30 s without a new read.
+ */
+export function useTvs(orgId: string, siteId: string | null = null): TvList {
   const db = useDb();
   const [snapshot, setSnapshot] = useState<
     { uid: string; data: Record<string, unknown> }[] | 'error' | null
@@ -77,7 +80,11 @@ export function useTvs(orgId: string): TvList {
 
   useEffect(() => {
     return onSnapshot(
-      query(collection(db, 'devices'), where('orgId', '==', orgId)),
+      query(
+        collection(db, 'devices'),
+        where('orgId', '==', orgId),
+        ...(siteId === null ? [] : [where('siteId', '==', siteId)]),
+      ),
       (snap) => {
         setSnapshot(snap.docs.map((d) => ({ uid: d.id, data: d.data() })));
       },
@@ -85,7 +92,7 @@ export function useTvs(orgId: string): TvList {
         setSnapshot('error');
       },
     );
-  }, [db, orgId]);
+  }, [db, orgId, siteId]);
 
   useEffect(() => {
     const id = setInterval(() => {

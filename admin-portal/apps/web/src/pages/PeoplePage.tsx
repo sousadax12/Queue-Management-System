@@ -1,0 +1,428 @@
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Loader,
+  Modal,
+  Paper,
+  Select,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { getRouteApi } from '@tanstack/react-router';
+import { useState } from 'react';
+import { ApiError, type InviteRole } from '../api';
+import { useAuth } from '../auth/context';
+import { useEstablishmentSite } from '../data/queues';
+import {
+  type InviteRow,
+  type MemberRow,
+  ROLE_NAMES,
+  inviteLink,
+  useMembers,
+  usePendingInvites,
+} from '../data/people';
+
+const appRoute = getRouteApi('/app');
+
+const ROLE_CHOICES = [
+  { value: 'orgAdmin', label: 'Admin: TVs, queues and people' },
+  { value: 'manager', label: 'Manager: TVs and queues' },
+];
+
+const failure = (err: unknown) =>
+  err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
+
+/** Admins only: who can manage the establishment, the boxes signed in to it, and invitations waiting. */
+export function PeoplePage() {
+  const { claims } = appRoute.useRouteContext();
+  // requireAdmin already sent everyone else away.
+  return claims.org === null ? null : <People orgId={claims.org} />;
+}
+
+function People({ orgId }: { orgId: string }) {
+  const auth = useAuth();
+  const { api } = auth;
+  const me = auth.state.status === 'signedIn' ? auth.state.user.uid : null;
+  const members = useMembers(orgId);
+  const invites = usePendingInvites(orgId);
+  const site = useEstablishmentSite(orgId);
+
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<InviteRole>('manager');
+  const [inviting, setInviting] = useState(false);
+  const [notice, setNotice] = useState<{ color: string; text: string } | null>(null);
+
+  const [changing, setChanging] = useState<MemberRow | null>(null);
+  const [newRole, setNewRole] = useState<InviteRole>('manager');
+  const [removing, setRemoving] = useState<MemberRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+
+  const invite = async () => {
+    setInviting(true);
+    setNotice(null);
+    try {
+      const created = await api.createInvite({ email: email.trim(), role });
+      setNotice({
+        color: 'green',
+        text: created.renewed
+          ? `The invitation for ${email.trim()} was renewed. Its link is below.`
+          : `Invitation made for ${email.trim()}. Copy its link below and send it.`,
+      });
+      setEmail('');
+    } catch (err) {
+      setNotice({ color: 'red', text: failure(err) });
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  const confirm = async (action: () => Promise<void>, close: () => void) => {
+    setBusy(true);
+    setDialogError(null);
+    try {
+      await action();
+      close();
+    } catch (err) {
+      setDialogError(failure(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const people =
+    members.status === 'ready' ? members.rows.filter((m) => m.role !== 'operator') : [];
+  const boxes = members.status === 'ready' ? members.rows.filter((m) => m.role === 'operator') : [];
+
+  return (
+    <Stack maw={720}>
+      <Title order={2}>People</Title>
+
+      <Paper withBorder p="md">
+        <Stack gap="sm">
+          <Text fw={600}>Invite someone</Text>
+          <Group align="flex-end" wrap="wrap">
+            <TextInput
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.currentTarget.value);
+              }}
+              style={{ flex: 1, minWidth: 200 }}
+            />
+            <Select
+              label="Role"
+              data={ROLE_CHOICES}
+              value={role}
+              allowDeselect={false}
+              onChange={(v) => {
+                if (v === 'orgAdmin' || v === 'manager') setRole(v);
+              }}
+            />
+            <Button loading={inviting} disabled={email.trim() === ''} onClick={() => void invite()}>
+              Invite
+            </Button>
+          </Group>
+          {notice && (
+            <Alert color={notice.color} variant="light">
+              {notice.text}
+            </Alert>
+          )}
+        </Stack>
+      </Paper>
+
+      <Text fw={600}>Members</Text>
+      {members.status === 'loading' && <Loader size="sm" aria-label="Loading people" />}
+      {members.status === 'error' && (
+        <Alert color="red" variant="light">
+          Could not load the people. Check your connection and reload.
+        </Alert>
+      )}
+      {people.map((m) => (
+        <Paper key={m.uid} withBorder p="md" data-testid="member-row">
+          <Group justify="space-between" wrap="nowrap">
+            <div>
+              <Group gap="xs">
+                <Text fw={600}>{m.displayName ?? m.email}</Text>
+                <Badge variant="light" tt="none">
+                  {ROLE_NAMES[m.role]}
+                </Badge>
+                {m.uid === me && (
+                  <Badge variant="outline" color="gray" tt="none">
+                    You
+                  </Badge>
+                )}
+              </Group>
+              {m.displayName !== null && (
+                <Text size="sm" c="dimmed">
+                  {m.email}
+                </Text>
+              )}
+            </div>
+            {m.uid !== me && (
+              <Group gap="xs" wrap="nowrap">
+                <Button
+                  variant="default"
+                  size="xs"
+                  aria-label={`Change role of ${m.email}`}
+                  onClick={() => {
+                    setDialogError(null);
+                    setNewRole(m.role === 'orgAdmin' ? 'manager' : 'orgAdmin');
+                    setChanging(m);
+                  }}
+                >
+                  Change role
+                </Button>
+                <Button
+                  variant="default"
+                  size="xs"
+                  aria-label={`Remove ${m.email}`}
+                  onClick={() => {
+                    setDialogError(null);
+                    setRemoving(m);
+                  }}
+                >
+                  Remove
+                </Button>
+              </Group>
+            )}
+          </Group>
+        </Paper>
+      ))}
+
+      {boxes.length > 0 && (
+        <>
+          <Text fw={600}>Box sign-ins</Text>
+          <Text size="sm" c="dimmed">
+            Accounts a box is signed in with, such as the operator app. They are not people.
+          </Text>
+          {boxes.map((m) => (
+            <Paper key={m.uid} withBorder p="md" data-testid="box-row">
+              <Group justify="space-between" wrap="nowrap">
+                <Text fw={600}>{m.email}</Text>
+                <Button
+                  variant="default"
+                  size="xs"
+                  aria-label={`Remove ${m.email}`}
+                  onClick={() => {
+                    setDialogError(null);
+                    setRemoving(m);
+                  }}
+                >
+                  Remove
+                </Button>
+              </Group>
+            </Paper>
+          ))}
+        </>
+      )}
+
+      <Text fw={600}>Invitations waiting</Text>
+      {invites.status === 'ready' && invites.rows.length === 0 && (
+        <Text size="sm" c="dimmed">
+          None. An invitation stays open for 14 days.
+        </Text>
+      )}
+      {invites.status === 'error' && (
+        <Alert color="red" variant="light">
+          Could not load the invitations. Check your connection and reload.
+        </Alert>
+      )}
+      {invites.status === 'ready' && invites.rows.map((i) => <InviteCard key={i.id} invite={i} />)}
+
+      <Modal
+        opened={changing !== null}
+        onClose={() => {
+          setChanging(null);
+        }}
+        title="Change role"
+      >
+        <Stack>
+          <Text size="sm">{changing?.email}</Text>
+          <Select
+            label="Role"
+            data={ROLE_CHOICES}
+            value={newRole}
+            allowDeselect={false}
+            onChange={(v) => {
+              if (v === 'orgAdmin' || v === 'manager') setNewRole(v);
+            }}
+          />
+          <Text size="sm" c="dimmed">
+            They have to sign in again to use the new role.
+          </Text>
+          {dialogError && (
+            <Alert color="red" variant="light">
+              {dialogError}
+            </Alert>
+          )}
+          <Group justify="flex-end">
+            <Button
+              variant="default"
+              onClick={() => {
+                setChanging(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              loading={busy}
+              disabled={site.status !== 'ready' && newRole === 'manager'}
+              onClick={() => {
+                if (!changing) return;
+                const sites =
+                  newRole === 'manager' && changing.role !== 'manager' && site.status === 'ready'
+                    ? [site.siteId]
+                    : undefined;
+                void confirm(
+                  () => api.changeMember(changing.uid, { role: newRole, ...(sites && { sites }) }),
+                  () => {
+                    setChanging(null);
+                  },
+                );
+              }}
+            >
+              Save
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={removing !== null}
+        onClose={() => {
+          setRemoving(null);
+        }}
+        title={removing?.role === 'operator' ? 'Remove this box sign-in?' : 'Remove this person?'}
+      >
+        <Stack>
+          {removing?.role === 'operator' ? (
+            <Text size="sm">
+              {removing.email} is a sign-in that boxes use. Boxes still signed in with it stop
+              working and have to be signed in again.
+            </Text>
+          ) : (
+            <Text size="sm">
+              {removing?.email} loses access to your TVs and queues. A browser they already have
+              open can keep showing them for up to an hour.
+            </Text>
+          )}
+          {dialogError && (
+            <Alert color="red" variant="light">
+              {dialogError}
+            </Alert>
+          )}
+          <Group justify="flex-end">
+            <Button
+              variant="default"
+              onClick={() => {
+                setRemoving(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              color="red"
+              loading={busy}
+              onClick={() => {
+                if (!removing) return;
+                void confirm(
+                  () => api.removeMember(removing.uid),
+                  () => {
+                    setRemoving(null);
+                  },
+                );
+              }}
+            >
+              Remove
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </Stack>
+  );
+}
+
+function InviteCard({ invite }: { invite: InviteRow }) {
+  const { api } = useAuth();
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const link = inviteLink(window.location.origin, invite.id);
+  const canShare = typeof navigator.share === 'function';
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setMessage('Link copied.');
+    } catch {
+      setMessage('Could not copy. Select the link and copy it.');
+    }
+  };
+  const share = async () => {
+    try {
+      await navigator.share({
+        title: 'Invitation to manage the queues',
+        text: `You are invited as ${ROLE_NAMES[invite.role]}:`,
+        url: link,
+      });
+    } catch {
+      // Closing the share sheet rejects; nothing to report.
+    }
+  };
+  const cancel = async () => {
+    setBusy(true);
+    try {
+      await api.cancelInvite(invite.id);
+    } catch (err) {
+      setMessage(failure(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Paper withBorder p="md" data-testid="invite-row">
+      <Stack gap="xs">
+        <Group justify="space-between" wrap="nowrap">
+          <div>
+            <Group gap="xs">
+              <Text fw={600}>{invite.email}</Text>
+              <Badge variant="light" tt="none">
+                {ROLE_NAMES[invite.role]}
+              </Badge>
+            </Group>
+            <Text size="sm" c="dimmed">
+              Open until {new Date(invite.expiresAtMs).toLocaleDateString()}
+            </Text>
+          </div>
+        </Group>
+        <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>
+          {link}
+        </Text>
+        <Group gap="xs">
+          <Button size="xs" onClick={() => void copy()}>
+            Copy link
+          </Button>
+          {canShare && (
+            <Button size="xs" variant="default" onClick={() => void share()}>
+              Share
+            </Button>
+          )}
+          <Button size="xs" variant="default" loading={busy} onClick={() => void cancel()}>
+            Cancel
+          </Button>
+        </Group>
+        {message && (
+          <Text size="sm" c="dimmed">
+            {message}
+          </Text>
+        )}
+      </Stack>
+    </Paper>
+  );
+}

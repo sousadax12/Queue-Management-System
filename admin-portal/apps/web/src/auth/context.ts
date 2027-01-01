@@ -18,8 +18,10 @@ export interface AuthActions {
   /** A popup on desktop; a redirect on phones and installed apps, which resolves after the page returns. */
   signInWithGoogle: () => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
+  /** Creates the password account and sends its verification email, which returns to `returnTo`. */
+  signUpWithPassword: (email: string, password: string, returnTo?: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
-  sendVerificationEmail: () => Promise<void>;
+  sendVerificationEmail: (returnTo?: string) => Promise<void>;
   /** Reload the user and force a token refresh, to pick up a new role or a verified email. */
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -43,7 +45,7 @@ export function useAuth(): AuthContextValue {
 
 export const ROLE_LABELS: Record<Role, string> = {
   platformAdmin: 'Platform admin',
-  orgAdmin: 'Org admin',
-  manager: 'Site manager',
+  orgAdmin: 'Admin',
+  manager: 'Manager',
   operator: 'Operator',
 };

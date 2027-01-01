@@ -23,7 +23,7 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { useAuth } from '../auth/context';
-import { isCustomer } from '../auth/guard';
+import { managerSiteOf, managesTvs } from '../auth/guard';
 import { useDb } from '../data/context';
 import {
   MAX_QUEUE_NAME,
@@ -41,7 +41,7 @@ import {
   resetQueue,
   updateQueue,
   useQueues,
-  useStarterSite,
+  useEstablishmentSite,
 } from '../data/queues';
 import { Glyph } from './Glyph';
 import { IconPicker } from './IconPicker';
@@ -84,13 +84,15 @@ const appRoute = getRouteApi('/app');
 /** The account's queues: the TVs list them in this order and show their icon, name and number. */
 export function QueuesPage() {
   const { claims } = appRoute.useRouteContext();
-  // requireCustomer already sent everyone else away.
-  return isCustomer(claims) ? <Queues orgId={claims.org} /> : null;
+  // requireTvManager already sent everyone else away.
+  return managesTvs(claims) ? (
+    <Queues orgId={claims.org} managerSite={managerSiteOf(claims)} />
+  ) : null;
 }
 
-function Queues({ orgId }: { orgId: string }) {
-  const queues = useQueues(orgId);
-  const site = useStarterSite(orgId);
+function Queues({ orgId, managerSite }: { orgId: string; managerSite: string | null }) {
+  const queues = useQueues(orgId, managerSite);
+  const site = useEstablishmentSite(orgId, managerSite);
   const db = useDb();
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<QueueRow | null>(null);

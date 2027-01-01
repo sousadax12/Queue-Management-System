@@ -1,18 +1,39 @@
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AppRouterView, Shell } from '../src/App';
-import type { Api } from '../src/api';
+import { type Api, ApiError, type InviteView } from '../src/api';
 import type { Access } from '../src/auth/access';
 import { type AuthActions, AuthContext, type AuthState } from '../src/auth/context';
 import { safeRedirect } from '../src/auth/guard';
 import { createAppRouter } from '../src/router';
 
+// The pages below read Firestore, which the Playwright journeys cover on the emulators: here they
+// only show what the route handed them, so the guards and the site a manager's queries must name are read.
+vi.mock('../src/pages/TvsPage', () => ({
+  TvsPage: ({ managerSite }: { managerSite: string | null }) => (
+    <h2>{`Your TVs (site ${managerSite ?? 'all'})`}</h2>
+  ),
+}));
+vi.mock('../src/pages/QueuesPage', () => ({
+  QueuesPage: () => <h2>Queues page</h2>,
+}));
+vi.mock('../src/pages/PairPage', () => ({
+  PairPage: () => <h2>Add a TV</h2>,
+}));
+vi.mock('../src/pages/PeoplePage', () => ({
+  PeoplePage: () => <h2>People page</h2>,
+}));
+vi.mock('../src/pages/EstablishmentMenu', () => ({
+  EstablishmentMenu: () => <span>Establishment menu</span>,
+}));
+
 function actions(): AuthActions {
   return {
     signInWithGoogle: vi.fn(() => Promise.resolve()),
     signInWithPassword: vi.fn(() => Promise.resolve()),
+    signUpWithPassword: vi.fn(() => Promise.resolve()),
     sendPasswordReset: vi.fn(() => Promise.resolve()),
     sendVerificationEmail: vi.fn(() => Promise.resolve()),
     refresh: vi.fn(() => Promise.resolve()),
@@ -20,20 +41,30 @@ function actions(): AuthActions {
   };
 }
 
+const notUsed = () => Promise.reject(new Error('not used'));
 const noApi: Api = {
-  createAccount: () => Promise.reject(new Error('not used')),
-  pair: () => Promise.reject(new Error('not used')),
-  unpair: () => Promise.reject(new Error('not used')),
+  createAccount: notUsed,
+  pair: notUsed,
+  unpair: notUsed,
+  me: notUsed,
+  switchActive: notUsed,
+  createInvite: notUsed,
+  describeInvite: notUsed,
+  acceptInvite: notUsed,
+  declineInvite: notUsed,
+  cancelInvite: notUsed,
+  changeMember: notUsed,
+  removeMember: notUsed,
 };
 
 const user = { uid: 'uid_1', email: 'ana@example.com', displayName: 'Ana' };
 const signedIn = (access: Access): AuthState => ({ status: 'signedIn', user, access });
 
-function renderAt(path: string, state: AuthState, acts = actions()) {
+function renderAt(path: string, state: AuthState, acts = actions(), api: Api = noApi) {
   const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }));
   render(
     <Shell>
-      <AuthContext.Provider value={{ state, api: noApi, redirectError: null, ...acts }}>
+      <AuthContext.Provider value={{ state, api, redirectError: null, ...acts }}>
         <AppRouterView router={router} />
       </AuthContext.Provider>
     </Shell>,
@@ -67,25 +98,104 @@ describe('route guard', () => {
     expect(acts.refresh).toHaveBeenCalled();
   });
 
-  it('keeps a site manager on the dashboard, and off the pages that add TVs', async () => {
+  it("gives a manager their establishment's TVs, Add a TV and Queues, and no People", async () => {
     const manager = signedIn({
       kind: 'staff',
       claims: { role: 'manager', org: 'org_a', sites: ['site_1'] },
     });
-    const { router } = renderAt('/pair', manager);
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    const { router } = renderAt('/', manager);
+    expect(
+      await screen.findByRole('heading', { name: 'Your TVs (site site_1)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Queues' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a TV' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'People' })).not.toBeInTheDocument();
+    await router.navigate({ to: '/queues' });
+    expect(await screen.findByRole('heading', { name: 'Queues page' })).toBeInTheDocument();
+    await router.navigate({ to: '/pair' });
+    expect(await screen.findByRole('heading', { name: 'Add a TV' })).toBeInTheDocument();
+  });
+
+  it('sends a manager home from People, which only admins have', async () => {
+    const manager = signedIn({
+      kind: 'staff',
+      claims: { role: 'manager', org: 'org_a', sites: ['site_1'] },
+    });
+    const { router } = renderAt('/people', manager);
+    expect(
+      await screen.findByRole('heading', { name: 'Your TVs (site site_1)' }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('sends staff away from the Queues page, which only customers have', async () => {
-    const manager = signedIn({
+  it('shows an admin every TV of the account and the People page', async () => {
+    const admin = signedIn({
       kind: 'staff',
-      claims: { role: 'manager', org: 'org_a', sites: ['site_1'] },
+      claims: { role: 'orgAdmin', org: 'org_a', sites: [] },
     });
-    const { router } = renderAt('/queues', manager);
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
-    expect(screen.queryByRole('link', { name: 'Queues' })).not.toBeInTheDocument();
+    const { router } = renderAt('/', admin);
+    expect(await screen.findByRole('heading', { name: 'Your TVs (site all)' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'People' }));
+    expect(await screen.findByRole('heading', { name: 'People page' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/people');
+  });
+
+  it('keeps an operator on the dashboard, off TVs, Queues and People', async () => {
+    const operator = signedIn({
+      kind: 'staff',
+      claims: { role: 'operator', org: 'org_a', sites: ['site_1'] },
+    });
+    for (const path of ['/queues', '/pair', '/people']) {
+      const { router } = renderAt(path, operator);
+      expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/');
+      expect(screen.queryByRole('link', { name: 'Queues' })).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('lists the invitations of a first sign-in beside starting an own account', async () => {
+    const { router } = renderAt(
+      '/',
+      signedIn({
+        kind: 'invited',
+        invites: [
+          {
+            id: 'inv_1',
+            orgId: 'org_a',
+            accountName: 'Santos Pharmacy',
+            role: 'manager',
+            expiresAt: '2027-01-15T10:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'You have been invited' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/invitations');
+    expect(screen.getByTestId('invitation')).toHaveTextContent('Manage Santos Pharmacy as Manager');
+    expect(screen.getByRole('button', { name: 'Start my own account' })).toBeInTheDocument();
+  });
+
+  it('starts an own account with ownAccount, then re-reads the token', async () => {
+    const api = {
+      ...noApi,
+      createAccount: vi.fn(() =>
+        Promise.resolve({ orgId: 'o', siteId: 's', status: 'active', created: true }),
+      ),
+    };
+    const { acts } = renderAt(
+      '/invitations',
+      signedIn({ kind: 'invited', invites: [] }),
+      actions(),
+      api,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Start my own account' }));
+    await waitFor(() => {
+      expect(api.createAccount).toHaveBeenCalledWith(true);
+      expect(acts.refresh).toHaveBeenCalled();
+    });
   });
 
   it("says why a new customer's account could not be set up, and offers to try again", async () => {
@@ -155,5 +265,107 @@ describe('safeRedirect', () => {
     expect(safeRedirect('//evil.example')).toBe('/');
     expect(safeRedirect('https://evil.example')).toBe('/');
     expect(safeRedirect(undefined)).toBe('/');
+  });
+});
+
+describe('invite page', () => {
+  const view: InviteView = {
+    id: 'inv_1',
+    status: 'pending',
+    role: 'manager',
+    establishments: ['Santos Pharmacy'],
+    accountName: 'Santos Pharmacy',
+    invitedBy: 'Rita Santos',
+    email: 'j***@g***.com',
+    expiresAt: '2027-01-15T10:00:00.000Z',
+  };
+  const apiWith = (over: Partial<Api>): Api => ({
+    ...noApi,
+    describeInvite: () => Promise.resolve(view),
+    ...over,
+  });
+
+  it('says who invites to what, and offers Google or a password to someone signed out', async () => {
+    renderAt('/invite/inv_1', { status: 'signedOut' }, actions(), apiWith({}));
+    expect(
+      await screen.findByRole('heading', { name: 'Join Santos Pharmacy' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Rita Santos invited you to manage/)).toBeInTheDocument();
+    expect(screen.getByText(/The invitation is for j\*\*\*@g\*\*\*\.com/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+  });
+
+  it('sets a password that returns to the invite after verification', async () => {
+    const { acts } = renderAt('/invite/inv_1', { status: 'signedOut' }, actions(), apiWith({}));
+    await userEvent.type(await screen.findByLabelText('Email'), 'joao@example.com');
+    await userEvent.type(screen.getByLabelText('Password'), 'long-enough-pass');
+    await userEvent.click(screen.getByRole('button', { name: 'Set a password' }));
+    await waitFor(() => {
+      expect(acts.signUpWithPassword).toHaveBeenCalledWith(
+        'joao@example.com',
+        'long-enough-pass',
+        '/invite/inv_1',
+      );
+    });
+  });
+
+  it('accepts as the signed-in person and re-reads the token', async () => {
+    const acceptInvite = vi.fn(() => Promise.resolve());
+    const { acts } = renderAt(
+      '/invite/inv_1',
+      signedIn({ kind: 'noRole' }),
+      actions(),
+      apiWith({ acceptInvite }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    await waitFor(() => {
+      expect(acceptInvite).toHaveBeenCalledWith('inv_1');
+      expect(acts.refresh).toHaveBeenCalled();
+    });
+  });
+
+  it("shows the server's reason when the signed-in email is not the invited one", async () => {
+    const acceptInvite = vi.fn(() =>
+      Promise.reject(
+        new ApiError(403, 'wrong_email', 'This invitation is for another email address'),
+      ),
+    );
+    renderAt('/invite/inv_1', signedIn({ kind: 'noRole' }), actions(), apiWith({ acceptInvite }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    expect(
+      await screen.findByText('This invitation is for another email address'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks a password sign-up to verify before accepting', async () => {
+    renderAt('/invite/inv_1', signedIn({ kind: 'unverified' }), actions(), apiWith({}));
+    expect(await screen.findByText(/We sent a verification link/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+  });
+
+  it('says so when the invitation was cancelled or has expired', async () => {
+    renderAt(
+      '/invite/inv_1',
+      { status: 'signedOut' },
+      actions(),
+      apiWith({ describeInvite: () => Promise.resolve({ ...view, status: 'expired' }) }),
+    );
+    expect(
+      await screen.findByText('This invitation has expired. Ask for a new one.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument();
+  });
+
+  it('says the link is not valid for an unknown invitation', async () => {
+    renderAt(
+      '/invite/nope',
+      { status: 'signedOut' },
+      actions(),
+      apiWith({
+        describeInvite: () =>
+          Promise.reject(new ApiError(404, 'invite_not_found', 'No such invitation')),
+      }),
+    );
+    expect(await screen.findByText(/This invitation link is not valid/)).toBeInTheDocument();
   });
 });

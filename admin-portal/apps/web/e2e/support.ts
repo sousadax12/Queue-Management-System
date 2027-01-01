@@ -64,14 +64,14 @@ export async function claimsOf(email: string): Promise<Record<string, unknown> |
 }
 
 /**
- * Signs in with the Auth emulator's Google page, as a new Google account: in a popup (desktop) or
- * by taking over the page (phones). Fails when the portal uses the other one.
+ * Goes through the Auth emulator's Google page as `email`: in a popup (desktop) or by taking over
+ * the page (phones). Fails when the portal uses the other one.
  */
-export async function signInWithGoogle(
+export async function chooseGoogleAccount(
   page: Page,
+  email: string,
   via: 'popup' | 'redirect' = 'popup',
-): Promise<string> {
-  const email = `e2e-${randomUUID().slice(0, 8)}@example.com`;
+): Promise<void> {
   const opened =
     via === 'popup'
       ? page.waitForEvent('popup', { timeout: 10_000 })
@@ -83,6 +83,18 @@ export async function signInWithGoogle(
   await handler.locator('#add-account-button').click();
   await handler.locator('#email-input').fill(email);
   await handler.locator('#sign-in').click();
+}
+
+/** A new Google address for a test person. */
+export const newEmail = () => `e2e-${randomUUID().slice(0, 8)}@example.com`;
+
+/** Signs in with Google as a new account from the sign-in page, and waits for the portal. */
+export async function signInWithGoogle(
+  page: Page,
+  via: 'popup' | 'redirect' = 'popup',
+): Promise<string> {
+  const email = newEmail();
+  await chooseGoogleAccount(page, email, via);
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   return email;
 }
