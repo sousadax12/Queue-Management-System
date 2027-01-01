@@ -7,3 +7,4 @@ export * from './grant.js';
 export * from './grant-operator.js';
 export * from './audit.js';
 export * from './grant-org-admin.js';
+export * from './backfill-members.js';

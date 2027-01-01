@@ -44,3 +44,27 @@ export function orgAdminOf(caller: Caller): string {
   }
   return org;
 }
+
+export interface Staff {
+  orgId: string;
+  role: 'orgAdmin' | 'manager';
+  /** Sites of a manager; empty for an admin, who acts on every site. */
+  sites: string[];
+}
+
+/** The account an admin or a manager is working in, from the token's claims. */
+export function staffOf(caller: Caller): Staff {
+  const { role, org, sites } = caller.token as { role?: unknown; org?: unknown; sites?: unknown };
+  if ((role !== 'orgAdmin' && role !== 'manager') || typeof org !== 'string' || org === '') {
+    throw new ApiError(403, 'not_staff', 'Only an account admin or manager can do this');
+  }
+  const mine = Array.isArray(sites) ? sites.filter((s): s is string => typeof s === 'string') : [];
+  return { orgId: org, role, sites: role === 'manager' ? mine : [] };
+}
+
+/** The membership in use by any role, from the token's claims; null when the person has none. */
+export function activeOf(caller: Caller): { orgId: string; role: string } | null {
+  const { role, org } = caller.token as { role?: unknown; org?: unknown };
+  if (typeof role !== 'string' || typeof org !== 'string' || org === '') return null;
+  return { orgId: org, role };
+}

@@ -1,9 +1,17 @@
-import { type CustomClaims, SERVER_TIMESTAMP, paths, userSchema } from '@qms/contract';
+import {
+  type CustomClaims,
+  SERVER_TIMESTAMP,
+  memberSchema,
+  paths,
+  userSchema,
+} from '@qms/contract';
 import { toFirestore } from '@qms/contract/admin';
 import { z } from 'zod';
 import type { Caller } from './auth.js';
 import type { Deps } from './deps.js';
 import { ApiError } from './errors.js';
+import { lower } from './claims.js';
+import { pendingInvitesFor } from './invites.js';
 import { buildStarterDocs, starterIds } from './starter.js';
 
 export const accountRequestSchema = z.strictObject({
@@ -20,6 +28,8 @@ export const accountRequestSchema = z.strictObject({
     }, 'not a time zone')
     .default('UTC'),
   locale: z.string().min(2).max(35).default('en'),
+  /** A person with a waiting invitation gets their own account only when they ask for it. */
+  ownAccount: z.boolean().default(false),
 });
 
 export interface AccountResult {
@@ -55,6 +65,17 @@ export async function createAccount(
     throw new ApiError(409, 'already_has_role', 'This sign-in already belongs to another account');
   }
 
+  if (current.role === undefined && !input.ownAccount) {
+    const waiting = await pendingInvitesFor(deps, caller.token.email ?? '');
+    if (waiting.length > 0) {
+      throw new ApiError(
+        409,
+        'pending_invite',
+        'You have an invitation. Accept it, or ask for your own account',
+      );
+    }
+  }
+
   const docs = buildStarterDocs({
     uid: caller.uid,
     accountName: accountName(caller, user.displayName),
@@ -71,6 +92,17 @@ export async function createAccount(
     updatedBy: caller.uid,
   });
 
+  const membership = memberSchema.parse({
+    orgId: ids.org,
+    uid: caller.uid,
+    email: lower(caller.token.email),
+    displayName: user.displayName ?? null,
+    role: 'orgAdmin',
+    sites: [],
+    addedAt: SERVER_TIMESTAMP,
+    addedBy: caller.uid,
+  });
+
   const { created, status } = await db.runTransaction(async (t) => {
     const orgRef = db.doc(paths.org(ids.org));
     const existing = await t.get(orgRef);
@@ -82,6 +114,7 @@ export async function createAccount(
     t.create(db.doc(paths.screen(ids.site, ids.screen)), write(docs.screen));
     t.create(db.doc(paths.queue(ids.queue)), write(docs.queue));
     t.set(db.doc(paths.user(caller.uid)), write(mirror));
+    t.set(db.doc(paths.member(ids.org, caller.uid)), write(membership));
     return { created: true, status: docs.org.status };
   });
 

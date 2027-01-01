@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { deviceSchema } from './schemas/devices.js';
+import { inviteSchema, memberId, memberSchema } from './schemas/members.js';
 import { mediaSchema } from './schemas/media.js';
 import { orgSchema } from './schemas/orgs.js';
 import { pairingCodeIdSchema, pairingCodeSchema } from './schemas/pairing-codes.js';
@@ -20,6 +21,8 @@ export const COLLECTIONS = {
   media: { pattern: /^media\/([^/]+)$/, schema: mediaSchema },
   queues: { pattern: /^queues\/([^/]+)$/, schema: queueSchema },
   users: { pattern: /^users\/([^/]+)$/, schema: userSchema },
+  members: { pattern: /^members\/([^/]+)$/, schema: memberSchema },
+  invites: { pattern: /^invites\/([^/]+)$/, schema: inviteSchema },
 } as const satisfies Record<string, { pattern: RegExp; schema: z.ZodType }>;
 
 export type CollectionName = keyof typeof COLLECTIONS;
@@ -60,4 +63,6 @@ export const paths = {
   media: (id: string) => `media/${id}`,
   queue: (id: string) => `queues/${id}`,
   user: (uid: string) => `users/${uid}`,
+  member: (orgId: string, uid: string) => `members/${memberId(orgId, uid)}`,
+  invite: (id: string) => `invites/${id}`,
 };

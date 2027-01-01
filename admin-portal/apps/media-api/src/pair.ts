@@ -38,13 +38,14 @@ const CLAIM_MESSAGE: Partial<Record<ClaimErrorCode, string>> = {
 };
 
 /**
- * Pairs the box behind `code` into the caller's org: the contract's claim transaction on the
+ * Pairs the box behind `code` into a site of the caller's org (the account's starter site unless
+ * `siteId` names one): the contract's claim transaction on the
  * Admin SDK, with the account's limits checked in the same transaction so two quick pairings
  * cannot both take the last slot.
  */
 export async function pairBox(
   deps: Deps,
-  input: { code: string; orgId: string; by: string },
+  input: { code: string; orgId: string; by: string; siteId?: string | undefined },
 ): Promise<ClaimResult> {
   const { db } = deps;
   const now = deps.now();
@@ -55,10 +56,10 @@ export async function pairBox(
   if (org.status !== 'active') {
     throw new ApiError(403, 'account_not_active', 'This account is suspended');
   }
-  if (org.starterSiteId === undefined) {
+  const siteId = input.siteId ?? org.starterSiteId;
+  if (siteId === undefined) {
     throw new ApiError(409, 'no_starter_site', 'This account has no site to pair TVs into');
   }
-  const siteId = org.starterSiteId;
   const siteSnap = await db.doc(paths.site(siteId)).get();
   const site = siteSnap.exists ? siteSchema.safeParse(fromFirestore(siteSnap.data())) : null;
   if (!site?.success || site.data.orgId !== input.orgId || site.data.defaultScreenId === null) {

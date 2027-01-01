@@ -95,7 +95,7 @@ export function testApp(overrides: Partial<Config> = {}): {
 
 export async function call(
   app: Hono<Env>,
-  method: 'POST' | 'DELETE' | 'GET',
+  method: 'POST' | 'DELETE' | 'GET' | 'PATCH',
   path: string,
   opts: { token?: string; body?: unknown; ip?: string } = {},
 ): Promise<{ status: number; json: Record<string, unknown> | null }> {
@@ -163,4 +163,35 @@ export async function seedBox(
 export async function readDoc(path: string): Promise<Record<string, unknown> | null> {
   const snap = await db.doc(path).get();
   return snap.exists ? (fromFirestore(snap.data()) as Record<string, unknown>) : null;
+}
+
+/** A second establishment in the account, copied from its starter site, so a box can pair into it. */
+export async function addSite(orgId: string, siteId: string, from: string): Promise<string> {
+  const site = (await readDoc(`sites/${from}`)) as { defaultScreenId: string };
+  const screenId = `scr_${siteId}`;
+  await db
+    .doc(`sites/${siteId}`)
+    .set({ ...site, orgId, name: `Site ${siteId}`, defaultScreenId: screenId });
+  const screen = (await readDoc(`sites/${from}/screens/${site.defaultScreenId}`)) as object;
+  await db.doc(`sites/${siteId}/screens/${screenId}`).set(screen);
+  return screenId;
+}
+
+/** `p` accepts an invitation from `admin`'s account; returns a token carrying the new claims. */
+export async function joined(
+  app: Hono<Env>,
+  admin: { token: string },
+  p: Person,
+  body: { role?: 'orgAdmin' | 'manager'; siteIds?: string[] } = { role: 'manager' },
+): Promise<string> {
+  const made = await call(app, 'POST', '/api/invites', {
+    token: admin.token,
+    body: { email: p.email, ...body },
+  });
+  if (made.status !== 201) throw new Error(`invite failed: ${JSON.stringify(made)}`);
+  const accepted = await call(app, 'POST', `/api/invites/${made.json?.id as string}/accept`, {
+    token: await p.token(),
+  });
+  if (accepted.status !== 200) throw new Error(`accept failed: ${JSON.stringify(accepted)}`);
+  return p.token();
 }

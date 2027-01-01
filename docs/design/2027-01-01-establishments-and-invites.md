@@ -1,0 +1,89 @@
+# Design: shared management: establishments, people and invites
+
+## Status
+
+**Accepted, part 1 built (2027-01-01).** Epic #74, part 1 is #75. The plan was approved before it
+was built; this document records it, with the contract part 1 builds.
+
+## Context
+
+An account (`orgs/{orgId}`) has one admin, the person who signed up. A shop that wants its staff to
+manage the same TVs and queues has to share that one sign-in. The owner asked to sign in, invite
+another email to manage the queues, and (if it helps) to add the idea of an establishment, with
+TVs and queues on establishments and people on establishments.
+
+## Plan and choices
+
+- **The establishment is the existing site.** `sites/{siteId}` already is one: every TV
+  (`devices.siteId`) and queue (`queues.siteId`) records it, and pairing, the Queues page and the
+  rules already work per site. No new entity, and no TV or queue moves. The portal names it.
+- **People are new.** A membership, `members/{orgId}_{uid}`, is a person's role in an account. An
+  invite, `invites/{id}`, asks an email to take one.
+- **Two roles to invite.** Admin is today's `orgAdmin`: TVs, queues, renaming and people. Manager is
+  the existing `manager` role for the establishment: TVs, queues and renaming, without people.
+  Operators stay box sign-ins and only come from the backfill. With `roles=choose` the inviter picks;
+  with `roles=admin` every invite makes an Admin.
+- **Claims keep their shape.** `{role, org, sites}` describe the membership in use, so the TV apps and
+  every existing rule stay as they are. A person in several accounts switches which one the claims
+  describe (`accounts=several`); with `accounts=one` accepting an invite is refused while the person's own
+  account has TVs, and an empty own account is replaced.
+- **The link is the invite.** The invite's random id (192 bits) is the token: `/invite/{id}`. Only the
+  invited verified email can accept, for 14 days. Sharing is by hand (`delivery=link`); a later part
+  may send mail.
+- **The rules gain two server-written reads.** Nothing in them lets a browser write a membership or an
+  invite.
+- **Removal is immediate on the server.** Removing a person revokes their refresh tokens, so media-api
+  refuses them at once. Firestore's rules read the token's claims, which the person keeps for up to an
+  hour; that is the price of claims. A role change revokes sessions for the same reason.
+- **The account always keeps an admin.** The last admin can be neither demoted nor removed, nor leave.
+- **Nothing changes at deploy.** `backfill:members` writes a membership per existing role claim
+  and renames a site called "Main site" to its account's name.
+
+## Contract
+
+`members/{orgId}_{uid}`: `{orgId, uid, email, displayName, role orgAdmin|manager|operator, sites,
+addedAt, addedBy}`. An admin has no sites; a manager or operator at least one. `addedBy` is a uid, or
+`script:backfill:members` or `system:legacy-claim` (below).
+
+`invites/{id}`: `{orgId, siteIds, email (lowercased), role orgAdmin|manager, invitedBy, createdAt,
+expiresAt (+14 days), status pending|accepted|declined|cancelled}`. Expired is not stored: it is a
+pending invite past `expiresAt`.
+
+Rules: a member reads their own memberships (in any account, not only the one in their claims); an
+account's admins read its members and invites; every client write is denied.
+
+### media-api
+
+| Endpoint                                      | Who                  | Notes                                                                                                |
+| --------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `POST /api/invites`                           | admin                | Refuses a member (409). Re-inviting a pending address renews it (same link). 20 an hour per account. |
+| `GET /api/invites/{id}`                       | the link             | No sign-in: establishment, inviter, role, masked email, status. The link is the credential.          |
+| `POST /api/invites/{id}/accept`, `decline`    | the invited email    | Verified email, pending, not expired.                                                                |
+| `DELETE /api/invites/{id}`                    | admin                | Cancels.                                                                                             |
+| `PATCH`, `DELETE /api/members/{uid}`          | admin; anyone leaves | Never the last admin; revokes the person's sessions.                                                 |
+| `GET /api/me`                                 | signed in            | Account in use, memberships, invitations waiting.                                                    |
+| `POST /api/me/active` `{orgId}`               | signed in            | Switches the claims and the `users` mirror.                                                          |
+| `POST /api/pair`, `DELETE /api/devices/{uid}` | admin or manager     | A manager only for their own sites. `siteId` in the pair body names the site.                        |
+
+A first sign-in with a waiting invite gets no account of its own: `POST /api/account` answers
+`pending_invite` until the body has `ownAccount: true`.
+
+### Choices made while building
+
+- `GET /api/invites/{id}` needs no sign-in, so the invite page can say who invites before asking to
+  sign in. It gives a masked email and no uid. Anyone with the link could read it, as anyone with the
+  link could accept if they held the address.
+- An accepted invite makes its account the one in use at once.
+- A person whose role claim predates memberships (the backfill has not run) gets it written as a
+  membership (`system:legacy-claim`) before their claims move, so accepting never orphans their own account.
+- With `accounts=one`, a person who already belongs to another account cannot accept either.
+
+## Pieces
+
+1. **people-server** (this part): contract, rules, media-api, backfill, this document.
+2. **people-portal:** People page, `/invite/{id}` page with Google or password sign-in for that
+   email, the switcher, Manager access to Your TVs, Queues and Add a TV.
+3. **several-establishments:** pick the establishment when pairing or adding a queue.
+4. **invite-emails:** send invites through a mail service, only if the link proves not enough.
+5. After the merge of part 1, on its own approval: `backfill:members` on the production project, dry
+   run first, read back.

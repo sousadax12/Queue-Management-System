@@ -14,4 +14,5 @@ export * from './schemas/playlists.js';
 export * from './schemas/media.js';
 export * from './schemas/queues.js';
 export * from './schemas/users.js';
+export * from './schemas/members.js';
 export * from './schemas/templates.js';

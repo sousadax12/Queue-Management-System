@@ -1,0 +1,22 @@
+{
+  "members/org_lojas_7Hq2_uid_lojas_admin_x81k": {
+    "orgId": "org_lojas_7Hq2",
+    "uid": "uid_lojas_admin_x81k",
+    "email": "admin@lojas.example",
+    "displayName": "Ana Lojas",
+    "role": "orgAdmin",
+    "sites": [],
+    "addedAt": { "__ts": "2026-11-15T09:30:00Z" },
+    "addedBy": "script:backfill:members"
+  },
+  "members/org_clinica_K9xP_uid_clinica_operator_Z7tw": {
+    "orgId": "org_clinica_K9xP",
+    "uid": "uid_clinica_operator_Z7tw",
+    "email": "balcao@clinica.example",
+    "displayName": "Operador Balcão",
+    "role": "operator",
+    "sites": ["site_lisboa_Wd2e"],
+    "addedAt": { "__ts": "2026-11-15T09:30:00Z" },
+    "addedBy": "script:backfill:members"
+  }
+}
