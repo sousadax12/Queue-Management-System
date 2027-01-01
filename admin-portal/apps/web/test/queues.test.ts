@@ -122,16 +122,14 @@ describe('sortQueues', () => {
 
 // Source: task goal, "queue names are unique per establishment".
 describe('nameTaken', () => {
-  const rows = [row('q1', 'Queue 1'), row('q2', 'Pharmacy')];
-  it('only sees the queues of the establishment it is given', () => {
-    const all = [...rows, row('q3', 'Lab', 'site_2')];
-    const inSite = (siteId: string) => all.filter((q) => q.siteId === siteId);
-    expect(nameTaken('Lab', inSite('site_1'))).toBe(false);
-    expect(nameTaken('Lab', inSite('site_2'))).toBe(true);
-  });
+  const rows = [row('q1', 'Queue 1'), row('q2', 'Pharmacy'), row('q3', 'Lab', 'site_2')];
   it('ignores case and spaces, but not the queue being edited', () => {
-    expect(nameTaken(' pharmacy ', rows)).toBe(true);
-    expect(nameTaken('Pharmacy', rows, 'q2')).toBe(false);
-    expect(nameTaken('Lab', rows)).toBe(false);
+    expect(nameTaken(' pharmacy ', rows, 'site_1')).toBe(true);
+    expect(nameTaken('Pharmacy', rows, 'site_1', 'q2')).toBe(false);
+    expect(nameTaken('Cafe', rows, 'site_1')).toBe(false);
+  });
+  it('only counts the queues of the establishment it is asked about', () => {
+    expect(nameTaken('Lab', rows, 'site_1')).toBe(false);
+    expect(nameTaken('Lab', rows, 'site_2')).toBe(true);
   });
 });

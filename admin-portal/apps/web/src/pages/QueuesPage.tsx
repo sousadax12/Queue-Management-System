@@ -159,14 +159,15 @@ function Queues({ orgId, scope }: { orgId: string; scope: string[] | null }) {
           </Stack>
         </Paper>
       )}
-      {sites.map((site) => (
-        <SiteQueues
-          key={site.id}
-          heading={several ? site.name : null}
-          rows={rows.filter((q) => q.siteId === site.id)}
-          onEdit={setEditing}
-        />
-      ))}
+      {queues.status === 'ready' &&
+        sites.map((site) => (
+          <SiteQueues
+            key={site.id}
+            heading={several && rows.length > 0 ? site.name : null}
+            rows={rows.filter((q) => q.siteId === site.id)}
+            onEdit={setEditing}
+          />
+        ))}
       {editing !== null && sites.length > 0 && (editing === 'new' || editingRow) && (
         <QueueModal
           key={editing}
@@ -339,12 +340,7 @@ function QueueModal({
           .min(1, 'Enter a name')
           .max(MAX_QUEUE_NAME, `Use ${MAX_QUEUE_NAME} characters or fewer`)
           .refine(
-            (n) =>
-              !nameTaken(
-                n,
-                rows.filter((q) => q.siteId === siteId),
-                editing?.id,
-              ),
+            (n) => !nameTaken(n, rows, siteId, editing?.id),
             'You already have a queue with this name',
           ),
         icon: z.number(),

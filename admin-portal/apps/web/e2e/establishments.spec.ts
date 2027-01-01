@@ -116,4 +116,24 @@ test('an admin adds an establishment, pairs and moves a TV, and invites a manage
   await other.locator('nav').getByRole('link', { name: 'Queues' }).click();
   await expect(other.getByTestId('queue-row')).toHaveCount(1);
   await expect(other.getByText('Porto shop')).toHaveCount(0);
+
+  // The admin gives that manager the second establishment; after signing in again they see both.
+  await page.locator('nav').getByRole('link', { name: 'People' }).click();
+  await page.getByRole('button', { name: `Change role of ${manager}` }).click();
+  await expect(page.getByRole('dialog').getByText('Lisbon shop')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('combobox', { name: 'Establishments' })
+    .click({ force: true });
+  await page.getByRole('option', { name: 'Porto shop' }).click();
+  await page.getByRole('heading', { name: 'Change role' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByTestId('member-row').filter({ hasText: manager })).toContainText(
+    'Porto shop',
+  );
+  const second = await (await browser.newContext()).newPage();
+  await second.goto('/');
+  await chooseGoogleAccount(second, manager);
+  await second.locator('nav').getByRole('link', { name: 'Queues' }).click();
+  await expect(second.getByTestId('establishment-queues')).toHaveCount(2);
 });

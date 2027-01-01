@@ -161,12 +161,19 @@ export function sortQueues(rows: QueueRow[]): QueueRow[] {
 }
 
 /**
- * Names are unique within an establishment, ignoring case and surrounding spaces: pass the
- * queues of the establishment the name is for. Rules cannot check it, so the form does.
+ * Names are unique within an establishment, ignoring case and surrounding spaces: only the queues
+ * of `siteId` count. Rules cannot check it, so the form does.
  */
-export function nameTaken(name: string, rows: QueueRow[], selfId?: string): boolean {
+export function nameTaken(
+  name: string,
+  rows: QueueRow[],
+  siteId: string,
+  selfId?: string,
+): boolean {
   const key = name.trim().toLowerCase();
-  return rows.some((r) => r.id !== selfId && r.name.trim().toLowerCase() === key);
+  return rows.some(
+    (r) => r.siteId === siteId && r.id !== selfId && r.name.trim().toLowerCase() === key,
+  );
 }
 
 export type QueueList =

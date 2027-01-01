@@ -174,12 +174,9 @@ function maskedName(deps: Deps, uid: string): Promise<string> {
 export async function describeInvite(deps: Deps, id: string) {
   const invite = await loadInvite(deps, id);
   const orgSnap = await deps.db.doc(paths.org(invite.orgId)).get();
-  const siteSnaps = await Promise.all(
-    (invite.siteIds.length > 0
-      ? invite.siteIds
-      : [String(orgSnap.get('starterSiteId') ?? '')].filter((s) => s !== '')
-    ).map((s) => deps.db.doc(paths.site(s)).get()),
-  );
+  // An admin invite names no establishment: an admin manages every one, so the page names the account.
+  const siteSnaps = await Promise.all(invite.siteIds.map((s) => deps.db.doc(paths.site(s)).get()));
+
   const status = invite.status;
   const expired = expiresMs(invite) <= deps.now();
   return {

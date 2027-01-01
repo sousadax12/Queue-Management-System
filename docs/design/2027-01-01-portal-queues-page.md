@@ -27,7 +27,7 @@ One **Queues** page at `/queues`, for customers (org admins) only, between **You
 - **List:** the account's queues (`orgId == claims.org`, live), in the TVs' order (`Queue.BY_NAME`:
   plain string order, then id; never locale order). Each row shows its icon on its colour, name,
   Sound on or off and the live number.
-- **Add a queue:** saved into the starter site. Fields: name, icon, background colour, text colour,
+- **Add a queue:** saved into an establishment: the only one, or the one picked when the account has several. Fields: name, icon, background colour, text colour,
   sound. Everything else takes `QUEUE_DEFAULTS`, and the doc is checked against the contract's
   `queueSchema` before it is written. Colours are unsigned ARGB (`0xFFRRGGBB`); sound is 1 or 0.
 - **Edit:** the same form. Only changed fields are written, with the audit fields, so an edit
@@ -36,7 +36,7 @@ One **Queues** page at `/queues`, for customers (org admins) only, between **You
   live number and Edit, so one stray tap cannot reset a live queue.
 - **Delete:** in the edit form too; asks first and says operator TVs using the queue go back to
   choosing one.
-- **Empty state** offers Add a queue; a missing starter site shows an error instead.
+- **Empty state** offers Add a queue; an account with no establishment shows an error instead.
 
 ## Choices
 

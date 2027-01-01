@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Scanner } from '../pair/Scanner';
 import { usePairing } from '../pair/usePairing';
-import { useEstablishmentPick } from './EstablishmentSelect';
+import { establishmentName, useEstablishmentPick } from './EstablishmentSelect';
 import { PairedNotice } from './PairedNotice';
 
 type Mode = 'scan' | 'type';
@@ -17,7 +17,13 @@ export function PairPage() {
   const [typed, setTyped] = useState('');
 
   if (state.status === 'paired') {
-    return <PairedNotice tv={state.tv} onAddAnother={reset} />;
+    return (
+      <PairedNotice
+        tv={state.tv}
+        establishment={establishmentName(list, state.tv.siteId)}
+        onAddAnother={reset}
+      />
+    );
   }
 
   const showTyping = () => {

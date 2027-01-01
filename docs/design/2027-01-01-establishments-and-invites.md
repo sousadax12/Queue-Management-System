@@ -108,7 +108,7 @@ A first sign-in with a waiting invite gets no account of its own: `POST /api/acc
 
 ### Choices made while building several establishments (part 3)
 
-The captain answered `establishments=several`: one account holds several establishments.
+The owner chose several establishments per account.
 
 - **An establishment is still a site; the account still has one starter site** (`orgs.starterSiteId`),
   which `POST /api/pair` uses when no `siteId` is sent, so older clients keep working.

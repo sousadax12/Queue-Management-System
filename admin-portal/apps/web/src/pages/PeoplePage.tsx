@@ -225,7 +225,15 @@ function People({ orgId }: { orgId: string }) {
                   aria-label={`Change role of ${m.email}`}
                   onClick={() => {
                     setDialogError(null);
-                    setNewRole(m.role === 'orgAdmin' ? 'manager' : 'orgAdmin');
+                    // With several establishments a manager's dialog opens on Manager so their
+                    // establishments show at once and Save as opened changes nothing.
+                    setNewRole(
+                      m.role === 'manager' && several
+                        ? 'manager'
+                        : m.role === 'orgAdmin'
+                          ? 'manager'
+                          : 'orgAdmin',
+                    );
                     setNewSites(m.role === 'manager' ? m.sites : []);
                     setChanging(m);
                   }}

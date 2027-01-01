@@ -42,11 +42,12 @@ function Establishments({ orgId }: { orgId: string }) {
   const uid = state.status === 'signedIn' ? state.user.uid : null;
   const list = useEstablishments(orgId, null);
   const sites = list.status === 'ready' ? list.sites : [];
-  const zones = useMemo(() => timeZones(), []);
 
   const [dialog, setDialog] = useState<'add' | Establishment | null>(null);
   const [name, setName] = useState('');
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  // V8's list leaves out UTC, which is a browser's zone on some computers.
+  const zones = useMemo(() => timeZones(zone), [zone]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

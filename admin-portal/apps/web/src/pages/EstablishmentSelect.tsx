@@ -34,6 +34,12 @@ export function EstablishmentSelect({
   );
 }
 
+/** The establishment's name for the notice after pairing; null with one, where it adds nothing. */
+export function establishmentName(list: EstablishmentList, siteId: string): string | null {
+  if (list.status !== 'ready' || list.sites.length < 2) return null;
+  return list.sites.find((s) => s.id === siteId)?.name ?? null;
+}
+
 /**
  * The establishments the signed-in person works in and the one picked for what they add next.
  * `picker` is null while there is nothing to choose between; `siteId` is then undefined, and the

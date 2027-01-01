@@ -84,7 +84,6 @@ export function TvsPage({ orgId, scope }: { orgId: string; scope: string[] | nul
         </Paper>
       )}
       {tvs.status === 'ready' &&
-        queues.status === 'ready' &&
         establishments.status === 'ready' &&
         tvs.rows.length > 0 &&
         sites.map((site) => (
@@ -96,6 +95,7 @@ export function TvsPage({ orgId, scope }: { orgId: string; scope: string[] | nul
             rows={tvs.rows.filter((tv) => tv.siteId === site.id)}
             nowMs={tvs.nowMs}
             canMove={several}
+            canLayout={queues.status === 'ready'}
             onLayout={(tv, current) => {
               setLaying({ tv, current });
             }}
@@ -223,6 +223,7 @@ function SiteTvs({
   rows,
   nowMs,
   canMove,
+  canLayout,
   onLayout,
   onMove,
   onRemove,
@@ -234,6 +235,8 @@ function SiteTvs({
   rows: TvRow[];
   nowMs: number;
   canMove: boolean;
+  /** Layout needs the queues, which may load after the TVs. */
+  canLayout: boolean;
   onLayout: (tv: TvRow, current: ScreenLayout | undefined) => void;
   onMove: (tv: TvRow) => void;
   onRemove: (tv: TvRow) => void;
@@ -268,6 +271,7 @@ function SiteTvs({
                 <Button
                   variant="default"
                   size="xs"
+                  disabled={!canLayout}
                   aria-label={`Layout of ${tv.name}`}
                   onClick={() => {
                     onLayout(tv, screens.get(tv.screenId ?? ''));

@@ -62,7 +62,10 @@ describe('people rows from Firestore', () => {
       'site_2',
     ]);
     const member = { uid: 'u1', email: 'm@x.test', displayName: null, role: 'manager' };
-    expect(toMemberRow({ ...member, sites: ['site_2', 7] })?.sites).toEqual(['site_2']);
+    expect(toMemberRow({ ...member, sites: ['site_1', 'site_2', 7] })?.sites).toEqual([
+      'site_1',
+      'site_2',
+    ]);
   });
 
   it('drops an invite past its date, because expiry is not stored', () => {
