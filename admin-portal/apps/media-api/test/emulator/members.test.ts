@@ -164,7 +164,8 @@ describe('DELETE /api/members/:uid', () => {
     const { app, admin, owner } = await setup();
     const second = await person('second@santos.test');
     const secondToken = await joined(app, admin, second, { role: 'orgAdmin' });
-    await call(app, 'DELETE', `/api/members/${owner.uid}`, { token: admin.token });
+    const removed = await call(app, 'DELETE', `/api/members/${owner.uid}`, { token: secondToken });
+    expect(removed.status).toBe(204);
 
     const again = await call(app, 'POST', '/api/account', { token: await owner.token() });
     expect(again.status).toBe(201);
@@ -183,12 +184,14 @@ describe('DELETE /api/members/:uid', () => {
   it('a person who left is also a new customer, and the old account keeps its admin', async () => {
     const { app, admin, owner } = await setup();
     const second = await person('second@santos.test');
-    const secondToken = await joined(app, admin, second, { role: 'orgAdmin' });
-    await call(app, 'DELETE', `/api/members/${owner.uid}`, { token: admin.token });
+    await joined(app, admin, second, { role: 'orgAdmin' });
+    const left = await call(app, 'DELETE', `/api/members/${owner.uid}`, { token: admin.token });
+    expect(left.status).toBe(204);
     const r = await call(app, 'POST', '/api/account', { token: await owner.token() });
     expect(r.json?.orgId).not.toBe(admin.orgId);
-    const members = await call(app, 'GET', '/api/me', { token: secondToken });
-    expect(members.status).toBe(200);
-    expect((await auth.getUser(second.uid)).customClaims?.org).toBe(admin.orgId);
+    expect(await readDoc(`members/${admin.orgId}_${second.uid}`)).toMatchObject({
+      role: 'orgAdmin',
+    });
+    expect(await readDoc(`members/${admin.orgId}_${owner.uid}`)).toBeNull();
   });
 });

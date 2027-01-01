@@ -45,7 +45,11 @@ export const memberSchema = z
     /** Sites of a manager or operator; empty for an admin. */
     sites: z.array(docIdSchema),
     addedAt: writeTimestampSchema,
-    /** uid of who added the person, or `script:backfill:members`. */
+    /**
+     * uid of who added the person (an inviter, or the person at sign-up), or a script: the
+     * grant scripts' `--by` (default `script:grant-operator`, `script:grant-org-admin`),
+     * `script:backfill:members`, or `system:legacy-claim`.
+     */
     addedBy: z.string().min(1),
   })
   .superRefine((m, ctx) => {

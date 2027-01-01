@@ -7,7 +7,7 @@ import { fromFirestore, toFirestore } from './codec.js';
 
 export const BACKFILL_MEMBERS_BY = 'script:backfill:members';
 
-/** The name the starter site gets at sign-up; an account's own name replaces it. */
+/** The name sign-up gave starter sites before it used the account's name; the backfill renames those. */
 export const DEFAULT_SITE_NAME = 'Main site';
 
 export interface MemberBackfillOptions {

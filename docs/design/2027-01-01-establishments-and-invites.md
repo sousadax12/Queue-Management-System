@@ -41,8 +41,7 @@ TVs and queues on establishments and people on establishments.
 ## Contract
 
 `members/{orgId}_{uid}`: `{orgId, uid, email, displayName, role orgAdmin|manager|operator, sites,
-addedAt, addedBy}`. An admin has no sites; a manager or operator at least one. `addedBy` is a uid, or
-`script:backfill:members` or `system:legacy-claim` (below).
+addedAt, addedBy}`. An admin has no sites; a manager or operator at least one. `addedBy` is a uid (the inviter, or the person at sign-up), or a script: `script:backfill:members`, the grant scripts' `--by` (by default `script:grant-operator` or `script:grant-org-admin`), or `system:legacy-claim` (below).
 
 `invites/{id}`: `{orgId, siteIds, email (lowercased), role orgAdmin|manager, invitedBy, createdAt,
 expiresAt (+14 days), status pending|accepted|declined|cancelled}`. Expired is not stored: it is a
