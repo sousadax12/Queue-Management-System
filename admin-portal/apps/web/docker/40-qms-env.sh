@@ -64,12 +64,14 @@ location /__/auth/ {
     add_header X-Frame-Options SAMEORIGIN always;
     add_header X-Content-Type-Options nosniff always;
     add_header Cache-Control "no-store" always;
+    add_header X-Robots-Tag "noindex" always;
 }
 
 location = /__/firebase/init.json {
     default_type application/json;
     add_header X-Content-Type-Options nosniff always;
     add_header Cache-Control "no-store" always;
+    add_header X-Robots-Tag "noindex" always;
     return 200 '{"apiKey":"$api_key","appId":"$app_id","authDomain":"\$host","projectId":"$project"}';
 }
 
@@ -84,6 +86,7 @@ if [ -z "$nameserver" ] || ! valid '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$' "$upstr
 location /api/ {
     default_type application/json;
     add_header Cache-Control "no-store" always;
+    add_header X-Robots-Tag "noindex" always;
     return 503 '{"error":"not_configured","message":"This portal has no server configured"}';
 }
 CONF
@@ -97,6 +100,7 @@ location /api/ {
     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto \$scheme;
     add_header Cache-Control "no-store" always;
+    add_header X-Robots-Tag "noindex" always;
 }
 CONF
   echo "40-qms-env.sh: proxying /api/ to $upstream"

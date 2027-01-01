@@ -96,7 +96,12 @@ export async function chooseGoogleAccount(
     via === 'popup'
       ? page.waitForEvent('popup', { timeout: 10_000 })
       : page.waitForURL(/\/emulator\/auth\/handler/, { timeout: 10_000 }).then(() => page);
-  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  // A signed-out visitor at / sees the public page, whose Entrar opens the sign-in page.
+  const enter = page.getByRole('link', { name: 'Entrar' }).first();
+  const google = page.getByRole('button', { name: 'Continue with Google' });
+  await enter.or(google).waitFor();
+  if (await enter.isVisible()) await enter.click();
+  await google.click();
   const handler = await opened;
   // The emulator's page binds its buttons on load; an earlier click is lost.
   await handler.waitForLoadState('load');

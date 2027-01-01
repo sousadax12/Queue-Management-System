@@ -98,6 +98,16 @@ One-time setup:
    `COOLIFY_TOKEN` (a Coolify API token with deploy rights). Without `COOLIFY_WEBHOOK` the deploy
    job skips, so CI stays green.
 
+### The public page
+
+`/` shows a public page (what the app is, how to use it, the APK downloads) to signed-out visitors
+and Your TVs to signed-in ones. The image's nginx redirects `/tv` and `/operator` to the latest
+release's `queue-display-tv.apk` and `queue-operator.apk`, so they work from the first app release
+that carries those fixed-name files. `/` is indexable; every other path sends
+`X-Robots-Tag: noindex`. `apps/web/docker/check-image.sh <image>` checks a built image. Update the
+fallback numbers in `apps/web/src/landing/release.ts` with each app release.
+Design: [`docs/design/2027-01-01-public-landing-page.md`](../docs/design/2027-01-01-public-landing-page.md).
+
 ### The phone app and sign-in domain
 
 The portal is a PWA: it has a manifest, icons and a service worker (`vite-plugin-pwa`) that caches

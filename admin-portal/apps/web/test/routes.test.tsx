@@ -78,11 +78,70 @@ function renderAt(path: string, state: AuthState, acts = actions(), api: Api = n
 }
 
 describe('route guard', () => {
-  it('sends a signed-out user to sign-in, remembering where they were going', async () => {
+  // The public-page plan (QUMS-66, part public-page, home=portal): a signed-out visitor at /
+  // sees the page, a signed-in one lands on Your TVs and never sees it.
+  it('shows the public page at / to a signed-out visitor, with Entrar and Criar conta opening sign-in', async () => {
+    const fetcher = vi.fn(() => Promise.reject(new Error('offline')));
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
     const { router } = renderAt('/', { status: 'signedOut' });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /As senhas do seu balcão/ }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/sign-in');
+
+    await user.click(screen.getAllByRole('link', { name: 'Entrar' })[0]!);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/sign-in');
-    expect(router.state.location.search).toEqual({ redirect: '/' });
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps a visitor at / once the sign-in state is read as signed out', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/'] }));
+    const view = (state: AuthState) => (
+      <Shell>
+        <AuthContext.Provider value={{ state, api: noApi, redirectError: null, ...actions() }}>
+          <AppRouterView router={router} />
+        </AuthContext.Provider>
+      </Shell>
+    );
+    const { rerender } = render(view({ status: 'loading' }));
+    expect(screen.getByLabelText('Loading')).toBeInTheDocument();
+    rerender(view({ status: 'signedOut' }));
+    expect(await screen.findByRole('link', { name: 'Criar conta' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    vi.unstubAllGlobals();
+  });
+
+  it('switches the public page to English', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    const user = userEvent.setup();
+    renderAt('/', { status: 'signedOut' });
+    await user.click(await screen.findByRole('button', { name: 'English' }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Your counter’s queue numbers/ }),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('lands a signed-in account on Your TVs without showing the public page', async () => {
+    const manager = signedIn({
+      kind: 'staff',
+      claims: { role: 'orgAdmin', org: 'org_a', sites: [] },
+    });
+    const { router } = renderAt('/', manager);
+    expect(await screen.findByRole('heading', { name: /^Your TVs/ })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('link', { name: 'Criar conta' })).not.toBeInTheDocument();
+  });
+
+  it('sends a signed-out user from a portal page to sign-in, remembering where they were going', async () => {
+    const { router } = renderAt('/queues', { status: 'signedOut' });
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.search).toEqual({ redirect: '/queues' });
   });
 
   it('shows the dashboard to a platform admin', async () => {

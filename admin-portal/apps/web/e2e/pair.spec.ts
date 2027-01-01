@@ -16,7 +16,9 @@ import {
 } from './support';
 
 test('first Google sign-in sets up an account and lands on Your TVs', async ({ page }) => {
+  // The public page at / opens sign-in from Entrar (public-page plan, QUMS-66).
   await page.goto('/');
+  await page.getByRole('link', { name: 'Entrar' }).first().click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   const email = await signInWithGoogle(page);
   await expect(page.getByRole('heading', { name: 'Your TVs' })).toBeVisible();

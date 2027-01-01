@@ -8,7 +8,11 @@
     <meta name="apple-mobile-web-app-title" content="Queues" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="robots" content="noindex" />
+    <!-- Search engines may index / only: nginx sends X-Robots-Tag: noindex for every other path. -->
+    <meta
+      name="description"
+      content="Queue numbers on the TV and a counter app to call them. Create an account, install the TV app and start."
+    />
     <title>Queue Management</title>
     <!-- Runtime config, rewritten by the container at start (docker/40-qms-env.sh). -->
     <script src="/env.js"></script>
