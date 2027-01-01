@@ -2,6 +2,7 @@ package pro.joaosousa.queuedisplay.operator
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -86,5 +87,16 @@ class PairingFlowTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(TestTags.EMAIL).fetchSemanticsNodes().isNotEmpty() }
 
         composeRule.onNodeWithTag(TestTags.PAIRING_CODE).assertTextEquals("N4P 8RW")
+    }
+
+    @Test
+    fun aStalledBoxFocusesNewPairingCodeForTheRemote() {
+        composeRule.onNodeWithTag(TestTags.EMAIL).assertIsFocused()
+
+        pairing.shown.value = PairingState.Stalled
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(TestTags.PAIRING_RENEW).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(TestTags.PAIRING_RENEW).assertIsFocused()
     }
 }

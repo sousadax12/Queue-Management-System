@@ -87,6 +87,23 @@ class HomeScreenshotTest {
     }
 
     @Test
+    fun loginStalledPairing() = captureScreen("login_stalled") {
+        LoginScreen(
+            signingIn = false,
+            failure = null,
+            onSubmit = { _, _ -> },
+            onDismissFailure = {},
+            pairing = PairingState.Stalled,
+            portalUrl = "https://qms.sousadax.cloud",
+        )
+    }
+
+    @Test
+    fun setupOnAPairedBox() = captureScreen("setup_paired") {
+        SetupScreen(queues = QueueListState.Data(listOf(BALCAO, CONSULTAS)), onSelect = {}, onRetry = {}, onSignOut = null)
+    }
+
+    @Test
     fun setup() = captureScreen("setup") {
         SetupScreen(queues = QueueListState.Data(listOf(BALCAO, CONSULTAS)), onSelect = {}, onRetry = {}, onSignOut = {})
     }

@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,6 +33,11 @@ internal fun PairingPanel(
     onRenew: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val renewFocus = remember { FocusRequester() }
+    // Nobody is at the form after 2 h unpaired, and the remote has no path from the form to this button.
+    LaunchedEffect(state == PairingState.Stalled) {
+        if (state == PairingState.Stalled) renewFocus.requestFocus()
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center,
@@ -66,7 +75,7 @@ internal fun PairingPanel(
                 FlutterButton(
                     text = stringResource(R.string.pairing_renew),
                     onClick = onRenew,
-                    modifier = Modifier.testTag(TestTags.PAIRING_RENEW),
+                    modifier = Modifier.focusRequester(renewFocus).testTag(TestTags.PAIRING_RENEW),
                 )
             }
             is PairingState.Paired -> Caption(stringResource(R.string.pairing_paired))

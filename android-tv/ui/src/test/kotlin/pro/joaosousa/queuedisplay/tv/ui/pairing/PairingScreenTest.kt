@@ -1,5 +1,6 @@
 package pro.joaosousa.queuedisplay.tv.ui.pairing
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -75,9 +76,14 @@ class PairingScreenTest {
     }
 
     @Test
-    fun okDoesNothingWhileACodeIsShowing() {
+    fun okDoesNothingOnceANewCodeIsShowing() {
         var renewals = 0
-        show(PairingState.ShowingCode("K7M3QX")) { renewals++ }
+        val state = mutableStateOf<PairingState>(PairingState.Stalled)
+        composeRule.setContent { QueueDisplayTheme { PairingScreen(state.value, portal, onRenew = { renewals++ }) } }
+        // As on a box after OK: focus is on the screen, so the key does reach its handler.
+        composeRule.waitForIdle()
+        state.value = PairingState.ShowingCode("K7M3QX")
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(PairingTags.CODE).performKeyInput { pressKey(Key.DirectionCenter) }
 

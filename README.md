@@ -87,6 +87,9 @@ is the GitHub Releases API URL the self-updater reads. Point it at your reposito
 **Portal address.** `portalUrl` in the same file is the customer portal's address. A box that is not
 paired shows a QR code of `<portalUrl>/pair/<CODE>` and the code. Point it at your own portal.
 
+**Anonymous sign-in.** Pairing needs the **Anonymous** provider enabled in your Firebase project
+(Authentication > Sign-in method), for both Android apps. With it off, a box shows "Can't get a pairing code".
+
 **Release signing (repository secrets).** The release workflow signs both APKs with one key. Create
 your own key and add its four secrets, as described in
 [`docs/operator/DEPLOY.md`](docs/operator/DEPLOY.md), section 1:
