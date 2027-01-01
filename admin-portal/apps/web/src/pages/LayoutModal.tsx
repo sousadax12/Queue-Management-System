@@ -1,6 +1,7 @@
 import type { TemplateId } from '@qms/contract';
 import {
   Alert,
+  Anchor,
   Button,
   Group,
   Modal,
@@ -11,12 +12,14 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { type MouseEvent, useState } from 'react';
 import { useAuth } from '../auth/context';
 import { useDb } from '../data/context';
-import { type Layout, layoutOf, layoutsFor, spotlightOf } from '../data/layouts';
+import { LAYOUTS, type Layout, layoutOf, layoutsFor, spotlightOf } from '../data/layouts';
 import type { QueueRow } from '../data/queues';
 import { type ScreenLayout, type TvRow, saveTvLayout } from '../data/tvs';
+import { VIDEO_LABELS, checkVideoLink } from '../data/video';
 import { LayoutPreview } from './LayoutPreview';
 
 export const OLDER_APP_NOTE = 'Shows new layouts after it updates itself, within six hours';
@@ -36,6 +39,7 @@ export function LayoutModal({
   onClose: () => void;
 }) {
   const db = useDb();
+  const navigate = useNavigate();
   const { state } = useAuth();
   const phone = useMediaQuery('(max-width: 48em)');
   const offered = layoutsFor(tv.appVersionCode);
@@ -48,9 +52,24 @@ export function LayoutModal({
 
   const spotlight = spotlightOf(queues, featuredId);
   const layout = layoutOf(template);
+  const video = spotlight ? checkVideoLink(spotlight.videoURL) : null;
+  const playable = video?.ok === true && video.kind !== 'none' ? video.kind : null;
   const uid = state.status === 'signedIn' ? state.user.uid : null;
 
-  const save = async () => {
+  const savedSpotlight = spotlightOf(queues, current?.featuredQueueId ?? null)?.id;
+  const changed =
+    template !== current?.template || (layout.featured && spotlight?.id !== savedSpotlight);
+
+  const hasLink = video?.ok === false || playable !== null;
+  const queuesLabel = changed
+    ? hasLink
+      ? 'Save and change it on Queues'
+      : 'Save and set it on Queues'
+    : hasLink
+      ? 'Change it on Queues'
+      : 'Set it on Queues';
+
+  const save = async (then?: () => void) => {
     if (uid === null || tv.siteId === null) return;
     setBusy(true);
     setError(null);
@@ -62,6 +81,7 @@ export function LayoutModal({
         { template, featuredQueueId: layout.featured ? (spotlight?.id ?? null) : null },
       );
       onClose();
+      then?.();
     } catch {
       setError('Could not save the layout. Try again.');
     } finally {
@@ -111,7 +131,40 @@ export function LayoutModal({
                 comboboxProps={{ withinPortal: true }}
               />
             )}
-            {offered.length < 5 && (
+            {layout.video && spotlight && (
+              <Text size="sm" data-testid="layout-video-note">
+                {video?.ok === false ? (
+                  <>
+                    {spotlight.name}&apos;s saved link does not play on TVs. {video.reason}
+                  </>
+                ) : playable ? (
+                  <>
+                    {spotlight.name}&apos;s video plays: {VIDEO_LABELS[playable].replace(/\.$/, '')}
+                    .
+                  </>
+                ) : (
+                  <>
+                    {spotlight.name} has no video link, so its number shows large in the video area.
+                  </>
+                )}{' '}
+                <Anchor
+                  component={Link}
+                  to="/queues"
+                  onClick={(e: MouseEvent) => {
+                    // A pick not yet saved would be lost with the window: save it, then go.
+                    if (!changed) {
+                      onClose();
+                      return;
+                    }
+                    e.preventDefault();
+                    void save(() => void navigate({ to: '/queues' }));
+                  }}
+                >
+                  {queuesLabel}
+                </Anchor>
+              </Text>
+            )}
+            {offered.length < LAYOUTS.length && (
               <Text size="xs" c="dimmed">
                 {OLDER_APP_NOTE}.
               </Text>

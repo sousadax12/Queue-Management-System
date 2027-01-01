@@ -24,20 +24,30 @@ describe('layoutsFor', () => {
       'featured_top',
       'single_queue',
     ]);
-    expect(layoutsFor(2000)).toHaveLength(5);
   });
 
-  // Piece 3 of the queue videos plan offers these; it deletes this list and the test then holds both lists equal.
-  const drawnButNotYetOffered = ['queues_video', 'featured_video', 'video_strip'];
+  // Source: queue videos plan, piece 3: a TV is offered the video layouts once its app draws them (1014).
+  it('adds the three video layouts from 1014', () => {
+    expect(layoutsFor(1013).some((l) => l.video)).toBe(false);
+    expect(layoutsFor(1014).map((l) => l.id)).toEqual([
+      'queues_only',
+      'queues_board',
+      'featured_side',
+      'featured_top',
+      'single_queue',
+      'queues_video',
+      'featured_video',
+      'video_strip',
+    ]);
+    expect(layoutsFor(2000)).toHaveLength(8);
+  });
 
-  it('is the list the TV app draws, as android-tv/contract/templates.json has it, less the video layouts not yet offered', () => {
+  it('is the list the TV app draws, as android-tv/contract/templates.json has it', () => {
     const file = JSON.parse(
       readFileSync(join(__dirname, '../../../../android-tv/contract/templates.json'), 'utf8'),
     ) as { id: string; minVersionCode: number }[];
     expect(LAYOUTS.map(({ id, minVersionCode }) => ({ id, minVersionCode }))).toEqual(
-      file
-        .filter(({ id }) => !drawnButNotYetOffered.includes(id))
-        .map(({ id, minVersionCode }) => ({ id, minVersionCode })),
+      file.map(({ id, minVersionCode }) => ({ id, minVersionCode })),
     );
   });
 });
@@ -60,6 +70,24 @@ describe('screenDoc', () => {
     expect(() =>
       screenSchema.parse({ ...doc, updatedAt: { __sentinel: 'serverTimestamp' } }),
     ).not.toThrow();
+  });
+
+  it('writes no new field for a video layout: the template and the spotlight queue', () => {
+    const doc = screenDoc({ ...base, template: 'queues_video', featuredQueueId: 'q2' });
+    expect(doc).toMatchObject({
+      template: 'queues_video',
+      zones: { queues: { chime: true, featuredQueueId: 'q2' } },
+    });
+    expect(Object.keys(doc).sort()).toEqual([
+      'maxVideoHeight',
+      'name',
+      'orgId',
+      'safeAreaPercent',
+      'template',
+      'updatedAt',
+      'updatedBy',
+      'zones',
+    ]);
   });
 
   it('leaves the spotlight out of a layout that has none', () => {

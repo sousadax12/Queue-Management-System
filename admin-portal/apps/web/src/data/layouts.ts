@@ -7,6 +7,8 @@ export interface Layout {
   blurb: string;
   /** Takes a spotlight queue (`zones.queues.featuredQueueId`). */
   featured: boolean;
+  /** Has a video area, which plays the spotlight queue's own video. */
+  video: boolean;
   /**
    * The first `appVersionCode` that draws it: the same number as `android-tv/contract/templates.json`,
    * which a test holds equal (the portal's image is built without android-tv/).
@@ -19,6 +21,7 @@ const GRID: Layout = {
   label: 'Grid',
   blurb: 'Every queue gets a tile of the same size.',
   featured: false,
+  video: false,
   minVersionCode: 1013,
 };
 
@@ -29,6 +32,7 @@ export const LAYOUTS: readonly Layout[] = [
     label: 'Board',
     blurb: 'One row per queue with the number on the right.',
     featured: false,
+    video: false,
     minVersionCode: 1013,
   },
   {
@@ -36,6 +40,7 @@ export const LAYOUTS: readonly Layout[] = [
     label: 'Featured beside',
     blurb: 'The chosen queue fills two-thirds of the screen; the others are listed beside it.',
     featured: true,
+    video: false,
     minVersionCode: 1013,
   },
   {
@@ -43,6 +48,7 @@ export const LAYOUTS: readonly Layout[] = [
     label: 'Featured above',
     blurb: 'The chosen queue runs across the top; the others are tiles below.',
     featured: true,
+    video: false,
     minVersionCode: 1013,
   },
   {
@@ -50,7 +56,32 @@ export const LAYOUTS: readonly Layout[] = [
     label: 'Single queue',
     blurb: 'The chosen queue fills the screen and no other shows.',
     featured: true,
+    video: false,
     minVersionCode: 1013,
+  },
+  {
+    id: 'queues_video',
+    label: 'Queues and video',
+    blurb: "Every queue in a column on the left; the spotlight queue's video plays on the rest.",
+    featured: true,
+    video: true,
+    minVersionCode: 1014,
+  },
+  {
+    id: 'featured_video',
+    label: 'Spotlight and video',
+    blurb: 'The chosen queue large on the left, its own video on the right. No other queue shows.',
+    featured: true,
+    video: true,
+    minVersionCode: 1014,
+  },
+  {
+    id: 'video_strip',
+    label: 'Video with a numbers strip',
+    blurb: 'The video large across the top, queue numbers in a strip below. Numbers are small.',
+    featured: true,
+    video: true,
+    minVersionCode: 1014,
   },
 ];
 

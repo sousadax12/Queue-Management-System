@@ -50,13 +50,14 @@ export async function seedBox(
  * A TV already in the account of a signed-up customer, as pairing leaves it. The server limits
  * pairing tries per address, so the journeys that only need a TV in the account put one there.
  */
-export async function seedPairedTv(email: string): Promise<void> {
-  const { uid } = await seedBox();
+export async function seedPairedTv(email: string, appVersionCode?: number): Promise<string> {
+  const { uid } = await seedBox(undefined, appVersionCode);
   await admin.db.doc(`devices/${uid}`).update({
     orgId: (await claimsOf(email))?.org,
     siteId: await starterSiteOf(email),
     name: 'Counter TV',
   });
+  return uid;
 }
 
 export async function deviceOrg(uid: string): Promise<string | null> {
@@ -150,6 +151,18 @@ export async function queuesReadByTv(
 
 /** What the operator TV does: sets a queue's number (the Admin SDK stands in for its write). */
 export async function setQueueNumber(siteId: string, name: string, number: number): Promise<void> {
+  const id = await queueIdOf(siteId, name);
+  await admin.db.doc(`queues/${id}`).update({ number });
+}
+
+/** A link kept from before the portal's form, which the form would refuse (an admin write stands in). */
+export async function setQueueVideo(siteId: string, name: string, videoURL: string): Promise<void> {
+  const id = await queueIdOf(siteId, name);
+  await admin.db.doc(`queues/${id}`).update({ videoURL });
+}
+
+/** The id of a queue of `siteId` by name. */
+export async function queueIdOf(siteId: string, name: string): Promise<string> {
   const snap = await admin.db
     .collection('queues')
     .where('siteId', '==', siteId)
@@ -157,7 +170,7 @@ export async function setQueueNumber(siteId: string, name: string, number: numbe
     .get();
   const [queue] = snap.docs;
   if (!queue) throw new Error(`no queue ${name}`);
-  await queue.ref.update({ number });
+  return queue.id;
 }
 
 /** A screen doc of a site, as the TV reads it. */
