@@ -12,6 +12,7 @@ import {
 } from '../data/establishment';
 import { ROLE_NAMES } from '../data/people';
 import { useEstablishmentSite } from '../data/queues';
+import { Glyph } from './Glyph';
 import type { CustomClaims } from '@qms/contract';
 
 const failure = (err: unknown) =>
@@ -55,6 +56,7 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
   const label =
     name ?? me?.memberships.find((m) => m.orgId === claims.org)?.accountName ?? 'Queue Management';
   const others = me?.memberships.filter((m) => m.orgId !== claims.org) ?? [];
+  const invites = me?.invites ?? [];
 
   const switchTo = async (orgId: string) => {
     setSwitchError(null);
@@ -110,6 +112,7 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
             size="compact-md"
             fw={700}
             data-testid="establishment"
+            rightSection={<Glyph codePoint={0xf078} />}
           >
             {label}
           </Button>
@@ -117,11 +120,34 @@ export function EstablishmentMenu({ claims }: { claims: CustomClaims & { org: st
         <Menu.Dropdown>
           {others.length > 0 && <Menu.Label>Switch to</Menu.Label>}
           {others.map((m) => (
-            <Menu.Item key={m.orgId} onClick={() => void switchTo(m.orgId)}>
-              {m.accountName} · {ROLE_NAMES[m.role]}
+            <Menu.Item
+              key={m.orgId}
+              rightSection={
+                <Text size="xs" c="dimmed">
+                  {ROLE_NAMES[m.role]}
+                </Text>
+              }
+              onClick={() => void switchTo(m.orgId)}
+            >
+              {m.accountName}
             </Menu.Item>
           ))}
-          {others.length > 0 && <Menu.Divider />}
+          {others.length > 0 && invites.length > 0 && <Menu.Divider />}
+          {invites.length > 0 && <Menu.Label>Invitations</Menu.Label>}
+          {invites.map((i) => (
+            <Menu.Item
+              key={i.id}
+              onClick={() => void navigate({ to: '/invite/$id', params: { id: i.id } })}
+              rightSection={
+                <Text size="xs" c="dimmed">
+                  {ROLE_NAMES[i.role]}
+                </Text>
+              }
+            >
+              {i.accountName}
+            </Menu.Item>
+          ))}
+          {(others.length > 0 || invites.length > 0) && <Menu.Divider />}
           {admin && (
             <Menu.Item
               onClick={() => {

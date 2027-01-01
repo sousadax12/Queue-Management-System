@@ -45,7 +45,7 @@ with no admin yet gets one first, see
 [Make an existing account an org admin](#make-an-existing-account-an-org-admin).
 
 A `manager` account works like an operator in the app (it advances the queues of its sites).
-The portal will give managers more later. Give a manager several sites with repeated `--site`.
+In the portal a manager gets Your TVs, Queues and Add a TV for their establishment. Give a manager several sites with repeated `--site`.
 
 ## Create an account
 

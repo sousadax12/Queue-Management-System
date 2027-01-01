@@ -46,6 +46,19 @@ export async function seedBox(
   return { uid, code: await createPairingCode(admin.db, uid, code) };
 }
 
+/**
+ * A TV already in the account of a signed-up customer, as pairing leaves it. The server limits
+ * pairing tries per address, so the journeys that only need a TV in the account put one there.
+ */
+export async function seedPairedTv(email: string): Promise<void> {
+  const { uid } = await seedBox();
+  await admin.db.doc(`devices/${uid}`).update({
+    orgId: (await claimsOf(email))?.org,
+    siteId: await starterSiteOf(email),
+    name: 'Counter TV',
+  });
+}
+
 export async function deviceOrg(uid: string): Promise<string | null> {
   const snap = await admin.db.doc(`devices/${uid}`).get();
   return (snap.get('orgId') as string | null | undefined) ?? null;
@@ -56,6 +69,12 @@ export async function accountNameOf(email: string): Promise<string> {
   const org = (await claimsOf(email))?.org as string;
   const snap = await admin.db.doc(`orgs/${org}`).get();
   return snap.get('name') as string;
+}
+
+/** What the verification email's link does: marks the password account's address as verified. */
+export async function verifyEmail(email: string): Promise<void> {
+  const user = await admin.auth.getUserByEmail(email);
+  await admin.auth.updateUser(user.uid, { emailVerified: true });
 }
 
 export async function claimsOf(email: string): Promise<Record<string, unknown> | undefined> {

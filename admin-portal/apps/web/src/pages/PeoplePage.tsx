@@ -14,6 +14,7 @@ import {
 } from '@mantine/core';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
+import { z } from 'zod';
 import { ApiError, type InviteRole } from '../api';
 import { useAuth } from '../auth/context';
 import { useEstablishmentSite } from '../data/queues';
@@ -52,6 +53,7 @@ function People({ orgId }: { orgId: string }) {
   const site = useEstablishmentSite(orgId);
 
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [role, setRole] = useState<InviteRole>('manager');
   const [inviting, setInviting] = useState(false);
   const [notice, setNotice] = useState<{ color: string; text: string } | null>(null);
@@ -63,6 +65,11 @@ function People({ orgId }: { orgId: string }) {
   const [dialogError, setDialogError] = useState<string | null>(null);
 
   const invite = async () => {
+    if (!z.email().safeParse(email.trim()).success) {
+      setEmailError('Enter an email address');
+      return;
+    }
+    setEmailError(null);
     setInviting(true);
     setNotice(null);
     try {
@@ -105,29 +112,38 @@ function People({ orgId }: { orgId: string }) {
       <Paper withBorder p="md">
         <Stack gap="sm">
           <Text fw={600}>Invite someone</Text>
-          <Group align="flex-end" wrap="wrap">
-            <TextInput
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.currentTarget.value);
-              }}
-              style={{ flex: 1, minWidth: 200 }}
-            />
-            <Select
-              label="Role"
-              data={ROLE_CHOICES}
-              value={role}
-              allowDeselect={false}
-              onChange={(v) => {
-                if (v === 'orgAdmin' || v === 'manager') setRole(v);
-              }}
-            />
-            <Button loading={inviting} disabled={email.trim() === ''} onClick={() => void invite()}>
-              Invite
-            </Button>
-          </Group>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void invite();
+            }}
+          >
+            <Group align="flex-start" wrap="wrap">
+              <TextInput
+                label="Email"
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.currentTarget.value);
+                }}
+                error={emailError}
+                style={{ flex: 1, minWidth: 200 }}
+              />
+              <Select
+                label="Role"
+                data={ROLE_CHOICES}
+                value={role}
+                allowDeselect={false}
+                onChange={(v) => {
+                  if (v === 'orgAdmin' || v === 'manager') setRole(v);
+                }}
+              />
+              <Button type="submit" mt={25.5} loading={inviting}>
+                Invite
+              </Button>
+            </Group>
+          </form>
           {notice && (
             <Alert color={notice.color} variant="light">
               {notice.text}
@@ -414,7 +430,7 @@ function InviteCard({ invite }: { invite: InviteRow }) {
             </Button>
           )}
           <Button size="xs" variant="default" loading={busy} onClick={() => void cancel()}>
-            Cancel
+            Cancel invitation
           </Button>
         </Group>
         {message && (

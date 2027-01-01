@@ -95,7 +95,7 @@ A first sign-in with a waiting invite gets no account of its own: `POST /api/acc
   email, which returns to the link). Accept switches to the establishment; a wrong address gets the
   server's refusal and a way to sign in with another.
 - **A first sign-in with waiting invitations** is not given an account of its own: the portal lists
-  them beside "Start my own account" (`ownAccount: true`). Declining every invitation sets one up.
+  them beside "Start my own account" (`ownAccount: true`). After declining every invitation, a Google sign-in gets one set up; a password sign-in lands on No access.
 - **Each page load asks for a fresh token once.** A cached token keeps the old claims for up to an
   hour; the refresh makes a removed or demoted person's next load follow the server. A refusal of the
   session (401) while setting up signs them out.
