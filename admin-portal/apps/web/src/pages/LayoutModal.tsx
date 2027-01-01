@@ -54,12 +54,20 @@ export function LayoutModal({
   const layout = layoutOf(template);
   const video = spotlight ? checkVideoLink(spotlight.videoURL) : null;
   const playable = video?.ok === true && video.kind !== 'none' ? video.kind : null;
-  const queuesAction = video?.ok === false || playable ? 'change it on Queues' : 'set it on Queues';
   const uid = state.status === 'signedIn' ? state.user.uid : null;
 
   const savedSpotlight = spotlightOf(queues, current?.featuredQueueId ?? null)?.id;
   const changed =
     template !== current?.template || (layout.featured && spotlight?.id !== savedSpotlight);
+
+  const hasLink = video?.ok === false || playable !== null;
+  const queuesLabel = changed
+    ? hasLink
+      ? 'Save and change it on Queues'
+      : 'Save and set it on Queues'
+    : hasLink
+      ? 'Change it on Queues'
+      : 'Set it on Queues';
 
   const save = async (then?: () => void) => {
     if (uid === null || tv.siteId === null) return;
@@ -152,9 +160,7 @@ export function LayoutModal({
                     void save(() => void navigate({ to: '/queues' }));
                   }}
                 >
-                  {changed
-                    ? `Save and ${queuesAction}`
-                    : `${queuesAction[0]?.toUpperCase()}${queuesAction.slice(1)}`}
+                  {queuesLabel}
                 </Anchor>
               </Text>
             )}

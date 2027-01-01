@@ -118,7 +118,7 @@ test('the note does not call a refused saved link "no video" nor a plain link a 
   await expect(note).not.toContainText('..');
 });
 
-// Source: the review's answer on QUMS-56, following the link to Queues saves an unsaved pick first.
+// Source: queue videos plan, piece 3 (docs/design/2027-01-01-queue-videos.md): following the link to Queues saves an unsaved pick first.
 test('Save and set it on Queues saves the pick, then opens Queues', async ({ page }) => {
   await page.goto('/');
   const email = await signInWithGoogle(page);
