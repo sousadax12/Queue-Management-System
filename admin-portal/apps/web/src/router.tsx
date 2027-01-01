@@ -78,7 +78,7 @@ const dashboardRoute = createRoute({
   component: HomePage,
 });
 
-/** Only account admins add TVs; the server refuses everyone else. */
+/** Customers only: the server refuses anyone else a TV, and Queues is theirs by choice, though the rules would also let a site manager write queues. */
 const requireCustomer = ({ context }: { context: { claims: CustomClaims } }) => {
   if (!isCustomer(context.claims)) throw redirect({ to: '/' });
 };

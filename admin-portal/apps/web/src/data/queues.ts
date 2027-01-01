@@ -15,10 +15,32 @@ import {
 import { useEffect, useState } from 'react';
 import { useDb } from './context';
 
-/** Font Awesome 7 Free Solid code points a customer can pick; all are in the TVs' bundled font. */
+/** Font Awesome 7 Free Solid icons a customer can pick; all are in the TVs' bundled font. */
 export const QUEUE_ICONS = [
-  0xf007, 0xf0c0, 0xf193, 0xf77c, 0xf484, 0xf0f1, 0xf5c9, 0xf09d, 0xf153, 0xf543, 0xf466, 0xf0d1,
-  0xf0e0, 0xf095, 0xf05a, 0xf059, 0xf005, 0xf004, 0xf015, 0xf07a, 0xf2e7, 0xf7b6, 0xf0c4, 0xf2c2,
+  { codePoint: 0xf007, name: 'Person' },
+  { codePoint: 0xf0c0, name: 'People' },
+  { codePoint: 0xf193, name: 'Wheelchair' },
+  { codePoint: 0xf77c, name: 'Baby' },
+  { codePoint: 0xf484, name: 'Pills' },
+  { codePoint: 0xf0f1, name: 'Stethoscope' },
+  { codePoint: 0xf5c9, name: 'Tooth' },
+  { codePoint: 0xf09d, name: 'Credit card' },
+  { codePoint: 0xf153, name: 'Euro sign' },
+  { codePoint: 0xf543, name: 'Receipt' },
+  { codePoint: 0xf466, name: 'Box' },
+  { codePoint: 0xf0d1, name: 'Truck' },
+  { codePoint: 0xf0e0, name: 'Envelope' },
+  { codePoint: 0xf095, name: 'Phone' },
+  { codePoint: 0xf05a, name: 'Information' },
+  { codePoint: 0xf059, name: 'Question' },
+  { codePoint: 0xf005, name: 'Star' },
+  { codePoint: 0xf004, name: 'Heart' },
+  { codePoint: 0xf015, name: 'House' },
+  { codePoint: 0xf07a, name: 'Shopping cart' },
+  { codePoint: 0xf2e7, name: 'Utensils' },
+  { codePoint: 0xf7b6, name: 'Hot drink' },
+  { codePoint: 0xf0c4, name: 'Scissors' },
+  { codePoint: 0xf2c2, name: 'ID card' },
 ] as const;
 
 export const QUEUE_SWATCHES = [
@@ -153,19 +175,31 @@ export function useQueues(orgId: string): QueueList {
   return state;
 }
 
-/** The site new queues go into: the one sign-up made. `null` once read means the account has none. */
-export function useStarterSite(orgId: string): string | null | undefined {
+export type StarterSite =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'none' }
+  | { status: 'ready'; siteId: string };
+
+/** The site new queues go into: the one sign-up made. `none` means the org doc has no starterSiteId. */
+export function useStarterSite(orgId: string): StarterSite {
   const db = useDb();
-  const [site, setSite] = useState<string | null | undefined>(undefined);
+  const [site, setSite] = useState<StarterSite>({ status: 'loading' });
   useEffect(() => {
     let live = true;
     getDoc(doc(db, 'orgs', orgId))
       .then((snap) => {
         const id: unknown = snap.get('starterSiteId');
-        if (live) setSite(typeof id === 'string' && id !== '' ? id : null);
+        if (live) {
+          setSite(
+            typeof id === 'string' && id !== ''
+              ? { status: 'ready', siteId: id }
+              : { status: 'none' },
+          );
+        }
       })
       .catch(() => {
-        if (live) setSite(null);
+        if (live) setSite({ status: 'error' });
       });
     return () => {
       live = false;
@@ -192,7 +226,7 @@ export async function createQueue(
   });
 }
 
-/** Writes only what the form changed, so an edit never overwrites a number a TV just moved. */
+/** Writes only what the form changed, leaving everything else as it is, such as another admin's edit. */
 export async function updateQueue(
   db: Firestore,
   uid: string,

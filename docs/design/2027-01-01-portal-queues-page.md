@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted and built (2026-12-31).** The owner asked for a place in the portal to see and add
+**Accepted and built (2027-01-01).** The owner asked for a place in the portal to see and add
 queues, after pairing a TV by QR code worked. This adds one page to the web portal
 (`admin-portal/apps/web`); nothing else changes.
 
@@ -31,9 +31,11 @@ One **Queues** page at `/queues`, for customers (org admins) only, between **You
   sound. Everything else takes `QUEUE_DEFAULTS`, and the doc is checked against the contract's
   `queueSchema` before it is written. Colours are unsigned ARGB (`0xFFRRGGBB`); sound is 1 or 0.
 - **Edit:** the same form. Only changed fields are written, with the audit fields, so an edit
-  cannot overwrite a number a TV just moved.
-- **Reset to 0:** writes `number: 0`.
-- **Delete:** asks first and says operator TVs using the queue go back to choosing one.
+  leaves everything else as it is.
+- **Reset to 0:** in the edit form, next to "Now at N"; writes `number: 0`. A row carries only its
+  live number and Edit, so one stray tap cannot reset a live queue.
+- **Delete:** in the edit form too; asks first and says operator TVs using the queue go back to
+  choosing one.
 - **Empty state** offers Add a queue; a missing starter site shows an error instead.
 
 ## Choices

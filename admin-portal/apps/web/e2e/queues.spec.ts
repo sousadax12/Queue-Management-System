@@ -16,14 +16,14 @@ test('a customer lists, adds, edits, resets and deletes queues, and a TV reads t
   const siteId = await starterSiteOf(email);
   const orgId = (await claimsOf(email))?.org as string;
 
-  await page.getByRole('link', { name: 'Queues' }).first().click();
+  await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
   await expect(page).toHaveURL(/\/queues$/);
   await expect(page.getByTestId('queue-row')).toHaveCount(1);
   await expect(page.getByText('Queue 1', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add a queue' }).click();
   await page.getByLabel('Name').fill('Pharmacy');
-  await page.getByRole('button', { name: 'Icon f0f1' }).click();
+  await page.getByRole('button', { name: 'Stethoscope' }).click();
   await page.getByLabel('Background').fill('#FAB005');
   await page.getByRole('button', { name: 'Add queue' }).click();
   await expect(page.getByTestId('queue-row')).toHaveCount(2);
@@ -42,6 +42,13 @@ test('a customer lists, adds, edits, resets and deletes queues, and a TV reads t
     number: 0,
   });
 
+  // A name over 40 characters is refused.
+  await page.getByRole('button', { name: 'Add a queue' }).click();
+  await page.getByLabel('Name').fill('x'.repeat(41));
+  await page.getByRole('button', { name: 'Add queue' }).click();
+  await expect(page.getByText('Use 40 characters or fewer')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
   // A duplicate name is refused.
   await page.getByRole('button', { name: 'Add a queue' }).click();
   await page.getByLabel('Name').fill('pharmacy');
@@ -49,7 +56,7 @@ test('a customer lists, adds, edits, resets and deletes queues, and a TV reads t
   await expect(page.getByText('You already have a queue with this name')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  await row.getByRole('button', { name: 'Edit' }).click();
+  await row.getByRole('button', { name: 'Edit Pharmacy' }).click();
   await page.getByLabel('Name').fill('Chemist');
   await page.getByRole('switch', { name: 'Sound' }).click({ force: true });
   await page.getByRole('button', { name: 'Save' }).click();
@@ -58,11 +65,14 @@ test('a customer lists, adds, edits, resets and deletes queues, and a TV reads t
 
   // A TV moves the number; Reset writes it back to 0.
   await setQueueNumber(siteId, 'Chemist', 7);
-  await expect(edited).toContainText('Number 7');
-  await edited.getByRole('button', { name: 'Reset Chemist to 0' }).click();
-  await expect(edited).toContainText('Number 0');
+  await expect(edited).toContainText('7');
+  await edited.getByRole('button', { name: 'Edit Chemist' }).click();
+  await expect(page.getByText('Now at 7')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset to 0' }).click();
+  await expect(page.getByText('Now at 0')).toBeVisible();
+  await expect(edited.getByTestId('queue-number')).toHaveText('0');
 
-  await edited.getByRole('button', { name: 'Delete Chemist' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('operator TV using it goes back to choosing a queue')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByTestId('queue-row')).toHaveCount(1);

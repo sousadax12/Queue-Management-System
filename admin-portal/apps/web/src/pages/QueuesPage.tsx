@@ -1,15 +1,14 @@
-import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
 import '@fortawesome/fontawesome-free/css/solid.min.css';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Alert,
   Button,
-  Checkbox,
   ColorInput,
   Group,
   Loader,
   Modal,
   Paper,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Switch,
@@ -105,28 +104,31 @@ export function QueuesPage() {
 
 function Queues({ orgId }: { orgId: string }) {
   const queues = useQueues(orgId);
-  const siteId = useStarterSite(orgId);
+  const site = useStarterSite(orgId);
   const db = useDb();
-  const [editing, setEditing] = useState<QueueRow | 'new' | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<QueueRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (action: () => Promise<void>, failure: string) => {
+  const rows = queues.status === 'ready' ? queues.rows : [];
+  // The live row, so the form's "Now at" follows a TV moving the number.
+  const editingRow = editing && editing !== 'new' ? rows.find((q) => q.id === editing) : undefined;
+  const siteId = site.status === 'ready' ? site.siteId : null;
+
+  const remove = async (queue: QueueRow) => {
     setBusy(true);
     setError(null);
     try {
-      await action();
-      return true;
+      await deleteQueue(db, queue.id);
+      setDeleting(null);
     } catch {
-      setError(failure);
-      return false;
+      setError('Could not delete the queue.');
     } finally {
       setBusy(false);
     }
   };
 
-  const rows = queues.status === 'ready' ? queues.rows : [];
   return (
     <Stack>
       <Group justify="space-between" wrap="nowrap">
@@ -134,7 +136,6 @@ function Queues({ orgId }: { orgId: string }) {
         {siteId && (
           <Button
             onClick={() => {
-              setError(null);
               setEditing('new');
             }}
           >
@@ -142,22 +143,17 @@ function Queues({ orgId }: { orgId: string }) {
           </Button>
         )}
       </Group>
-      {(queues.status === 'loading' || siteId === undefined) && (
+      {(queues.status === 'loading' || site.status === 'loading') && (
         <Loader size="sm" aria-label="Loading your queues" />
       )}
-      {queues.status === 'error' && (
+      {(queues.status === 'error' || site.status === 'error') && (
         <Alert color="red" variant="light">
           Could not load your queues. Check your connection and reload.
         </Alert>
       )}
-      {siteId === null && (
+      {site.status === 'none' && (
         <Alert color="red" variant="light">
           Your account has no site to put queues in yet. Contact support.
-        </Alert>
-      )}
-      {error && editing === null && deleting === null && (
-        <Alert color="red" variant="light">
-          {error}
         </Alert>
       )}
       {queues.status === 'ready' && siteId && rows.length === 0 && (
@@ -176,14 +172,15 @@ function Queues({ orgId }: { orgId: string }) {
       )}
       {rows.map((q) => (
         <Paper key={q.id} withBorder p="md" data-testid="queue-row">
-          <Group justify="space-between" align="center" wrap="wrap">
-            <Group wrap="nowrap">
+          <Group justify="space-between" align="center" wrap="nowrap">
+            <Group wrap="nowrap" style={{ minWidth: 0 }}>
               <div
                 style={{
                   background: argbToHex(q.backgroundColor),
                   color: argbToHex(q.foregroundColor),
                   width: 44,
                   height: 44,
+                  flex: 'none',
                   borderRadius: 8,
                   display: 'grid',
                   placeItems: 'center',
@@ -192,58 +189,47 @@ function Queues({ orgId }: { orgId: string }) {
               >
                 <Glyph codePoint={q.icon} />
               </div>
-              <div>
-                <Text fw={600}>{q.name}</Text>
+              <div style={{ minWidth: 0 }}>
+                <Text fw={600} truncate>
+                  {q.name}
+                </Text>
                 <Text size="sm" c="dimmed">
-                  {q.sound ? 'Sound on' : 'Sound off'} · Number {q.number}
+                  {q.sound ? 'Sound on' : 'Sound off'}
                 </Text>
               </div>
             </Group>
-            <Group gap="xs">
+            <Group wrap="nowrap" gap="md">
+              <Text fw={700} size="xl" aria-label={`Number ${q.number}`} data-testid="queue-number">
+                {q.number}
+              </Text>
               <Button
                 variant="default"
                 size="xs"
+                aria-label={`Edit ${q.name}`}
                 onClick={() => {
-                  setError(null);
-                  setEditing(q);
+                  setEditing(q.id);
                 }}
               >
                 Edit
-              </Button>
-              <Button
-                variant="default"
-                size="xs"
-                disabled={busy || q.number === 0}
-                aria-label={`Reset ${q.name} to 0`}
-                onClick={() => void run(() => resetQueue(db, q.id), 'Could not reset the queue.')}
-              >
-                Reset to 0
-              </Button>
-              <Button
-                variant="default"
-                size="xs"
-                color="red"
-                aria-label={`Delete ${q.name}`}
-                onClick={() => {
-                  setError(null);
-                  setDeleting(q);
-                }}
-              >
-                Delete
               </Button>
             </Group>
           </Group>
         </Paper>
       ))}
-      {editing !== null && siteId && (
+      {editing !== null && siteId && (editing === 'new' || editingRow) && (
         <QueueModal
-          key={editing === 'new' ? 'new' : editing.id}
+          key={editing}
           orgId={orgId}
           siteId={siteId}
-          editing={editing === 'new' ? null : editing}
+          editing={editingRow ?? null}
           rows={rows}
           onClose={() => {
             setEditing(null);
+          }}
+          onDelete={(queue) => {
+            setEditing(null);
+            setError(null);
+            setDeleting(queue);
           }}
         />
       )}
@@ -273,18 +259,7 @@ function Queues({ orgId }: { orgId: string }) {
             >
               Cancel
             </Button>
-            <Button
-              color="red"
-              loading={busy}
-              onClick={() =>
-                deleting &&
-                void run(() => deleteQueue(db, deleting.id), 'Could not delete the queue.').then(
-                  (ok) => {
-                    if (ok) setDeleting(null);
-                  },
-                )
-              }
-            >
+            <Button color="red" loading={busy} onClick={() => deleting && void remove(deleting)}>
               Delete
             </Button>
           </Group>
@@ -294,9 +269,15 @@ function Queues({ orgId }: { orgId: string }) {
   );
 }
 
-interface FormValues extends QueueForm {
-  customText: boolean;
+interface FormValues extends Omit<QueueForm, 'foregroundColor'> {
+  /** `null` follows the background: white or black, whichever reads better. */
+  foregroundColor: string | null;
 }
+
+const TEXT_COLOURS = [
+  { label: 'White', value: '#FFFFFF' },
+  { label: 'Black', value: '#000000' },
+];
 
 function QueueModal({
   orgId,
@@ -304,17 +285,20 @@ function QueueModal({
   editing,
   rows,
   onClose,
+  onDelete,
 }: {
   orgId: string;
   siteId: string;
   editing: QueueRow | null;
   rows: QueueRow[];
   onClose: () => void;
+  onDelete: (queue: QueueRow) => void;
 }) {
   const db = useDb();
   const { state } = useAuth();
   const phone = useMediaQuery('(max-width: 48em)');
   const [error, setError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
   const initial = editing ? formOf(editing) : NEW_QUEUE_FORM;
   const schema = useMemo(
     () =>
@@ -330,9 +314,8 @@ function QueueModal({
           ),
         icon: z.number(),
         backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Pick a colour'),
-        foregroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Pick a colour'),
+        foregroundColor: z.string().nullable(),
         sound: z.boolean(),
-        customText: z.boolean(),
       }),
     [rows, editing],
   );
@@ -340,18 +323,21 @@ function QueueModal({
     resolver: zodResolver(schema),
     defaultValues: {
       ...initial,
-      customText: initial.foregroundColor !== contrastText(initial.backgroundColor),
+      foregroundColor:
+        initial.foregroundColor === contrastText(initial.backgroundColor)
+          ? null
+          : initial.foregroundColor,
     },
   });
   const { errors, isSubmitting } = form.formState;
-  const [name, icon, background, foreground, customText] = useWatch({
+  const [name, icon, background, foreground] = useWatch({
     control: form.control,
-    name: ['name', 'icon', 'backgroundColor', 'foregroundColor', 'customText'],
+    name: ['name', 'icon', 'backgroundColor', 'foregroundColor'],
   });
-  const icons = QUEUE_ICONS.includes(icon as (typeof QUEUE_ICONS)[number])
-    ? [...QUEUE_ICONS]
-    : [icon, ...QUEUE_ICONS];
-  const textHex = customText ? foreground : contrastText(background);
+  const textHex = foreground ?? contrastText(background);
+  const pickable = QUEUE_ICONS.some((i) => i.codePoint === icon)
+    ? QUEUE_ICONS
+    : [{ codePoint: icon, name: 'Current icon' }, ...QUEUE_ICONS];
 
   const submit = form.handleSubmit(async (v) => {
     if (state.status !== 'signedIn') return;
@@ -359,7 +345,7 @@ function QueueModal({
       name: v.name,
       icon: v.icon,
       backgroundColor: v.backgroundColor,
-      foregroundColor: v.customText ? v.foregroundColor : contrastText(v.backgroundColor),
+      foregroundColor: v.foregroundColor ?? contrastText(v.backgroundColor),
       sound: v.sound,
     };
     setError(null);
@@ -371,6 +357,18 @@ function QueueModal({
       setError('Could not save the queue. Try again.');
     }
   });
+
+  const reset = async (queue: QueueRow) => {
+    setResetting(true);
+    setError(null);
+    try {
+      await resetQueue(db, queue.id);
+    } catch {
+      setError('Could not reset the queue.');
+    } finally {
+      setResetting(false);
+    }
+  };
 
   return (
     <Modal
@@ -401,23 +399,24 @@ function QueueModal({
               name="icon"
               render={({ field }) => (
                 <SimpleGrid cols={8} spacing={4}>
-                  {icons.map((cp) => (
+                  {pickable.map((i) => (
                     <UnstyledButton
-                      key={cp}
-                      aria-label={`Icon ${cp.toString(16)}`}
-                      aria-pressed={field.value === cp}
+                      key={i.codePoint}
+                      aria-label={i.name}
+                      title={i.name}
+                      aria-pressed={field.value === i.codePoint}
                       onClick={() => {
-                        field.onChange(cp);
+                        field.onChange(i.codePoint);
                       }}
                       style={{
                         height: 36,
                         display: 'grid',
                         placeItems: 'center',
                         borderRadius: 6,
-                        border: `2px solid ${field.value === cp ? '#2D5B9F' : 'transparent'}`,
+                        border: `2px solid ${field.value === i.codePoint ? '#2D5B9F' : 'transparent'}`,
                       }}
                     >
-                      <Glyph codePoint={cp} />
+                      <Glyph codePoint={i.codePoint} />
                     </UnstyledButton>
                   ))}
                 </SimpleGrid>
@@ -441,25 +440,22 @@ function QueueModal({
               />
             )}
           />
-          <Checkbox label="Choose the text colour" {...form.register('customText')} />
-          {customText && (
+          <div>
+            <Text size="sm" fw={500} mb={4}>
+              Text
+            </Text>
             <Controller
               control={form.control}
               name="foregroundColor"
               render={({ field }) => (
-                <ColorInput
-                  label="Text colour"
-                  format="hex"
-                  swatches={['#FFFFFF', '#000000']}
-                  error={errors.foregroundColor?.message}
-                  value={field.value}
-                  onChange={(v) => {
-                    field.onChange(v.toUpperCase());
-                  }}
+                <SegmentedControl
+                  data={TEXT_COLOURS}
+                  value={field.value ?? contrastText(background)}
+                  onChange={field.onChange}
                 />
               )}
             />
-          )}
+          </div>
           <Controller
             control={form.control}
             name="sound"
@@ -480,18 +476,45 @@ function QueueModal({
             foreground={textHex}
             number={editing?.number ?? 0}
           />
+          {editing && (
+            <Group justify="space-between">
+              <Text size="sm">Now at {editing.number}</Text>
+              <Button
+                variant="default"
+                size="xs"
+                loading={resetting}
+                disabled={editing.number === 0}
+                onClick={() => void reset(editing)}
+              >
+                Reset to 0
+              </Button>
+            </Group>
+          )}
           {error && (
             <Alert color="red" variant="light">
               {error}
             </Alert>
           )}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={isSubmitting}>
-              {editing ? 'Save' : 'Add queue'}
-            </Button>
+          <Group justify={editing ? 'space-between' : 'flex-end'}>
+            {editing && (
+              <Button
+                variant="default"
+                color="red"
+                onClick={() => {
+                  onDelete(editing);
+                }}
+              >
+                Delete
+              </Button>
+            )}
+            <Group>
+              <Button variant="default" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={isSubmitting}>
+                {editing ? 'Save' : 'Add queue'}
+              </Button>
+            </Group>
           </Group>
         </Stack>
       </form>
