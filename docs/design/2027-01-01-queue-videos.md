@@ -110,11 +110,15 @@ no field to pick a mode, so they are not built.
    `info.appVersionCode` reaches their `minVersionCode` (1014); a test holds the portal's list equal to
    `android-tv/contract/templates.json`. Each is sketched with the account's real queues and a video
    placeholder. The spotlight select shows for them, and under it the window says which queue's video
-   plays (the spotlight queue, else the first by name) with its kind, or that the queue has no link,
-   with a link to Queues to set it. Save writes the TV's screen as before (`template`,
+   plays (the spotlight queue, else the first by name) with its kind, that the queue has no link (its
+   number shows large), or that its saved link does not play on TVs with the reason (an `http://` or
+   mix link kept from before the form), each with a link to Queues to set or change it. When the layout or spotlight picked is not yet
+   saved, the link reads Save and set it on Queues and saves the pick before opening Queues, so it is
+   not lost. Save writes the TV's screen as before (`template`,
    `zones.queues.featuredQueueId`); there is no new screen field. Unit tests (offered list by app
-   version) and Playwright on the emulators (a spotlight queue with a playlist, one with none, and a
-   TV on 1013 not offered the video layouts).
+   version) and Playwright on the emulators (a spotlight queue with a playlist whose saved
+   spotlight id is checked, one with none, a refused saved link and a plain link, and Save and set it on Queues saving the pick, and a TV on 1013 not
+   offered the video layouts).
 4. **upload-plan** (#83): a read-only plan for uploading own video files.
 
 ## Out of scope

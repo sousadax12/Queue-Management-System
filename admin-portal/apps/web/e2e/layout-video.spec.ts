@@ -8,6 +8,7 @@ import {
   queueIdOf,
   screenOf,
   seedBox,
+  seedPairedTv,
   setQueueVideo,
   signInWithGoogle,
   starterSiteOf,
@@ -65,12 +66,10 @@ test('Queues and video says which queue plays, with a link or without one, and s
 });
 
 test('a TV on an app before the video layouts is not offered them', async ({ page }) => {
-  const box = await seedBox(undefined, 1013);
-  await page.goto('/pair/' + box.code);
-  await signInWithGoogle(page);
-  await page.getByRole('button', { name: 'Add this TV' }).click();
-  await expect(page.getByRole('heading', { name: 'TV added' })).toBeVisible();
-
+  await page.goto('/');
+  await seedPairedTv(await signInWithGoogle(page), 1013);
+  await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
+  await expect(page.getByTestId('queue-row')).toHaveCount(1);
   await page.locator('nav').getByRole('link', { name: 'Your TVs' }).click();
   await page
     .getByTestId('tv-row')
@@ -84,12 +83,10 @@ test('a TV on an app before the video layouts is not offered them', async ({ pag
 test('the note does not call a refused saved link "no video" nor a plain link a video file', async ({
   page,
 }) => {
-  const box = await seedBox(undefined, 1014);
-  await page.goto('/pair/' + box.code);
+  await page.goto('/');
   const email = await signInWithGoogle(page);
+  await seedPairedTv(email, 1014);
   const siteId = await starterSiteOf(email);
-  await page.getByRole('button', { name: 'Add this TV' }).click();
-  await expect(page.getByRole('heading', { name: 'TV added' })).toBeVisible();
 
   await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
   await page.getByRole('button', { name: 'Add a queue' }).click();
@@ -117,6 +114,32 @@ test('the note does not call a refused saved link "no video" nor a plain link a 
 
   await dialog.getByLabel('Spotlight queue').click();
   await page.getByRole('option', { name: 'Desk' }).click();
-  await expect(note).toContainText('Check it plays on a TV. Change it on Queues');
+  await expect(note).toContainText('Check it plays on a TV. Save and change it on Queues');
   await expect(note).not.toContainText('..');
+});
+
+// Source: the review's answer on QUMS-56, following the link to Queues saves an unsaved pick first.
+test('Save and set it on Queues saves the pick, then opens Queues', async ({ page }) => {
+  await page.goto('/');
+  const email = await signInWithGoogle(page);
+  const uid = await seedPairedTv(email, 1014);
+  const siteId = await starterSiteOf(email);
+
+  await page.locator('nav').getByRole('link', { name: 'Queues' }).click();
+  await expect(page.getByTestId('queue-row')).toHaveCount(1);
+  await page.locator('nav').getByRole('link', { name: 'Your TVs' }).click();
+  await page
+    .getByTestId('tv-row')
+    .getByRole('button', { name: /^Layout of/ })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Queues and video' }).click();
+  await dialog.getByRole('link', { name: 'Save and set it on Queues' }).click();
+
+  await expect(page).toHaveURL(/\/queues$/);
+  await expect(dialog).toBeHidden();
+  expect(await screenOf(siteId, `scr_${uid}`)).toMatchObject({
+    template: 'queues_video',
+    zones: { queues: { featuredQueueId: await queueIdOf(siteId, 'Queue 1') } },
+  });
 });

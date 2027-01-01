@@ -12,8 +12,8 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { type MouseEvent, useState } from 'react';
 import { useAuth } from '../auth/context';
 import { useDb } from '../data/context';
 import { LAYOUTS, type Layout, layoutOf, layoutsFor, spotlightOf } from '../data/layouts';
@@ -39,6 +39,7 @@ export function LayoutModal({
   onClose: () => void;
 }) {
   const db = useDb();
+  const navigate = useNavigate();
   const { state } = useAuth();
   const phone = useMediaQuery('(max-width: 48em)');
   const offered = layoutsFor(tv.appVersionCode);
@@ -53,9 +54,14 @@ export function LayoutModal({
   const layout = layoutOf(template);
   const video = spotlight ? checkVideoLink(spotlight.videoURL) : null;
   const playable = video?.ok === true && video.kind !== 'none' ? video.kind : null;
+  const queuesAction = video?.ok === false || playable ? 'change it on Queues' : 'set it on Queues';
   const uid = state.status === 'signedIn' ? state.user.uid : null;
 
-  const save = async () => {
+  const savedSpotlight = spotlightOf(queues, current?.featuredQueueId ?? null)?.id;
+  const changed =
+    template !== current?.template || (layout.featured && spotlight?.id !== savedSpotlight);
+
+  const save = async (then?: () => void) => {
     if (uid === null || tv.siteId === null) return;
     setBusy(true);
     setError(null);
@@ -67,6 +73,7 @@ export function LayoutModal({
         { template, featuredQueueId: layout.featured ? (spotlight?.id ?? null) : null },
       );
       onClose();
+      then?.();
     } catch {
       setError('Could not save the layout. Try again.');
     } finally {
@@ -132,8 +139,22 @@ export function LayoutModal({
                     {spotlight.name} has no video link, so its number shows large in the video area.
                   </>
                 )}{' '}
-                <Anchor component={Link} to="/queues" onClick={onClose}>
-                  {playable || video?.ok === false ? 'Change it on Queues' : 'Set it on Queues'}
+                <Anchor
+                  component={Link}
+                  to="/queues"
+                  onClick={(e: MouseEvent) => {
+                    // A pick not yet saved would be lost with the window: save it, then go.
+                    if (!changed) {
+                      onClose();
+                      return;
+                    }
+                    e.preventDefault();
+                    void save(() => void navigate({ to: '/queues' }));
+                  }}
+                >
+                  {changed
+                    ? `Save and ${queuesAction}`
+                    : `${queuesAction[0]?.toUpperCase()}${queuesAction.slice(1)}`}
                 </Anchor>
               </Text>
             )}
