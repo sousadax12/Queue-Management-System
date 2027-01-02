@@ -67,6 +67,9 @@ queue with no playable link shows its number large in the area instead of a blac
   used out past 1 GB. A looping file plays offline after one full play. YouTube is never cached, so it
   stays black offline and retries as before. Nothing revalidates a cached file, so a file replaced
   at the same link keeps playing the old copy on every TV that cached it: a changed video needs a new link.
+- **Failures.** A video file, HLS or DASH link that fails (no network yet, an outage) goes black and
+  starts again after the same pause as YouTube: 10 s, doubling up to 5 minutes, and back to 10 s once
+  it plays (#97).
 
 The plan also described two other ways to pick the queue, rotating through the queues with a link and
 following the queue whose number changed last. The answer chose the spotlight queue and the contract has
