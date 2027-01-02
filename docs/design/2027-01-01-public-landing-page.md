@@ -69,7 +69,8 @@ because the short TV address works only once a release carries a file with a fix
   reason. The service worker's navigation fallback skips `/tv` and `/operator`.
 - `docker/check-image.sh` checks a built image for all of it and runs in CI's image job.
 - Download buttons read `releases/latest` from GitHub's API in the browser and fall back to the
-  numbers in `src/landing/release.ts`, which are updated by hand with a release.
+  numbers in `src/landing/fallback-apps.generated.ts`, which the build writes from the newest release
+  ([2027-01-02-fallback-from-release.md](2027-01-02-fallback-from-release.md)).
 - The page has no web fonts, third-party scripts, analytics or cookies; the only outside request
   is that API call.
 - The install steps use the menu names of an Android 14 TV emulator: Settings, Apps, Security &

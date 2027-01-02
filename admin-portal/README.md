@@ -105,7 +105,8 @@ and Your TVs to signed-in ones. The image's nginx redirects `/tv` and `/operator
 release's `queue-display-tv.apk` and `queue-operator.apk`, so they work from the first app release
 that carries those fixed-name files. `/` is indexable; every other path sends
 `X-Robots-Tag: noindex`. `apps/web/docker/check-image.sh <image>` checks a built image. Update the
-fallback numbers in `apps/web/src/landing/release.ts` with each app release.
+fallback numbers in `apps/web/src/landing/fallback-apps.generated.ts` are written from the newest
+release before each build (`apps/web/scripts/update-fallback-apps.ts`, run by `prebuild`).
 Design: [`docs/design/2027-01-01-public-landing-page.md`](../docs/design/2027-01-01-public-landing-page.md).
 
 ### The phone app and sign-in domain
