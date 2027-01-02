@@ -63,8 +63,8 @@ object LegacyVideoZoneTags {
  * - YouTube links play in the IFrame player in a WebView: a single video on its own, a playlist
  *   in order and then again from its start. It is muted, as Flutter did, unless [videoVolume] is 1.
  * - Empty, rejected (malformed, no YouTube id) and failing URLs leave the area black. Errors are
- *   kept inside the zone, so the rest of the screen carries on. A failed YouTube player is
- *   started again after a pause ([youTubeRetryDelayMillis]); a playlist then starts over.
+ *   kept inside the zone, so the rest of the screen carries on. A failed player, file or YouTube,
+ *   is started again after a pause ([videoRetryDelayMillis]); a YouTube playlist then starts over.
  *
  * Pass the **live** queue values: a new [videoUrl] tears the old player down and starts the new
  * one, and a new [videoVolume] applies in place (a YouTube player starts again when it crosses 1). Players are released when the zone leaves the
@@ -95,12 +95,16 @@ fun LegacyVideoZone(videoUrl: String, videoVolume: Double, modifier: Modifier = 
     }
 }
 
-@OptIn(UnstableApi::class)
 @Composable
 private fun DirectVideo(video: LegacyVideo.Direct, volume: Double) {
+    RestartAfterFailure { onPlaying, onFailed -> DirectPlayer(video, volume, onPlaying, onFailed) }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun DirectPlayer(video: LegacyVideo.Direct, volume: Double, onPlaying: () -> Unit, onFailed: () -> Unit) {
     val context = LocalContext.current
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
-    var failed by remember { mutableStateOf(false) }
     DisposableEffect(video) {
         val builder = ExoPlayer.Builder(context)
         if (video.format == LegacyVideo.Format.Progressive) {
@@ -111,8 +115,12 @@ private fun DirectVideo(video: LegacyVideo.Direct, volume: Double) {
         val exo = builder.build()
         exo.addListener(
             object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) onPlaying()
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
-                    failed = true
+                    onFailed()
                 }
             },
         )
@@ -128,12 +136,10 @@ private fun DirectVideo(video: LegacyVideo.Direct, volume: Double) {
     }
     val current = player ?: return
     SideEffect { current.volume = volume.toFloat().coerceIn(0f, 1f) }
-    if (!failed) {
-        ContentFrame(
-            player = current,
-            modifier = Modifier.fillMaxSize().testTag(LegacyVideoZoneTags.DIRECT),
-        )
-    }
+    ContentFrame(
+        player = current,
+        modifier = Modifier.fillMaxSize().testTag(LegacyVideoZoneTags.DIRECT),
+    )
 }
 
 /**
@@ -154,14 +160,37 @@ internal fun LegacyVideo.Direct.toMediaItem(): MediaItem =
 
 @Composable
 private fun YouTubeVideo(video: LegacyVideo.YouTube, unmuted: Boolean) {
-    // A player that fails (YouTube error, no network, renderer killed for memory) is torn down
-    // and a fresh one started after a growing pause. A counter screen runs for days with nobody
-    // to reopen the app, so a failure must not leave the area black for good.
+    RestartAfterFailure { onPlaying, onFailed ->
+        AndroidView(
+            factory = { context ->
+                try {
+                    youTubeWebView(context, video, unmuted, onPlaying = onPlaying, onError = onFailed)
+                } catch (e: RuntimeException) {
+                    // No WebView provider on this box (it throws on construction): stay black.
+                    onFailed()
+                    View(context)
+                }
+            },
+            onRelease = { view -> (view as? WebView)?.releaseQuietly() },
+            modifier = Modifier.fillMaxSize().testTag(LegacyVideoZoneTags.YOUTUBE),
+        )
+    }
+}
+
+/**
+ * Composes [player] until it fails, then leaves the area black, tears it down and composes a fresh
+ * one after a growing pause ([videoRetryDelayMillis]). A counter screen runs for days with nobody
+ * to reopen the app, so a failure (no network yet, an outage, a renderer killed for memory) must
+ * not leave the area black for good. The player calls `onPlaying` when it plays and `onFailed` when
+ * it fails; it may call `onFailed` more than once for one failure.
+ */
+@Composable
+private fun RestartAfterFailure(player: @Composable (onPlaying: () -> Unit, onFailed: () -> Unit) -> Unit) {
     var failures by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
     if (failed) {
         LaunchedEffect(failures) {
-            delay(youTubeRetryDelayMillis(failures))
+            delay(videoRetryDelayMillis(failures))
             failed = false
         }
         return
@@ -172,26 +201,14 @@ private fun YouTubeVideo(video: LegacyVideo.YouTube, unmuted: Boolean) {
             failed = true
         }
     }
-    AndroidView(
-        factory = { context ->
-            try {
-                youTubeWebView(context, video, unmuted, onPlaying = { failures = 0 }, onError = onFailed)
-            } catch (e: RuntimeException) {
-                // No WebView provider on this box (it throws on construction): stay black.
-                onFailed()
-                View(context)
-            }
-        },
-        onRelease = { view -> (view as? WebView)?.releaseQuietly() },
-        modifier = Modifier.fillMaxSize().testTag(LegacyVideoZoneTags.YOUTUBE),
-    )
+    player({ failures = 0 }, onFailed)
 }
 
 /**
- * How long the zone stays black after the YouTube player's [failures]-th failure in a row before
- * it starts a new player: 10 s, doubling up to 5 minutes. Playing again resets the count.
+ * How long the zone stays black after its player's [failures]-th failure in a row before it starts
+ * a new player: 10 s, doubling up to 5 minutes. Playing again resets the count.
  */
-internal fun youTubeRetryDelayMillis(failures: Int): Long {
+internal fun videoRetryDelayMillis(failures: Int): Long {
     val doublings = (failures - 1).coerceIn(0, MAX_RETRY_DOUBLINGS)
     return (FIRST_RETRY_MILLIS shl doublings).coerceAtMost(MAX_RETRY_MILLIS)
 }
