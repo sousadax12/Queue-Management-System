@@ -120,7 +120,12 @@ export async function signInWithGoogle(
 ): Promise<string> {
   const email = newEmail();
   await chooseGoogleAccount(page, email, via);
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  // On a phone Sign out sits in the closed menu, so the burger shows the portal has loaded.
+  await expect(
+    page
+      .getByRole('button', { name: 'Sign out' })
+      .or(page.getByRole('button', { name: 'Open the menu' })),
+  ).toBeVisible();
   return email;
 }
 
