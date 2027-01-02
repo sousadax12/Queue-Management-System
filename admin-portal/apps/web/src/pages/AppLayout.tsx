@@ -20,6 +20,13 @@ import { Glyph } from './Glyph';
 
 const appRoute = getRouteApi('/app');
 
+// Font Awesome glyphs differ in width; a fixed box keeps the labels in one column.
+const icon = (codePoint: number) => (
+  <span style={{ display: 'inline-block', width: 22, textAlign: 'center' }}>
+    <Glyph codePoint={codePoint} />
+  </span>
+);
+
 /**
  * Header around every signed-in page, with the navigation in a sidebar on wide screens and in a
  * drawer behind a burger button on phones.
@@ -47,40 +54,25 @@ export function AppLayout() {
         component={Link}
         to="/"
         label={customer ? 'Your TVs' : 'Dashboard'}
-        leftSection={<Glyph codePoint={0xf26c} />}
+        leftSection={icon(0xf26c)}
         activeOptions={{ exact: true }}
       />
       {customer && (
-        <NavLink
-          component={Link}
-          to="/queues"
-          label="Queues"
-          leftSection={<Glyph codePoint={0xf0cb} />}
-        />
+        <NavLink component={Link} to="/queues" label="Queues" leftSection={icon(0xf0cb)} />
       )}
       {customer && (
-        <NavLink
-          component={Link}
-          to="/pair"
-          label="Add a TV"
-          leftSection={<Glyph codePoint={0xf029} />}
-        />
+        <NavLink component={Link} to="/pair" label="Add a TV" leftSection={icon(0xf029)} />
       )}
       {isAdmin(claims) && (
         <NavLink
           component={Link}
           to="/establishments"
           label="Establishments"
-          leftSection={<Glyph codePoint={0xf54e} />}
+          leftSection={icon(0xf54e)}
         />
       )}
       {isAdmin(claims) && (
-        <NavLink
-          component={Link}
-          to="/people"
-          label="People"
-          leftSection={<Glyph codePoint={0xf0c0} />}
-        />
+        <NavLink component={Link} to="/people" label="People" leftSection={icon(0xf0c0)} />
       )}
     </>
   );
