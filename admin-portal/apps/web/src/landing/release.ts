@@ -1,3 +1,5 @@
+import { FALLBACK_APPS as BUILT_APPS } from './fallback-apps.generated.ts';
+
 /** What the download buttons say about an app: the release's version and the file's size. */
 export interface AppFile {
   version: string;
@@ -10,13 +12,11 @@ export interface LatestApps {
 }
 
 /**
- * Shown until GitHub answers, and kept if it does not. Update with the numbers of the newest
- * `operator-v*` release when the apps change; a stale number only shows an older version.
+ * Shown until GitHub answers, and kept if it does not. The build writes these numbers from the
+ * newest `operator-v*` release (scripts/update-fallback-apps.ts); a stale number only shows an
+ * older version.
  */
-export const FALLBACK_APPS: LatestApps = {
-  display: { version: '2.7.0', bytes: 14_900_000 },
-  operator: { version: '2.7.0', bytes: 15_100_000 },
-};
+export const FALLBACK_APPS: LatestApps = BUILT_APPS;
 
 export const LATEST_RELEASE_API =
   'https://api.github.com/repos/sousadax12/Queue-Management-System/releases/latest';
